@@ -200,7 +200,11 @@ async function step(request: Request, session: Session, input: AgentInput, ctx: 
       shown.push(`**Server check ${owner.sendbacks}/${MAX_SENDBACKS} · not done yet.** Missing: ${failed.map((f) => f.what).join("; ")}.`);
       return { feedback: gateFeedback(failed, owner.sendbacks) };
     }
-    // What the server can check is there: the Referee judges the rest, every time (it isn't optional).
+    // Mechanical checks passed; only invoke the Referee when the work is complex enough to need grading.
+    if (!isSerious(all, input.request)) {
+      await recordGate(session, owner, checks, "done");
+      return { final: finalWith([]), feedback: "" };
+    }
     if (!standards && !researched && elapsed() < 60_000) await research(all, shown);
     const mentor = owner.sendbacks >= REVIEW_ROUNDS - 1;
     const noteText = facts?.text ? `\n\nTHE NOTE'S TEXT NOW (where the report is written):\n${facts.text.length > 12_000 ? `${facts.text.slice(0, 4_000)}\n…[cut]…\n${facts.text.slice(-8_000)}` : facts.text}` : "";
@@ -280,7 +284,7 @@ async function step(request: Request, session: Session, input: AgentInput, ctx: 
         const gate = await finalizeGate(all, reply, shown);
         if (gate.final) return gate.final;
         results = uses.length ? uses.map((b) => ({ id: String(b.id), text: b.name === "finish" ? gate.feedback : "Plan noted." })) : [{ id: "", text: gate.feedback }];
-      } else if (ends && isSerious(all) && !late && round < MAX_REFEREE_ROUNDS) {
+      } else if (ends && isSerious(all, input.request) && !late && round < MAX_REFEREE_ROUNDS) {
         const mentor = round >= REVIEW_ROUNDS;
         // The standard first, when it isn't known yet and there's time for the research and the grade.
         if (!standards && !researched && elapsed() < 60_000) await research(all, shown);
@@ -311,10 +315,10 @@ async function step(request: Request, session: Session, input: AgentInput, ctx: 
         // Every call in the turn is answered: the finish with the review, the to-do list as noted.
         results = uses.length ? uses.map((b) => ({ id: String(b.id), text: b.name === "finish" ? feedback : "Plan noted." })) : [{ id: "", text: feedback }];
         shown.push(refereeLine(v, false, mentor));
-      } else if (ends && round >= MAX_REFEREE_ROUNDS && isSerious(all)) {
+      } else if (ends && round >= MAX_REFEREE_ROUNDS && isSerious(all, input.request)) {
         return NextResponse.json({ ...reply, message: [...shown, reply.message, `**Referee · still short after ${MAX_REFEREE_ROUNDS} rounds.** The last review's problems are above.`].filter(Boolean).join("\n\n") });
       }
-      if (!results && !standards && !researched && input.noteId && !late && elapsed() < 90_000 && isSerious(all) && !ends) {
+      if (!results && !standards && !researched && input.noteId && !late && elapsed() < 90_000 && isSerious(all, input.request) && !ends) {
         // Serious work has started: the Referee researches the standard now, so the agent aims at it
         // from the start (it reads it in its memory from the next step) and the grade can come fast.
         await research(all, shown);

@@ -134,6 +134,14 @@ describe("the Referee", () => {
     expect(reply.finished).toBe(true);
     expect(bodies).toHaveLength(1);
     expect(isSerious([{ role: "user", content: [{ type: "text", text: "x" }] }] as never)).toBe(false);
+    // A simple script (e.g. printing or basic arithmetic) does not trigger the Referee.
+    const simpleRun = [
+      { role: "user", content: [{ type: "text", text: "Print hello" }] },
+      { role: "assistant", content: [{ type: "tool_use", id: "toolu_1", name: "run_cell", input: { cell: 1 } }] },
+      { role: "user", content: [{ type: "tool_result", tool_use_id: "toolu_1", content: "hello\n" }] },
+    ];
+    expect(isSerious(simpleRun as never, "Print hello")).toBe(false);
+    expect(isSerious(RAN as never, "Train a model")).toBe(true);
     expect(refereeDigest("r", RAN as never, "a")).toContain("CALL run_cell");
   });
 

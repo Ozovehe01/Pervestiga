@@ -32,7 +32,7 @@ import { userMessage } from "@/lib/ui/user-message";
 import { askIn, pickText, type UserAsk } from "@/lib/ai/ask";
 import { isLanguageId } from "@/lib/code/languages";
 import { StaticCode } from "../code/static-code";
-import { Actions, ActivityList, Composer, CopyAction, Finished, IconAction, ModelTrigger, Narration, AskPrompt, PlanList, Reply, RoundButton, UserMessage, WorkingLine } from "./assistant-parts";
+import { Actions, Composer, CopyAction, Finished, IconAction, ModelTrigger, AskPrompt, Reply, RoundButton, UserMessage, WorkingThoughts } from "./assistant-parts";
 import { IconCheck, IconChevron, IconStop, IconTrash, IconX, MoreMenu, Notice } from "../ui";
 
 interface Props {
@@ -601,20 +601,14 @@ function RunReply({ run, onUndo, onRetry, onDelete, onGoToCell }: { run: Run; on
   const secs = seconds(run.at, s.status === "working" ? new Date(now).toISOString() : run.ended);
   if (s.status === "working") {
     return (
-      <div className="space-y-3">
-        {s.plan && <PlanList plan={s.plan} working />}
-        {said.length > 0 && <Narration text={said.at(-1)!} />}
-        {/* Before its first words: the shape of the reply that's coming, not a spinner. */}
-        {said.length === 0 && actions.length === 0 && !s.plan && (
-          <div aria-hidden className="space-y-2 pt-0.5">
-            <div className="skeleton h-3 w-[92%] rounded" />
-            <div className="skeleton h-3 w-[78%] rounded" />
-            <div className="skeleton h-3 w-[54%] rounded" />
-          </div>
-        )}
-        <ActivityList actions={actions} onGoToCell={onGoToCell} />
-        <WorkingLine doing={s.doing} secs={secs} />
-      </div>
+      <WorkingThoughts
+        doing={s.doing}
+        secs={secs}
+        plan={s.plan}
+        narration={said.at(-1)}
+        actions={actions}
+        onGoToCell={onGoToCell}
+      />
     );
   }
   return (

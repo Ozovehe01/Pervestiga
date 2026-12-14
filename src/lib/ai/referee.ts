@@ -119,9 +119,51 @@ const blocks = (m: LiveMessage) => m.content as Block[];
 const text = (v: unknown): string =>
   typeof v === "string" ? v : Array.isArray(v) ? v.map((b) => (typeof b === "string" ? b : typeof (b as Block)?.text === "string" ? ((b as Block).text as string) : "")).join("\n") : "";
 
-/** Whether the request did serious work: the agent ran code (run_cell) or planned several steps (set_plan). */
-export function isSerious(transcript: readonly LiveMessage[]): boolean {
-  return transcript.some((m) => m.role === "assistant" && blocks(m).some((b) => b.type === "tool_use" && (b.name === "run_cell" || b.name === "set_plan")));
+/** Signals that a task is complex scientific, modeling, statistical, or benchmarking work that benefits from the Referee. */
+const COMPLEX_TASK = /\b(train(?:ing|ed)?|fine[- ]?tun(?:e|ing)|model(?:s|ing|ling)?|benchmark(?:s|ing)?|baseline|ablation|cross[- ]?val(?:idation)?|k[- ]?fold|hyperparam(?:eter)?|grid ?search|optuna|classif(?:y|ier|ication)|regress(?:ion|or)|cluster(?:ing)?|forecast(?:ing)?|predict(?:ion|ive|or)?|neural|transformer|lstm|cnn|rnn|gan|vae|lora|diffusion|embedding|reinforcement|simulation|simulate|monte ?carlo|bayesian|posterior|markov|mcmc|ode|pde|differential equation|optimi[sz](?:e|ation)|hypothesis test|p[- ]?value|anova|confidence interval|causal|survival|kaplan|cox|auc|roc|f1|rmse|mae|r\^?2|val(?:idation)? ?loss|test ?loss|accuracy|perplexity|bleu|rouge|sota|state of the art|paper|experiment|reproduce|evaluate|evaluation)\b/i;
+
+const COMPLEX_CODE = /\b(torch|tensorflow|keras|sklearn|scikit-learn|xgboost|lightgbm|catboost|transformers|diffusers|peft|accelerate|scipy\.(?:optimize|stats|integrate|signal|linalg)|statsmodels|pymc|jax|optuna|cvxpy|lifelines|prophet|neuralprophet|odeint|solve_ivp|GridSearchCV|RandomizedSearchCV|cross_val_score|StratifiedKFold|KFold|train_test_split)\b/;
+
+/**
+ * Whether the request is complex enough to warrant the Referee:
+ * requires actual code execution or planning, AND at least one complexity signal
+ * (multi-step work, server/GPU run, explicit ask_referee, or ML/modeling/research/benchmark work).
+ * Simple tasks (printing, quick calculations, basic plots, formatting, simple edits) return false.
+ */
+export function isSerious(transcript: readonly LiveMessage[], request = ""): boolean {
+  let runCount = 0;
+  let hasPlan = false;
+  let bigPlan = false;
+  let serverRun = false;
+  let askedReferee = false;
+  let complexSignal = COMPLEX_TASK.test(request);
+
+  for (const m of transcript) {
+    for (const b of blocks(m)) {
+      if (m.role === "assistant" && b.type === "tool_use") {
+        const name = String(b.name ?? "");
+        const input = (b.input ?? {}) as Record<string, unknown>;
+        if (name === "run_cell") {
+          runCount++;
+          if (input.where === "server" || typeof input.minutes === "number") serverRun = true;
+        } else if (name === "set_plan") {
+          hasPlan = true;
+          if (Array.isArray(input.steps) && input.steps.length >= 3) bigPlan = true;
+        } else if (name === "ask_referee" || name === "ask_coach") {
+          askedReferee = true;
+        } else if ((name === "add_cell" || name === "edit_cell" || name === "try_code") && typeof input.code === "string") {
+          if (COMPLEX_CODE.test(input.code) || COMPLEX_TASK.test(input.code)) complexSignal = true;
+        }
+      } else if (m.role === "user") {
+        const t = b.type === "tool_result" ? text(b.content) : b.type === "text" ? String(b.text ?? "") : "";
+        if (t && (COMPLEX_TASK.test(t) || COMPLEX_CODE.test(t))) complexSignal = true;
+      }
+    }
+  }
+
+  const hasWork = runCount > 0 || hasPlan;
+  if (!hasWork) return false;
+  return askedReferee || serverRun || bigPlan || runCount >= 3 || complexSignal;
 }
 
 /** How many times the Referee has already sent this request's work back. */

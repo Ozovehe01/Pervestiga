@@ -472,6 +472,64 @@ export function WorkingLine({ doing, secs }: { doing: string; secs: number }) {
   );
 }
 
+/**
+ * Compact, collapsible chain-of-thought while the Assistant is working (like Claude):
+ * stays as a single shimmering status row by default so it doesn't occupy the whole screen,
+ * while interactive cards meant for the user (proposals, delete asks) stay visible outside.
+ */
+export function WorkingThoughts({
+  doing,
+  secs,
+  plan,
+  narration,
+  actions,
+  onGoToCell,
+}: {
+  doing: string;
+  secs: number;
+  plan?: AgentPlan;
+  narration?: string;
+  actions: readonly AgentAction[];
+  onGoToCell: (id: string) => void;
+}) {
+  const [open, setOpen] = useState(false);
+  const cards = actions.filter((a) => a.detail?.kind === "proposal" || a.detail?.kind === "delete_data");
+  const steps = actions.filter((a) => a.detail?.kind !== "proposal" && a.detail?.kind !== "delete_data");
+  const hasDetails = Boolean(plan || narration || steps.length > 0);
+  const stepBadge = steps.length > 0 ? ` · ${steps.length} ${steps.length === 1 ? "step" : "steps"}` : "";
+
+  return (
+    <div className="space-y-2.5">
+      {hasDetails ? (
+        <button
+          type="button"
+          aria-expanded={open}
+          onClick={() => setOpen((o) => !o)}
+          className="flex min-h-9 w-full items-center gap-2 rounded-lg px-1 text-left text-sm transition-colors hover:bg-tint/60"
+        >
+          <span aria-hidden className="breathe size-2 shrink-0 rounded-full bg-fg" />
+          <span className="shimmer-text min-w-0 flex-1 truncate">{doing}</span>
+          <span className="shrink-0 font-mono text-xs text-faint">
+            {duration(secs)}
+            {stepBadge}
+          </span>
+          <IconChevron aria-hidden className={cn("size-3.5 shrink-0 text-faint transition-transform", open && "rotate-90")} />
+        </button>
+      ) : (
+        <WorkingLine doing={doing} secs={secs} />
+      )}
+      {open && hasDetails && (
+        <div className="max-h-[260px] space-y-3 overflow-y-auto border-l border-line pl-3 pr-1">
+          {plan && <PlanList plan={plan} working />}
+          {narration && <Narration text={narration} />}
+          <ActivityList actions={steps} onGoToCell={onGoToCell} />
+        </div>
+      )}
+      {cards.length > 0 && <ActivityList actions={cards} onGoToCell={onGoToCell} />}
+    </div>
+  );
+}
+
 /** The model under the chat box: its name and a chevron; a tap opens the menu. */
 export function ModelTrigger({ name, open, onClick }: { name: string; open: boolean; onClick: () => void }) {
   return (
@@ -505,7 +563,7 @@ export function Finished({ secs, narration, actions, plan, answer, failed, stopp
             <IconChevron className="size-3.5 transition-transform group-open:rotate-90" />
             {workedLine(secs, actions)}
           </summary>
-          <div className="mt-2 space-y-3 border-l border-line pl-3">
+          <div className="mt-2 max-h-[320px] space-y-3 overflow-y-auto border-l border-line pl-3 pr-1">
             {plan && <PlanList plan={plan} />}
             {narration.map((m, i) => (
               <Narration key={i} text={m} />
