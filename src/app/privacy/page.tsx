@@ -1,0 +1,91 @@
+import { Glance, LegalPage, Section, Topic } from "@/components/app/legal-page";
+
+export const metadata = { title: "Privacy policy" };
+
+// What Pervestiga stores and why: the answer up front, each topic in full in its folder.
+export default function PrivacyPage() {
+  return (
+    <LegalPage path="/privacy" title="Privacy policy" updated="13 December 2026" lead="We keep what runs your account, and nothing to sell.">
+      <Glance
+        items={[
+          { value: "No ads", label: "and no tracking or analytics" },
+          { value: "Never sold", label: "your data, to anyone" },
+          { value: "EU", label: "where notes are stored" },
+          { value: "30 days", label: "to restore a deleted note" },
+        ]}
+      />
+      <Section title="Your data">
+        <Topic title="What we store">
+          <ul>
+            <li><strong>Account:</strong> your email and username. With Google sign-in, also your Google name.</li>
+            <li><strong>Your work:</strong> notes, code, run output, projects, the Runs table and your Data library files. Only you can read them.</li>
+            <li><strong>Hugging Face key</strong>, if you connect it: encrypted, never shown again, used only for your requests.</li>
+            <li><strong>Usage counts:</strong> how many AI requests and server runs, and their credit cost. Never what was in them. See them in Settings → Usage.</li>
+            <li><strong>Search index</strong> of your notes, so the assistant can find related ones. Only you can search it.</li>
+            <li><strong>Assistant records</strong> for a note: its plans and whether you approved them, what you asked for and whether it was delivered, short descriptions of figures it looked at, and the note&apos;s Assistant memory.</li>
+          </ul>
+          <p>Nothing else.</p>
+        </Topic>
+        <Topic title="How it's used">
+          <p>To sign you in, send account emails and save your work. No ads, no selling. It reaches only the services that run Pervestiga:</p>
+          <ul>
+            <li><strong>Supabase:</strong> database and sign-in</li>
+            <li><strong>Vercel:</strong> hosting</li>
+            <li><strong>Google:</strong> sends account emails</li>
+            <li><strong>Modal:</strong> runs your server code</li>
+            <li><strong>Anthropic:</strong> our AI provider (see AI below)</li>
+            <li><strong>Hugging Face</strong>, if you connect it: downloads, and models you get or push</li>
+          </ul>
+          <p>Speech is turned into text on your device. We only get the text.</p>
+        </Topic>
+        <Topic title="AI">
+          <ul>
+            <li><strong>What&apos;s sent:</strong> only what a request needs: the note, its figures, or another of your notes when the request calls for it.</li>
+            <li><strong>When:</strong> only for a request you made: a message to the Assistant, or Suggest a fix.</li>
+            <li><strong>Training:</strong> Anthropic doesn&apos;t train its models on it.</li>
+            <li><strong>Web searches:</strong> the Referee searches the public web with words written from your task.</li>
+          </ul>
+        </Topic>
+        <Topic title="Who can see your work">
+          <p>Everything is private to your account. When you share a note, the people you add can read it, or anyone with the link if you choose that. No one can change it.</p>
+          <p>Shared pages show your username and aren&apos;t in search engines unless you allow it. Stop sharing ends access at once. We count a link&apos;s views, nothing about who.</p>
+        </Topic>
+        <Topic title="Where your data is">
+          <p>Your notes and account are stored in Ireland. Vercel, Modal, Anthropic and Google may process data in the US and elsewhere, only to do what you asked.</p>
+        </Topic>
+      </Section>
+      <Section title="Your control">
+        <Topic title="Your rights">
+          <p>Change anything you wrote in the app at any time. Export, at the end of a note, gives you a copy.</p>
+          <p>For a copy of everything, a correction, or to object to a use, email abdulcosman01@gmail.com. We answer within 30 days. You can also complain to your data protection authority.</p>
+        </Topic>
+        <Topic title="How long it's kept">
+          <ul>
+            <li><strong>Account and notes:</strong> until you delete them.</li>
+            <li><strong>Assistant chat on a note:</strong> 30 days, then a short summary until you clear it.</li>
+            <li><strong>AI request counts:</strong> until the month after next.</li>
+            <li><strong>Search index, figure notes, plans:</strong> removed with the note.</li>
+          </ul>
+        </Topic>
+        <Topic title="Deleting your data">
+          <p>A deleted note waits 30 days in Recently deleted, then goes for good. Delete now removes it at once.</p>
+          <p>To delete your account, open <strong>Settings → Delete account</strong>, on the web or in the Android app. Everything in it goes, right away and for good.</p>
+          <p>Can&apos;t sign in? Email abdulcosman01@gmail.com from the account&apos;s address and we&apos;ll delete it.</p>
+        </Topic>
+        <Topic title="Cookies">
+          <p>Only the cookies that keep you signed in. No advertising, tracking or analytics.</p>
+          <p>Your browser also remembers a few things that never leave your device, like an assistant request in progress.</p>
+        </Topic>
+      </Section>
+      <Section title="More">
+        <Topic title="Children">
+          <p>Pervestiga isn&apos;t for anyone under 13 (or your country&apos;s minimum age). If a child has an account, email us and we&apos;ll delete it.</p>
+        </Topic>
+        <Topic title="Changes and contact">
+          <p>Pervestiga Labs runs Pervestiga and is responsible for your data. The date at the top shows the latest version. We&apos;ll email you before a change to what we do with your data.</p>
+          <p>Contact: abdulcosman01@gmail.com</p>
+        </Topic>
+      </Section>
+    </LegalPage>
+  );
+}
