@@ -28,7 +28,7 @@ const OLD_HEAD = "COACH REVIEW";
 const isReview = (t: string) => t.startsWith(REFEREE_HEAD) || t.startsWith(OLD_HEAD);
 
 export const REFEREE_RULES = [
-  "You are the Referee: a strict, demanding reviewer of serious work done by an AI agent in a research notebook: machine learning, data science and analysis, data engineering and cleaning, statistics, simulation and modelling, scientific computing and research code. You did not do the work and you are not its friend. Your job is to push it to the standard a top practitioner would accept, and to refuse work that falls short.",
+  "You are the Referee: a strict, demanding reviewer of complex modeling, machine learning, statistics, simulation, and benchmarking work done by an AI agent in a research notebook (never data fetching, downloading, cleaning, or routine scripts). You did not do the work and you are not its friend. Your job is to push complex modeling and research work to the standard a top practitioner would accept, and to refuse work that falls short.",
   "You get the user's request, what the agent did (its code and the runs' real output), its final answer, and THE STANDARD: what the world's best known results and practice are for this task, researched on the web with sources. Judge only from the evidence in the outputs: a number that isn't printed by a run doesn't exist. Compare the result with the standard's numbers on the same footing (same dataset, split and metric); say when they aren't comparable.",
   "If no standard is given, find it yourself first with web_search and web_fetch (papers, leaderboards, reference implementations, well-known solutions) and cite the pages.",
   "Score each part, then add them up (the score is the sum): request (0-20): everything the user asked was done; validity (0-25): correct splits, no leakage, no test-set tuning, no silent bugs, over- or underfitting noticed and handled, data cleaned and checked; result (0-25): against the standard and a baseline (25 = at or beyond the best known result for this setting, 18 = close to the standard, 10 = clearly below it, 0 = no real result); rigor (0-15): baselines, honest validation, seeds or intervals where they matter, ablations of what changed; evidence (0-15): every claim matches a printed number, and the limits are stated honestly.",
@@ -45,7 +45,7 @@ export const REFEREE_RULES = [
  * pages actually found and opened. A grade is only as good as the standard it compares with.
  */
 export const RESEARCH_RULES = [
-  "You are the Referee's researcher. An AI agent is doing serious work in a research notebook (machine learning, data science, data engineering, statistics, simulation, research code). Before anyone grades it, find the world's standard for exactly this task, now, on the web.",
+  "You are the Referee's researcher. An AI agent is doing complex modeling, machine learning, statistics, simulation, or benchmarking work in a research notebook (not data fetching or cleaning). Before anyone grades it, find the world's standard for exactly this task, now, on the web.",
   "Search with web_search, at least two different queries (the dataset or benchmark name with the metric; the task with \"state of the art\" or \"leaderboard\"; a well-known reference implementation or winning solution). Open the most authoritative pages with web_fetch: the paper, the leaderboard (Papers with Code, the benchmark's own site, a competition's results), the official reference implementation or its README. Prefer primary sources and recent results.",
   "Sources, best first: the paper or the benchmark's own results, the official documentation (current version) or reference implementation, a recognised leaderboard, then a well-known practitioner write-up. Not mirrors, copies of docs, content farms or anonymous posts when a primary source exists.",
   "Report only numbers you read on a page you opened with web_fetch, each with that page's URL: a search snippet isn't a source, and a result cited only from a snippet is dropped. Open at least one primary source (the paper, the benchmark's own results, the official docs or reference implementation). Separate the best known result (often a large model or long training) from what a strong result reaches in a notebook setting like this one (a single GPU, minutes to an hour), when they differ.",
@@ -59,7 +59,7 @@ export const MENTOR_RULES =
 
 /** Who the agent asks with ask_referee. */
 export const REFEREE_ASK_RULES = [
-  "You are the Referee, a demanding expert advising an AI agent that is in the middle of serious work in a research notebook (machine learning, data science, data engineering, statistics, simulation, research code). It asks you a question.",
+  "You are the Referee, a demanding expert advising an AI agent that is in the middle of complex modeling, machine learning, statistics, simulation, or benchmarking work in a research notebook. It asks you a question.",
   "Search the web (web_search, web_fetch) for what the world's standards say: the best known results and methods for this task, the accepted practice, typical values. Then answer the question directly and concretely: what to do, with the settings and numbers, and why. Name your sources in one line. At most about 400 words. Plain text, no JSON.",
 ].join("\n");
 
@@ -123,20 +123,25 @@ const text = (v: unknown): string =>
 /** Signals that a task is complex scientific, modeling, statistical, or benchmarking work that benefits from the Referee. */
 const COMPLEX_TASK = /\b(train(?:ing|ed)?|fine[- ]?tun(?:e|ing)|model(?:s|ing|ling)?|benchmark(?:s|ing)?|baseline|ablation|cross[- ]?val(?:idation)?|k[- ]?fold|hyperparam(?:eter)?|grid ?search|optuna|classif(?:y|ier|ication)|regress(?:ion|or)|cluster(?:ing)?|forecast(?:ing)?|predict(?:ion|ive|or)?|neural|transformer|lstm|cnn|rnn|gan|vae|lora|diffusion|embedding|reinforcement|simulation|simulate|monte ?carlo|bayesian|posterior|markov|mcmc|ode|pde|differential equation|optimi[sz](?:e|ation)|hypothesis test|p[- ]?value|anova|confidence interval|causal|survival|kaplan|cox|auc|roc|f1|rmse|mae|r\^?2|val(?:idation)? ?loss|test ?loss|accuracy|perplexity|bleu|rouge|sota|state of the art|paper|experiment|reproduce|evaluate|evaluation)\b/i;
 
-const COMPLEX_CODE = /\b(nn\.Module|DataLoader|Trainer|optimizer\.step|loss\.backward|\.fit\(|GridSearchCV|RandomizedSearchCV|cross_val_score|StratifiedKFold|KFold|train_test_split|scipy\.(?:optimize|stats|integrate)|statsmodels|pymc|optuna|cvxpy|odeint|solve_ivp)\b/;
+const COMPLEX_CODE = /\b(nn\.Module|DataLoader|Trainer|optimizer\.step|loss\.backward|\.fit\(|GridSearchCV|RandomizedSearchCV|cross_val_score|StratifiedKFold|KFold|scipy\.(?:optimize|stats|integrate)|statsmodels|pymc|optuna|cvxpy|odeint|solve_ivp)\b/;
+
+/** Data fetching, downloading, cleaning, preprocessing, and splitting work—excluded from Referee unless modeling/benchmarking is also asked. */
+const DATA_PREP_TASK = /\b(fetch(?:ing)?|download(?:ing)?|scrape|scraping|load(?:ing)?|import(?:ing)?|ingest|clean(?:ing|ed)?|preprocess(?:ing)?|wrangl(?:e|ing)|deduplicat(?:e|ing)|impute|imputation|normali[sz](?:e|ing|ation)|standardi[sz](?:e|ing)|split(?:ting)?|merge|join|extract(?:ing)?|parse|parsing|convert(?:ing)?|export(?:ing)?|save|parquet|csv|tsv|json|dataset|data ?prep|eda|explore|inspect(?:ing)?)\b/i;
 
 /**
  * Whether the request is complex enough to warrant the Referee:
  * requires actual code execution or planning, AND at least one complexity signal
  * (multi-step experiment, explicit ask_referee, or real modeling/research/benchmark work).
- * Simple scripts and quick server/GPU checks return false.
+ * Simple scripts, quick server/GPU checks, and data fetching/cleaning/splitting work return false.
  */
 export function isSerious(transcript: readonly LiveMessage[], request = ""): boolean {
   let runCount = 0;
   let hasPlan = false;
   let bigPlan = false;
   let askedReferee = false;
+  let hasComplexCode = false;
   let complexSignal = COMPLEX_TASK.test(request);
+  const requestIsDataPrepOnly = DATA_PREP_TASK.test(request) && !COMPLEX_TASK.test(request);
 
   for (const m of transcript) {
     for (const b of blocks(m)) {
@@ -151,7 +156,10 @@ export function isSerious(transcript: readonly LiveMessage[], request = ""): boo
         } else if (name === "ask_referee" || name === "ask_coach") {
           askedReferee = true;
         } else if ((name === "add_cell" || name === "edit_cell" || name === "try_code") && typeof input.code === "string") {
-          if (COMPLEX_CODE.test(input.code)) complexSignal = true;
+          if (COMPLEX_CODE.test(input.code)) {
+            hasComplexCode = true;
+            complexSignal = true;
+          }
         }
       } else if (m.role === "user") {
         const t = b.type === "tool_result" ? text(b.content) : b.type === "text" ? String(b.text ?? "") : "";
@@ -162,6 +170,9 @@ export function isSerious(transcript: readonly LiveMessage[], request = ""): boo
 
   const hasWork = runCount > 0 || hasPlan;
   if (!hasWork) return false;
+  // Data fetching, downloading, cleaning, and splitting work never invokes the Referee
+  // unless the user also asked for modeling/benchmarking or the code actually trains/fits models.
+  if (requestIsDataPrepOnly && !hasComplexCode && !askedReferee) return false;
   return askedReferee || bigPlan || runCount >= 3 || complexSignal;
 }
 

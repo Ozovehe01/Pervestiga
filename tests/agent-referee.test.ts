@@ -148,6 +148,18 @@ describe("the Referee", () => {
       { role: "user", content: [{ type: "tool_result", tool_use_id: "toolu_2", content: "True\n" }] },
     ];
     expect(isSerious(simpleGpu as never, "Check if GPU is available")).toBe(false);
+    // Multi-step data fetching, cleaning, and splitting does not trigger the Referee either.
+    const dataPrep = [
+      { role: "user", content: [{ type: "text", text: "Download, clean, and split the PPG dataset" }] },
+      { role: "assistant", content: [
+        { type: "tool_use", id: "t1", name: "set_plan", input: { steps: ["Download", "Clean", "Split and save"], done: 0 } },
+        { type: "tool_use", id: "t2", name: "run_cell", input: { cell: 1 } },
+        { type: "tool_use", id: "t3", name: "run_cell", input: { cell: 2 } },
+        { type: "tool_use", id: "t4", name: "run_cell", input: { cell: 3 } },
+      ] },
+      { role: "user", content: [{ type: "tool_result", tool_use_id: "t4", content: "Saved clean.parquet (12000 rows)\n" }] },
+    ];
+    expect(isSerious(dataPrep as never, "Download, clean, and split the PPG dataset")).toBe(false);
     expect(isSerious(RAN as never, "Train a model")).toBe(true);
     expect(refereeDigest("r", RAN as never, "a")).toContain("CALL run_cell");
   });
