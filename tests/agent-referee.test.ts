@@ -141,6 +141,13 @@ describe("the Referee", () => {
       { role: "user", content: [{ type: "tool_result", tool_use_id: "toolu_1", content: "hello\n" }] },
     ];
     expect(isSerious(simpleRun as never, "Print hello")).toBe(false);
+    // A simple server/GPU check (e.g. checking CUDA) does not trigger the Referee either.
+    const simpleGpu = [
+      { role: "user", content: [{ type: "text", text: "Check if GPU is available" }] },
+      { role: "assistant", content: [{ type: "tool_use", id: "toolu_1", name: "add_cell", input: { language: "python", code: "import torch\nprint(torch.cuda.is_available())" } }, { type: "tool_use", id: "toolu_2", name: "run_cell", input: { cell: 1, where: "server" } }] },
+      { role: "user", content: [{ type: "tool_result", tool_use_id: "toolu_2", content: "True\n" }] },
+    ];
+    expect(isSerious(simpleGpu as never, "Check if GPU is available")).toBe(false);
     expect(isSerious(RAN as never, "Train a model")).toBe(true);
     expect(refereeDigest("r", RAN as never, "a")).toContain("CALL run_cell");
   });
