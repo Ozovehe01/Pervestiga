@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { LegalPage, Section, Topic } from "@/components/app/legal-page";
-import { ANDROID_APK_32_URL, ANDROID_APK_URL } from "@/config/app";
+import { ANDROID_APK_32_URL, ANDROID_APK_URL, GPU_RUNS } from "@/config/app";
 
 export const metadata = { title: "Guide" };
 
@@ -21,7 +21,7 @@ export default function GuidePage() {
           <p>Python and R run in your browser, free. PyTorch, TensorFlow, Julia, MATLAB, C, C++ and Fortran go to the server by themselves, with a GPU when needed.</p>
           <ul>
             <li><strong>Length:</strong> up to an hour. Ask for more with <code>#&nbsp;timeout:&nbsp;6h</code>, up to nearly a day.</li>
-            <li><strong>GPU:</strong> 10 runs a day; each hour counts as one. Pick a bigger one with <code>#&nbsp;gpu:&nbsp;H100</code>, <code>A100-80GB</code> or <code>L40S</code>.</li>
+            <li><strong>GPU:</strong> {GPU_RUNS.perDay} runs a day; each hour counts as one. Pick a bigger one with <code>#&nbsp;gpu:&nbsp;H100</code>, <code>A100-80GB</code> or <code>L40S</code>.</li>
             <li><strong>Lab:</strong> files saved in <code>/lab</code> stay for your next runs.</li>
           </ul>
         </Topic>

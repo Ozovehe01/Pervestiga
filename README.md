@@ -84,7 +84,7 @@ Fonts: Newsreader, Inter and JetBrains Mono, under the SIL Open Font License. Li
 
 ## Limits
 
-- Server runs cost money on Modal, so GPU runs are capped at 10 a day per account, and at most 3 runs go at once. A GPU run counts one for each hour it may take (`# timeout:`).
+- Server runs cost money on Modal, so GPU runs are capped at 20 a day per account, and at most 3 runs go at once. A GPU run counts one for each hour it may take (`# timeout:`).
 - The Models lab is limited per hour: 60 refreshes, 10 download links, 20 gets (each up to 15 GB, within 5 minutes) and 20 pushes to Hugging Face. Trying a model counts as a GPU run.
 - Python in the browser can only use what Pyodide supports. TensorFlow, PyTorch, JAX and similar libraries go to the server automatically.
 - AI is limited per account to 100 requests a day (each Assistant step, Fix or look at a figure is one) and 1,000 credits a month (one credit is one US cent of what Claude charged). Asking other notes is capped at 12 requests per request.
