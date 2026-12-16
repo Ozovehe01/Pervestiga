@@ -14,7 +14,8 @@ export default function FreePage() {
           { what: "GPU runs", limit: `${GPU_RUNS.perDay} a day`, refills: "Rolling 24 hours" },
           { what: "Length of a server run", limit: "1 hour by default, up to nearly a day", refills: "—" },
           { what: "AI requests (Assistant steps, Fix)", limit: `${AI.perDay} a day`, refills: "Rolling 24 hours" },
-          { what: "AI credits", limit: `${AI.creditsPerMonth.toLocaleString("en")} a month`, refills: "On the 1st" },
+          { what: "AI credits (Claude)", limit: `${AI.creditsPerMonth.toLocaleString("en")} a month`, refills: "On the 1st" },
+          { what: "GLM 5.3 via OpenRouter", limit: "0 Pervestiga credits (optional free backup)", refills: "Your OpenRouter account" },
           { what: "Data library", limit: "50 MB a file, 250 MB in all", refills: "—" },
         ]}
       />
@@ -34,8 +35,9 @@ export default function FreePage() {
           <p>A get copies up to 15 GB within 5 minutes. Trying a model uses one GPU run.</p>
         </Topic>
         <Topic title="AI: Fix and the assistant">
-          <p>Each assistant step, Fix or look at a figure is one request: {AI.perDay} a day.</p>
+          <p>Each Claude assistant step, Fix or look at a figure is one request: {AI.perDay} a day.</p>
           <p>A credit is one cent of what the request cost: {AI.creditsPerMonth.toLocaleString("en")} a month. Haiku uses far fewer than Sonnet, so it goes further.</p>
+          <p>Connect OpenRouter in <strong>Settings → AI</strong> (one click, free account) to pick <strong>GLM 5.3</strong> directly using zero Pervestiga credits, or keep Sonnet/Haiku with automatic free fallback whenever your credits run out or Claude is down.</p>
         </Topic>
         <Topic title="Finding related notes">
           <p>Search by meaning runs inside Pervestiga&apos;s database, not on the AI, so it never counts.</p>

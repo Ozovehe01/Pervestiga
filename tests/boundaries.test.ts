@@ -33,11 +33,12 @@ describe("provider boundaries", () => {
     expect(grep(`supabase\\(\\)|\\.auth\\.|\\.rpc\\(`).filter((f) => f.startsWith("src/components/") || (f.startsWith("src/app/") && !f.startsWith("src/app/api/")))).toEqual([]);
   });
 
-  it("only sandbox.ts reaches Modal, only llm.ts the AI (Claude), and no other model provider", () => {
+  it("only sandbox.ts reaches Modal, only llm.ts Claude, only openrouter.ts OpenRouter, and no other model provider", () => {
     expect(grep(`from "modal"`)).toEqual(["src/lib/server/modal.ts"]); // the Modal SDK
     expect(grep(`from "(\\./|@/lib/server/)modal"`)).toEqual(["src/lib/server/sandbox.ts"]);
     expect(grep(`from "@anthropic-ai/sdk"`)).toEqual(["src/lib/server/llm.ts"]);
-    expect(grep(`openrouter\\.ai|groq\\.com|api\\.openai\\.com`)).toEqual([]);
+    expect(grep(`openrouter\\.ai`)).toEqual(["src/lib/server/openrouter.ts"]);
+    expect(grep(`groq\\.com|api\\.openai\\.com`)).toEqual([]);
   });
 
   it("a notebook host that was dropped appears nowhere: app, pages, workers, database, scripts, docs", () => {

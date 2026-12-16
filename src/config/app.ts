@@ -12,14 +12,19 @@ export const APP_DESCRIPTION = "A research notebook for your code.";
 export const AI = {
   perDay: 100,
   creditsPerMonth: 1_000,
-  models: { sonnet: "claude-sonnet-5-5", haiku: "claude-haiku-5-5" },
+  models: { sonnet: "claude-sonnet-5-5", haiku: "claude-haiku-5-5", glm: "z-ai/glm-5.3:free" },
   /** The Referee's model (lib/ai/referee.ts): the strongest one, priced at twice Sonnet's rates. Not offered to choose. */
   refereeModel: "claude-opus-5-5",
   defaultModel: "sonnet",
-  prices: { sonnet: [2, 10, 2.5, 0.1], haiku: [0.1, 0.5, 0.125, 0.01] },
+  prices: { sonnet: [2, 10, 2.5, 0.1], haiku: [0.1, 0.5, 0.125, 0.01], glm: [0, 0, 0, 0] },
 } as const;
 export type AiModel = keyof typeof AI.models;
-export const AI_MODEL_NAMES: Record<AiModel, string> = { sonnet: "Sonnet", haiku: "Haiku" };
+export const AI_MODEL_NAMES: Record<AiModel, string> = { sonnet: "Sonnet", haiku: "Haiku", glm: "GLM 5.3" };
+/** Free open-weight stacks on OpenRouter (fallback order): GLM 5.3 leads code/tools; Nemotron VL handles vision. */
+export const OPENROUTER_MODELS = {
+  text: ["z-ai/glm-5.3:free", "nvidia/nemotron-3-ultra-550b-a55b:free", "nvidia/nemotron-3.5-super-vl:free", "openrouter/free"],
+  vision: ["nvidia/nemotron-3.5-super-vl:free", "google/gemma-4-31b-it:free", "openrouter/free"],
+} as const;
 // maxCodeChars / maxErrorChars: what a request may send (longer code is refused as too long; the
 // error's tail is kept). maxReplyTokens: the answer's max_tokens (thinking counts too); a cut-off
 // answer says "This code is too long for Fix…".

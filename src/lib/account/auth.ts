@@ -84,3 +84,24 @@ export async function saveHfToken(token: string): Promise<Outcome> {
   const data = (await res?.json().catch(() => null)) as { error?: string } | null;
   return failed({ code: "notice", message: data?.error ?? "Couldn’t reach Pervestiga. Check your connection and try again." });
 }
+
+export interface OpenRouterKeyStatus {
+  connected: boolean;
+  keyHash: string | null;
+  manageUrl: string | null;
+  connectedAt: string | null;
+  usedAt: string | null;
+  removed: boolean;
+}
+
+export async function openRouterKeyStatus(): Promise<OpenRouterKeyStatus | null> {
+  const res = await fetch("/api/openrouter", { cache: "no-store" }).catch(() => null);
+  return res?.ok ? ((await res.json().catch(() => null)) as OpenRouterKeyStatus | null) : null;
+}
+
+export async function disconnectOpenRouter(): Promise<Outcome> {
+  const res = await fetch("/api/openrouter", { method: "DELETE" }).catch(() => null);
+  if (res?.ok) return done(undefined);
+  const data = (await res?.json().catch(() => null)) as { error?: string } | null;
+  return failed({ code: "notice", message: data?.error ?? "Couldn’t disconnect OpenRouter. Try again." });
+}

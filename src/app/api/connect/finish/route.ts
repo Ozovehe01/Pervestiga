@@ -6,6 +6,7 @@ import { z } from "zod";
 import { openResult } from "@/lib/server/app-connect";
 import { saveHfGrant } from "@/lib/server/hf-grant";
 import { readHfGrant } from "@/lib/server/huggingface";
+import { isOpenRouterKey, saveOpenRouterKey } from "@/lib/server/openrouter";
 import { jsonError, readBody, requireSession } from "@/lib/server/session";
 
 export const runtime = "nodejs";
@@ -19,6 +20,10 @@ export async function POST(request: Request) {
   if (input instanceof NextResponse) return input;
   const result = openResult(input.r, session.userId);
   if (!result) return jsonError(400, "That connect expired or isn’t yours. Tap Connect again.");
+  if (result.provider === "openrouter") {
+    if (!isOpenRouterKey(result.value) || !(await saveOpenRouterKey(session, result.value))) return jsonError(500, "Couldn’t save the connection. Try again.");
+    return NextResponse.json({ provider: result.provider });
+  }
   const grant = readHfGrant(result.value);
   if (!grant || !(await saveHfGrant(session, grant))) return jsonError(500, "Couldn’t save the connection. Try again.");
   return NextResponse.json({ provider: result.provider });

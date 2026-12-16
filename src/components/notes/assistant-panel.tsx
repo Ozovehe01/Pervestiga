@@ -282,7 +282,8 @@ export function AssistantPanel({ noteId, memoryHref = null, open, onClose, lates
     } catch (e) {
       const steps = (e as { steps?: AgentState["steps"] } | null)?.steps ?? [];
       const plan = (e as { plan?: AgentPlan } | null)?.plan;
-      final = { status: "failed", steps, message: userMessage(e, "agent"), ...(plan ? { plan } : {}) };
+      const offer = (e as { offer?: string } | null)?.offer;
+      final = { status: "failed", steps, message: userMessage(e, "agent"), ...(offer ? { offer } : {}), ...(plan ? { plan } : {}) };
     } finally {
       if (abort.current === ctrl) abort.current = null;
     }

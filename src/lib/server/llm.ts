@@ -10,6 +10,7 @@ import { AI, FIX_LIMITS, type AiModel } from "@/config/app";
 import { FriendlyError, type ErrorAction } from "../ui/user-message";
 import { apiError, jsonError, type Session } from "./session";
 import type { ChatMessage, NativeToolCall } from "./llm-types";
+import { askOpenRouter, OpenRouterError, openRouterKey, pruneRevokedOpenRouterKey } from "./openrouter";
 export type { ChatMessage, NativeToolCall };
 
 const TIMEOUT_MS = 50_000;
@@ -41,7 +42,7 @@ const EXACT: ModelStyle = { effort: "low", maxTokens: FIX_LIMITS.maxReplyTokens 
 /** A one-word check the app makes for itself (the Assistant's "do it now or propose first"): short, and not counted. */
 export const CHECK: ModelStyle = { effort: "low", maxTokens: 50, timeoutMs: 20_000, uncounted: true };
 
-/** The model the request asked for (the X-Pervestiga-Model header: "sonnet" or "haiku"), else the default. */
+/** The model the request asked for (the X-Pervestiga-Model header: "sonnet", "haiku", or "glm"), else the default. */
 export function modelFrom(request: Request): AiModel {
   const asked = request.headers.get("x-pervestiga-model");
   return asked && asked in AI.models ? (asked as AiModel) : AI.defaultModel;
@@ -55,6 +56,12 @@ const RETRY_MIN_MS = 15_000;
 
 /** Said when the server has no Claude key yet (ANTHROPIC_API_KEY in Vercel). */
 const NOT_SET_UP = "The AI isn't set up on the server yet. Running cells works as usual.";
+/** Said when the user picked GLM 5.3 without connecting OpenRouter first. */
+export const OPENROUTER_NEEDED = "Connect OpenRouter to use GLM 5.3 for free (no Pervestiga credits used).";
+/** Said when OpenRouter refused the user's stored key (revoked on OpenRouter). */
+export const OPENROUTER_REVOKED = "Your OpenRouter connection was revoked. Connect OpenRouter again to keep using GLM 5.3.";
+/** Said when the user's OpenRouter free-tier quota is temporarily rate-limited. */
+export const OPENROUTER_RATE_LIMITED = "OpenRouter’s free tier is busy or at its daily limit right now. Try again in a moment, or switch back to Sonnet or Haiku.";
 
 let client: Anthropic | null = null;
 /** The one client, made on first use; null without a key. The SDK retries a dropped connection, 429 and 5xx once itself. */
@@ -63,7 +70,7 @@ export function redacted(e: unknown): string {
   let text = e instanceof Error ? `${e.name}: ${e.message}` : String(e);
   const parts = (process.env.ANTHROPIC_API_KEY ?? "").split(/\s+/).filter((p) => p.length >= 6);
   for (const p of parts) text = text.split(p).join("[key]");
-  return text.replace(/sk-ant-[\w-]+/g, "[key]");
+  return text.replace(/sk-(?:ant|or)-[\w-]+/g, "[key]");
 }
 
 function claude(): Anthropic | null {
@@ -103,7 +110,7 @@ const isMissingRpc = (err: unknown) => {
  * concurrent requests can't race past the daily/monthly allowance. Falls back to ai_check only if
  * ai_claim isn't deployed yet; any real DB fault fails closed.
  */
-async function allowance(session: Session, reserve = true): Promise<{ blocked: NextResponse } | { claim: string | null }> {
+async function allowance(session: Session, reserve = true): Promise<{ blocked: NextResponse; exhausted?: { why: "day" | "month"; wait: number } } | { claim: string | null }> {
   let r = await Promise.resolve(
     reserve
       ? session.db.rpc("ai_claim", { per_day: AI.perDay, per_month: AI.creditsPerMonth, max_concurrent: AI_MAX_CONCURRENT })
@@ -120,6 +127,9 @@ async function allowance(session: Session, reserve = true): Promise<{ blocked: N
   const wait = typeof d.wait === "number" ? d.wait : 0;
   if (wait > 0) {
     const why = d.why === "month" ? "month" : d.why === "concurrent" ? "concurrent" : "day";
+    if (why === "day" || why === "month") {
+      return { blocked: jsonError(429, limitMessage(wait, why), wait, "openrouter"), exhausted: { why, wait } };
+    }
     return { blocked: jsonError(429, limitMessage(wait, why), wait) };
   }
   return { claim: typeof d.claim === "string" ? d.claim : null };
@@ -335,17 +345,17 @@ export const AI_NO_CREDIT = "The AI can't answer right now: Pervestiga's AI acco
 function failure(e: unknown, action: ErrorAction): NextResponse {
   if (e instanceof Anthropic.AuthenticationError || e instanceof Anthropic.PermissionDeniedError || e instanceof Anthropic.NotFoundError) {
     console.error("AI provider refused the request", e.status, e.constructor.name);
-    return jsonError(503, AI_REFUSED_KEY);
+    return jsonError(503, AI_REFUSED_KEY, undefined, "openrouter");
   }
   // Raised while the request is built, so the SDK may hand it on as the cause of a connection error.
   const raw = e instanceof Error ? `${e instanceof TypeError ? e.message : ""} ${(e.cause as { message?: unknown } | undefined)?.message ?? ""}` : "";
   if (/ByteString|invalid header value/i.test(raw)) {
     console.error("AI key in the settings isn't a whole key");
-    return jsonError(503, AI_BAD_KEY);
+    return jsonError(503, AI_BAD_KEY, undefined, "openrouter");
   }
   if (e instanceof Anthropic.APIError && /credit balance is too low|billing/i.test(e.message)) {
     console.error("AI provider account is out of credit");
-    return jsonError(503, AI_NO_CREDIT);
+    return jsonError(503, AI_NO_CREDIT, undefined, "openrouter");
   }
   if (e instanceof Anthropic.APIConnectionTimeoutError) return apiError("timeout", 504, action);
   if (e instanceof Anthropic.RateLimitError) {
@@ -358,6 +368,37 @@ function failure(e: unknown, action: ErrorAction): NextResponse {
 
 /** Whether trying again could help: a dropped connection or a server error (the SDK already retried once). */
 const passing = (e: unknown) => !(e instanceof Anthropic.APIConnectionTimeoutError) && (e instanceof Anthropic.APIConnectionError || (e instanceof Anthropic.APIError && (e.status ?? 0) >= 500));
+
+/** Whether a Claude failure is an outage/quota/key issue that should fail over to the user's connected OpenRouter account. */
+function claudeUnavailable(e: unknown): boolean {
+  if (!e) return false;
+  if (e instanceof Anthropic.BadRequestError) return /credit balance is too low|billing/i.test(e.message);
+  return (
+    e instanceof Anthropic.AuthenticationError ||
+    e instanceof Anthropic.PermissionDeniedError ||
+    e instanceof Anthropic.NotFoundError ||
+    e instanceof Anthropic.RateLimitError ||
+    e instanceof Anthropic.APIConnectionTimeoutError ||
+    e instanceof Anthropic.APIConnectionError ||
+    (e instanceof Anthropic.APIError && ((e.status ?? 0) >= 500 || /credit balance is too low|billing/i.test(e.message))) ||
+    (e instanceof Error && /ByteString|invalid header value/i.test(`${e.message} ${(e.cause as { message?: unknown } | undefined)?.message ?? ""}`))
+  );
+}
+
+async function openRouterFailure(session: Session, key: string, e: unknown, action: ErrorAction): Promise<NextResponse> {
+  if (e instanceof OpenRouterError) {
+    if (e.status === 401 || e.status === 403) {
+      await pruneRevokedOpenRouterKey(session, key);
+      return jsonError(401, OPENROUTER_REVOKED, undefined, "openrouter");
+    }
+    if (e.status === 429) return jsonError(429, OPENROUTER_RATE_LIMITED, e.retryAfter ?? 60);
+    if (e.status === 504) return apiError("timeout", 504, action);
+    if (e.status === 413 || /context length|too many tokens/i.test(e.message)) return apiError("too_large", 413, action);
+  }
+  return apiError("server", 502, action);
+}
+
+const passingOpenRouter = (e: unknown) => e instanceof OpenRouterError && e.status >= 500 && e.status !== 504;
 
 /**
  * Where a 400 says the request was malformed ("messages.3.content.1: ..."), without anything the user
@@ -399,25 +440,132 @@ function joinBatch(partial: string, more: string): string {
   return partial + next;
 }
 
+/** Runs askModel on the user's connected OpenRouter key (GLM 5.3 free stack). Never charges Pervestiga credits. */
+async function askModelViaOpenRouter<T>(
+  session: Session,
+  key: string,
+  action: ErrorAction,
+  system: string,
+  messages: Anthropic.Beta.BetaMessageParam[],
+  read: (content: string) => T,
+  style: ModelStyle,
+  long: LongAnswers | undefined,
+  native: NativeTools<unknown> | undefined,
+  left: () => number,
+): Promise<NextResponse> {
+  let response: NextResponse | null = null;
+  let ok = false;
+  let cut: string | undefined;
+  for (let attempt = 0; attempt < 2 && !ok; attempt++) {
+    if (attempt === 1 && left() < RETRY_MIN_MS) break;
+    let retry = false;
+    try {
+      const r = await askOpenRouter(key, system, messages, { maxTokens: style.maxTokens, timeoutMs: Math.max(left(), 10_000), tools: native?.tools });
+      if (r.stop === "refusal") {
+        response = jsonError(422, REFUSED);
+        break;
+      }
+      if (native) {
+        response = NextResponse.json(r.stop === "max_tokens" ? native.cut(r.content) : native.read(r.content, r.calls, r.turn));
+        ok = true;
+      } else if (r.stop === "max_tokens") {
+        response = apiError("too_large", 413, action);
+        cut = r.content;
+        break;
+      } else {
+        try {
+          response = NextResponse.json(read(r.content));
+          ok = true;
+        } catch (e) {
+          if (e instanceof FriendlyError) response = jsonError(422, e.message);
+          else {
+            console.error("openrouter answer unreadable", e);
+            response = apiError("server", 502, action);
+          }
+          retry = true;
+        }
+      }
+    } catch (e) {
+      console.error("openrouter request failed", e instanceof OpenRouterError ? `${e.status} ${e.message}` : redacted(e));
+      response = await openRouterFailure(session, key, e, action);
+      retry = passingOpenRouter(e);
+    }
+    if (!retry) break;
+  }
+  if (!ok && long && cut !== undefined) {
+    let partial = cut;
+    for (let round = 0; round < long.batches && left() >= RETRY_MIN_MS; round++) {
+      const more: Anthropic.Beta.BetaMessageParam[] = [...messages, { role: "assistant", content: partial.trimEnd() }, { role: "user", content: CONTINUE_PROMPT }];
+      try {
+        const next = await askOpenRouter(key, system, more, { maxTokens: style.maxTokens, timeoutMs: left() });
+        if (!next.content) break;
+        const joined = joinBatch(partial, next.content);
+        try {
+          return NextResponse.json(read(joined));
+        } catch (e) {
+          if (e instanceof FriendlyError) return jsonError(422, e.message);
+          partial = joined;
+          if (next.stop !== "max_tokens") break;
+        }
+      } catch (e) {
+        console.error("openrouter continuation failed", e instanceof OpenRouterError ? e.status : redacted(e));
+        break;
+      }
+    }
+    const saved = long.salvage?.(partial);
+    if (saved) return NextResponse.json(saved);
+  }
+  return response ?? apiError("server", 502, action);
+}
+
 /**
  * Asks the model and answers with `read(content)` as JSON. `read` throws a FriendlyError for an
  * answer the user should hear about in plain words (422), anything else for an unreadable one. An
  * unreadable answer, or a passing failure, is tried once more while time allows. With `native`,
  * the model acts through tools and `native.read` makes the answer.
+ *
+ * When `model === "glm"`, uses the user's connected OpenRouter key directly (0 credits). When a
+ * Claude model hits the user's daily/monthly credit limit or Claude is unavailable/out of credit,
+ * automatically fails over to the user's connected OpenRouter key if present.
  */
 export async function askModel<T>(session: Session, model: AiModel, action: ErrorAction, chat: ChatMessage[] | ClaudeChat, read: (content: string) => T, style: ModelStyle = EXACT, long?: LongAnswers, native?: NativeTools<unknown>): Promise<NextResponse> {
-  if (!claude()) return jsonError(503, NOT_SET_UP);
-  const gate = await allowance(session, !style.uncounted);
-  if ("blocked" in gate) return gate.blocked;
   const { system, messages: sent } = Array.isArray(chat) ? toClaude(chat) : chat;
   const messages = pairedMessages(sent);
-  let spent = 0;
-  const tools: Anthropic.Beta.BetaToolUnion[] | undefined = native ? [...toClaudeTools(native.tools), ...webTools(model)] : undefined;
   const perCall = style.timeoutMs ?? TIMEOUT_MS;
   const deadline = Date.now() + Math.max(long?.budgetMs ?? 0, perCall);
   const left = () => Math.min(perCall, deadline - Date.now());
 
+  if (model === "glm") {
+    const key = await openRouterKey(session);
+    if (!key) return jsonError(403, OPENROUTER_NEEDED, undefined, "openrouter");
+    return askModelViaOpenRouter(session, key, action, system, messages, read, style, long, native, left);
+  }
+
+  if (!claude()) {
+    const key = await openRouterKey(session);
+    if (key) {
+      console.warn("claude not configured; using connected openrouter");
+      return askModelViaOpenRouter(session, key, action, system, messages, read, style, long, native, left);
+    }
+    return jsonError(503, NOT_SET_UP, undefined, "openrouter");
+  }
+
+  const gate = await allowance(session, !style.uncounted);
+  if ("blocked" in gate) {
+    if (gate.exhausted) {
+      const key = await openRouterKey(session);
+      if (key) {
+        console.info(`ai quota exhausted (${gate.exhausted.why}); failing over to openrouter`);
+        return askModelViaOpenRouter(session, key, action, system, messages, read, style, long, native, left);
+      }
+    }
+    return gate.blocked;
+  }
+
+  let spent = 0;
+  const tools: Anthropic.Beta.BetaToolUnion[] | undefined = native ? [...toClaudeTools(native.tools), ...webTools(model)] : undefined;
   let response: NextResponse | null = null;
+  let lastError: unknown = null;
   let ok = false;
   let cut: string | undefined;
   try {
@@ -462,6 +610,7 @@ export async function askModel<T>(session: Session, model: AiModel, action: Erro
           }
         }
       } catch (e) {
+        lastError = e;
         console.error("llm request failed", e instanceof Anthropic.APIError ? `${e.status} ${e.name}${e instanceof Anthropic.BadRequestError ? `: ${requestFault(e)} | ${requestShape(messages)}` : ""}` : redacted(e));
         response = failure(e, action);
         retry = passing(e);
@@ -472,6 +621,14 @@ export async function askModel<T>(session: Session, model: AiModel, action: Erro
       const done = await finishLong(model, system, messages, read, style, long, cut, left);
       spent += done.credits;
       if (done.response) [response, ok] = [done.response, true];
+    }
+    if (!ok && claudeUnavailable(lastError)) {
+      const key = await openRouterKey(session);
+      if (key) {
+        console.warn("claude unavailable; failing over to openrouter");
+        const failoverLeft = () => Math.max(left(), perCall);
+        return await askModelViaOpenRouter(session, key, action, system, messages, read, style, long, native, failoverLeft);
+      }
     }
     if (ok && !style.uncounted) await counted(session, spent);
     return response ?? apiError("server", 502, action);
@@ -513,21 +670,55 @@ export type Picture = { url: string };
 
 const IMAGE_TYPES = ["image/png", "image/jpeg", "image/gif", "image/webp"] as const;
 
+async function askVisionViaOpenRouter<T>(session: Session, key: string, system: string, messages: Anthropic.Beta.BetaMessageParam[], read: (content: string) => T): Promise<NextResponse> {
+  for (let attempt = 0; ; attempt++) {
+    try {
+      const r = await askOpenRouter(key, system, messages, { maxTokens: 2_000, timeoutMs: 60_000, vision: true });
+      if (r.stop === "refusal") return jsonError(422, REFUSED);
+      if (!r.content.trim()) {
+        if (attempt === 0) continue;
+        return apiError("server", 502, "agent");
+      }
+      return NextResponse.json(read(r.content));
+    } catch (e) {
+      console.error("openrouter seer failed", e instanceof OpenRouterError ? `${e.status} ${e.message}` : redacted(e));
+      if (passingOpenRouter(e) && attempt === 0) continue;
+      return openRouterFailure(session, key, e, "agent");
+    }
+  }
+}
+
 /**
- * Asks Claude to look at pictures (the seer) and answers with `read(content)`. One request, tried
- * once more after a passing failure or an empty answer; the allowance and the count are the same as
- * the Assistant's.
+ * Asks the model to look at pictures (the seer) and answers with `read(content)`. One request, tried
+ * once more after a passing failure or an empty answer; uses the OpenRouter vision stack for `glm`
+ * or automatically when Claude credits are exhausted or Claude is unavailable.
  */
 export async function askVision<T>(session: Session, model: AiModel, system: string, prompt: string, pictures: readonly Picture[], read: (content: string) => T): Promise<NextResponse> {
-  if (!claude()) return jsonError(503, NOT_SET_UP);
-  const gate = await allowance(session, true);
-  if ("blocked" in gate) return gate.blocked;
   const images: Block[] = pictures.flatMap((p) => {
     const m = /^data:([^;]+);base64,(.+)$/.exec(p.url);
     const type = IMAGE_TYPES.find((t) => t === m?.[1]);
     return m && type ? [{ type: "image" as const, source: { type: "base64" as const, media_type: type, data: m[2]! } }] : [];
   });
   const messages: Anthropic.Beta.BetaMessageParam[] = [{ role: "user", content: [{ type: "text", text: prompt }, ...images] }];
+
+  if (model === "glm") {
+    const key = await openRouterKey(session);
+    if (!key) return jsonError(403, OPENROUTER_NEEDED, undefined, "openrouter");
+    return askVisionViaOpenRouter(session, key, system, messages, read);
+  }
+  if (!claude()) {
+    const key = await openRouterKey(session);
+    if (key) return askVisionViaOpenRouter(session, key, system, messages, read);
+    return jsonError(503, NOT_SET_UP, undefined, "openrouter");
+  }
+  const gate = await allowance(session, true);
+  if ("blocked" in gate) {
+    if (gate.exhausted) {
+      const key = await openRouterKey(session);
+      if (key) return askVisionViaOpenRouter(session, key, system, messages, read);
+    }
+    return gate.blocked;
+  }
   let spent = 0;
   try {
     for (let attempt = 0; ; attempt++) {
@@ -544,6 +735,13 @@ export async function askVision<T>(session: Session, model: AiModel, system: str
       } catch (e) {
         console.error("seer request failed", e instanceof Anthropic.APIError ? `${e.status} ${e.name}` : e);
         if (passing(e) && attempt === 0) continue;
+        if (claudeUnavailable(e)) {
+          const key = await openRouterKey(session);
+          if (key) {
+            console.warn("claude seer unavailable; failing over to openrouter");
+            return await askVisionViaOpenRouter(session, key, system, messages, read);
+          }
+        }
         return failure(e, "agent");
       }
     }

@@ -99,6 +99,7 @@ export function CellBlock({ cell, index, outcome = null, before, after, onBefore
   const [fixing, setFixing] = useState(false);
   /** Why Fix couldn't answer (shown with Try again), apart from a fix it proposed. */
   const [fixError, setFixError] = useState<string | null>(null);
+  const [fixOffer, setFixOffer] = useState<string | null>(null);
   /** The connection the user's last action called for and doesn't have (shown under the cell). */
   const handle = useRef<RunHandle | null>(null);
   // Figures, tables and charts: the live run's until it's saved, then the stored run's.
@@ -367,11 +368,13 @@ export function CellBlock({ cell, index, outcome = null, before, after, onBefore
   async function proposeFix() {
     setFixing(true);
     setFixError(null);
+    setFixOffer(null);
     try {
       const { requestFix } = await import("@/lib/run/server-client");
       const answer = await requestFix(language, content, lastError, outcome);
       setFix({ before: content, code: answer.code, summary: answer.summary });
     } catch (e) {
+      setFixOffer((e as { offer?: string })?.offer ?? null);
       setFixError(userMessage(e, "fix"));
     } finally {
       setFixing(false);
@@ -528,7 +531,19 @@ export function CellBlock({ cell, index, outcome = null, before, after, onBefore
 
       {fix && <FixDiff before={fix.before} after={fix.code} summary={fix.summary} onAccept={acceptFix} onReject={() => setFix(null)} />}
       {fixError && !fixing && (
-        <Notice className="my-2" actions={[{ label: "Try again", onClick: () => void proposeFix() }]} onDismiss={() => setFixError(null)}>
+        <Notice
+          className="my-2"
+          actions={[
+            ...(fixOffer === "openrouter"
+              ? [{ label: "Connect OpenRouter", onClick: () => window.location.assign(`/api/openrouter/connect?next=${encodeURIComponent(window.location.pathname + window.location.search)}`) }]
+              : []),
+            { label: "Try again", onClick: () => void proposeFix() },
+          ]}
+          onDismiss={() => {
+            setFixError(null);
+            setFixOffer(null);
+          }}
+        >
           {fixError}
         </Notice>
       )}

@@ -15,8 +15,8 @@
 // it names, and the app ignores a result it didn't ask for.
 import { isSealed, open, seal } from "./secret-box";
 
-type Provider = "hf";
-export const PROVIDERS: readonly Provider[] = ["hf"];
+export type Provider = "hf" | "openrouter";
+export const PROVIDERS: readonly Provider[] = ["hf", "openrouter"];
 /** Where the browser tab returns to the app. */
 const APP_RETURN = "pervestiga://connected";
 const TICKET_MS = 10 * 60_000;
@@ -75,7 +75,7 @@ export function appReturn(provider: Provider, app: AppConnect, outcome: { value:
   return `${APP_RETURN}?${q}`;
 }
 
-const LABEL: Record<Provider, string> = { hf: "Hugging Face" };
+const LABEL: Record<Provider, string> = { hf: "Hugging Face", openrouter: "OpenRouter" };
 const escape = (t: string) => t.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
 
 /**

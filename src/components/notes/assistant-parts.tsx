@@ -575,7 +575,16 @@ export function Finished({ secs, narration, actions, plan, answer, failed, stopp
       {answer && <Reply text={answer} />}
       {failed && (
         <>
-          <Notice actions={failed.onRetry ? [{ label: "Try again", onClick: failed.onRetry }] : []}>{failed.message}</Notice>
+          <Notice
+            actions={[
+              ...(failed.offer === "openrouter"
+                ? [{ label: "Connect OpenRouter", onClick: () => window.location.assign(`/api/openrouter/connect?next=${encodeURIComponent(window.location.pathname + window.location.search)}`) }]
+                : []),
+              ...(failed.onRetry ? [{ label: "Try again", onClick: failed.onRetry }] : []),
+            ]}
+          >
+            {failed.message}
+          </Notice>
         </>
       )}
       {stopped && <p className="text-sm text-muted">Stopped.</p>}

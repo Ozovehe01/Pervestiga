@@ -7,9 +7,9 @@ import { describe, expect, it } from "vitest";
 const src = (p: string) => readFileSync(new URL(`../src/${p}`, import.meta.url), "utf8");
 
 describe("AI without connecting", () => {
-  it("no connect step, no Connect AI anywhere", () => {
+  it("no mandatory connect step after sign-up", () => {
     for (const f of ["app/(app)/layout.tsx", "app/page.tsx", "components/account/choose-username.tsx"]) expect(src(f)).not.toContain("/welcome/boosts");
-    for (const f of ["app/welcome/boosts/page.tsx", "components/account/connect-ai.tsx", "components/account/connect-prompt.tsx", "app/api/ai-key/route.ts", "lib/server/openrouter.ts"]) expect(existsSync(new URL(`../src/${f}`, import.meta.url))).toBe(false);
+    for (const f of ["app/welcome/boosts/page.tsx", "components/account/connect-ai.tsx", "components/account/connect-prompt.tsx", "app/api/ai-key/route.ts"]) expect(existsSync(new URL(`../src/${f}`, import.meta.url))).toBe(false);
     expect(src("components/notes/assistant-panel.tsx")).not.toContain("own_key");
     expect(src("components/code/cell-block.tsx")).not.toContain("own_key");
   });

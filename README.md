@@ -19,7 +19,7 @@ There's also an [Android app](https://github.com/Ozovehe01/pervestiga-android) t
 - Figures, tables, animations and interactive charts (Plotly, Altair, Bokeh) are saved with the run. Each opens on its own page and downloads: figures and charts as PNG, JPG, WebP, SVG or PDF, tables as CSV, animations as MP4 or GIF, and interactive charts as HTML.
 - Experiment tracking: a cell that ends with `log(accuracy=acc, lr=lr)` adds its run to the note's Runs table and chart, so runs with different settings sit side by side.
 - The Data library keeps your datasets (50 MB a file, 250 MB in all). Add a file by upload or by its address, or search Hugging Face, Zenodo, OpenML, Harvard Dataverse and figshare at once. A cell opens a library file by name (`pd.read_csv("iris.csv")`) in the browser, on the phone and on the server, and `save_data("file.h5")` keeps a file a cell downloaded or made.
-- Hugging Face can be connected (Data → Sources) for gated and private models and datasets. Nothing else needs connecting.
+- Hugging Face can be connected (Data → Sources) for gated and private models and datasets. OpenRouter can optionally be connected in one click (Settings → AI) for free **GLM 5.3** and automatic AI backup. Nothing else needs connecting.
 - Models: anything a server run saves under `/lab` is kept between runs. The Models page lists the models there (LoRA adapters, transformers, sentence-transformers, GGUF, ONNX, scikit-learn, PyTorch, Keras), searches Hugging Face and gets a model into the lab, tries a text-generation model with a prompt on a GPU, gives the code that loads one, downloads it over a 30-minute private link, and pushes it to a repo on your Hugging Face account (private by default, with a model card). Runs can last up to 6 hours (`# timeout: 6h`), on a T4, L4, A10G, A100, L40S, A100-80GB or H100 (`# gpu:` picks one).
 - While a server cell trains, it draws the numbers it logs (or a Hugging Face Trainer's losses) live, with the progress bar's count, the time left and the GPU's use.
 - Figures collects every figure across your notes in one place, and a note's Contents lists its headings and cells to jump to.
@@ -33,7 +33,7 @@ There's also an [Android app](https://github.com/Ozovehe01/pervestiga-android) t
 - Delete shows Undo for a few seconds, and deleted notes wait in Recently deleted for 30 days. Deleting one for good removes its saved figures and tables too. Notes can be pinned, and the list is grouped by date.
 - Notes, Figures, Data, Models and Map sit in a sidebar on a computer and in a tab bar on a phone.
 
-Everything is free, with no card. Fix and the Assistant run on Claude (Sonnet by default, or Haiku), on Pervestiga's own Anthropic account: 100 AI requests a day and 1,000 credits (US$10 of Claude usage) a month per person. Finding related notes by meaning runs inside Supabase and doesn't count.
+Everything is free, with no card. Fix and the Assistant run on Claude (Sonnet by default, or Haiku) on Pervestiga's own Anthropic account: 100 AI requests a day and 1,000 credits (US$10 of Claude usage) a month per person. You can also connect your free OpenRouter account in one click (**Settings → AI**) to use **GLM 5.3** (`z-ai/glm-5.3:free`) directly with zero Pervestiga credits, or keep Sonnet/Haiku with automatic free failover whenever your credits run out or Claude is down (falling back across GLM 5.3, Nemotron 3 Ultra / Super VL, and OpenRouter's free router; Nemotron 3.5 Super VL / Gemma 4 31B for vision). Finding related notes by meaning runs inside Supabase and doesn't count.
 
 ## Run it locally
 
@@ -56,7 +56,7 @@ Environment variables (never commit their values):
 | `NEXT_PUBLIC_GOOGLE_CLIENT_ID` | Google sign-in (optional) |
 | `MODAL_TOKEN_ID`, `MODAL_TOKEN_SECRET` | Server runs |
 | `RUN_REFUND_KEY` | Giving a GPU run back when the server couldn't start |
-| `KEY_ENCRYPTION_SECRET` | Encrypting the keys people connect (Hugging Face). 32+ random characters; never change it |
+| `KEY_ENCRYPTION_SECRET` | Encrypting the keys people connect (Hugging Face and OpenRouter). 32+ random characters; never change it |
 | `APP_ORIGIN` | The app's address when it's on a custom domain (optional) |
 | `SUPABASE_PROJECT_REF`, `SUPABASE_ACCESS_TOKEN` | `npm run db:migrate` only |
 
@@ -70,7 +70,7 @@ Each production build on Vercel also builds the server's Python image on Modal, 
 
 ## How it's built
 
-Next.js 15, React 19, TypeScript and Tailwind CSS v4 on Vercel; pushes to main deploy. Supabase holds the data (Postgres with Row Level Security on every table), sign-in and run outputs. Server runs happen in Modal sandboxes, and AI requests go to Claude through the Anthropic SDK from the server (`ANTHROPIC_API_KEY`), never from the browser. The Assistant keeps one conversation per request: Claude's own turns, thinking included, go back unchanged with each step's tool results, so it keeps its reasoning and reads the earlier part from the prompt cache. Search by meaning uses the gte-small model inside a Supabase Edge Function (`supabase/functions/note-search`) and pgvector; deploy it with `supabase functions deploy note-search`. [ARCHITECTURE.md](ARCHITECTURE.md) has the folder layout and how to swap the database, sandbox or model provider.
+Next.js 15, React 19, TypeScript and Tailwind CSS v4 on Vercel; pushes to main deploy. Supabase holds the data (Postgres with Row Level Security on every table), sign-in and run outputs. Server runs happen in Modal sandboxes, and default AI requests go to Claude through the Anthropic SDK from the server (`ANTHROPIC_API_KEY`), never from the browser. Optional one-click OpenRouter OAuth (PKCE) stores an AES-256-GCM encrypted user key in `private.ai_keys` for direct **GLM 5.3 Free** requests and automatic failover when Claude credits are exhausted or Anthropic is unavailable. The Assistant keeps one conversation per request: Claude's own turns, thinking included, go back unchanged with each step's tool results, so it keeps its reasoning and reads the earlier part from the prompt cache. Search by meaning uses the gte-small model inside a Supabase Edge Function (`supabase/functions/note-search`) and pgvector; deploy it with `supabase functions deploy note-search`. [ARCHITECTURE.md](ARCHITECTURE.md) has the folder layout and how to swap the database, sandbox or model provider.
 
 The Android app shares this app's rules through JSON fixtures in `tests/fixtures/`, and its CI fails if the two drift apart.
 
@@ -78,7 +78,7 @@ The Android app shares this app's rules through JSON fixtures in `tests/fixtures
 
 Built with AI coding assistance from Claude Code, Anthropic's coding agent. The author designed the product, directed the work, reviewed it, and tested it.
 
-In the product, Fix and the Assistant use Claude (Anthropic). Voice uses the browser's own speech recognition.
+In the product, Fix and the Assistant use Claude (Anthropic) by default, with optional GLM 5.3 Free and automatic backup via OpenRouter. Voice uses the browser's own speech recognition.
 
 Fonts: Newsreader, Inter and JetBrains Mono, under the SIL Open Font License. Libraries are listed in `package.json`, including Next.js, React, CodeMirror, Supabase JS, Ruff, d3-force, KaTeX, SWR and zod. Pyodide, WebR, Plotly.js, Vega and BokehJS load when needed. Each is under its own license.
 
@@ -87,7 +87,7 @@ Fonts: Newsreader, Inter and JetBrains Mono, under the SIL Open Font License. Li
 - Server runs cost money on Modal, so GPU runs are capped at 20 a day per account, and at most 3 runs go at once. A GPU run counts one for each hour it may take (`# timeout:`).
 - The Models lab is limited per hour: 60 refreshes, 10 download links, 20 gets (each up to 15 GB, within 5 minutes) and 20 pushes to Hugging Face. Trying a model counts as a GPU run.
 - Python in the browser can only use what Pyodide supports. TensorFlow, PyTorch, JAX and similar libraries go to the server automatically.
-- AI is limited per account to 100 requests a day (each Assistant step, Fix or look at a figure is one) and 1,000 credits a month (one credit is one US cent of what Claude charged). Asking other notes is capped at 12 requests per request.
+- Claude AI is limited per account to 100 requests a day (each Assistant step, Fix or look at a figure is one) and 1,000 credits a month (one credit is one US cent of what Claude charged). Requests routed to GLM 5.3 via your connected OpenRouter account use 0 Pervestiga credits and follow your OpenRouter account's free-tier limits. Asking other notes is capped at 12 requests per request.
 - Voice doesn't work in Firefox, which has no speech recognition.
 - Confirmation emails go through Gmail, so about 500 can go out a day.
 

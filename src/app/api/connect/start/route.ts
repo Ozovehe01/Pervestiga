@@ -4,6 +4,7 @@
 import { NextResponse } from "next/server";
 import { openTicket } from "@/lib/server/app-connect";
 import { appOrigin, HF_CONNECT_COOKIE, hfAuthorizeUrl, newHfConnect } from "@/lib/server/huggingface";
+import { newOpenRouterConnect, OPENROUTER_CONNECT_COOKIE, openRouterAuthorizeUrl } from "@/lib/server/openrouter";
 
 export const runtime = "nodejs";
 
@@ -15,6 +16,12 @@ export function GET(request: Request) {
   }
   const app = { uid: ticket.u, nonce: ticket.n };
   const cookie = { httpOnly: true, secure: url.protocol === "https:", sameSite: "lax" as const, maxAge: 1800 };
+  if (ticket.p === "openrouter") {
+    const { verifier, challenge, state } = newOpenRouterConnect();
+    const res = NextResponse.redirect(openRouterAuthorizeUrl(appOrigin(request), challenge, state));
+    res.cookies.set(OPENROUTER_CONNECT_COOKIE, JSON.stringify({ verifier, state, next: "/settings", app }), { ...cookie, path: "/api/openrouter" });
+    return res;
+  }
   const { verifier, challenge, state } = newHfConnect();
   const res = NextResponse.redirect(hfAuthorizeUrl(appOrigin(request), challenge, state));
   res.cookies.set(HF_CONNECT_COOKIE, JSON.stringify({ verifier, state, next: "/settings", app }), { ...cookie, path: "/api/hf" });
