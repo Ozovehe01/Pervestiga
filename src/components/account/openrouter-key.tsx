@@ -5,18 +5,12 @@
 import { useEffect, useState } from "react";
 import { disconnectOpenRouter, openRouterKeyStatus, type OpenRouterKeyStatus } from "@/lib/account/auth";
 import { userMessage } from "@/lib/ui/user-message";
-import { ButtonLink, TextButton } from "../ui";
+import { Button, TextButton } from "../ui";
 import { ConnectionRow, Steps } from "./connection-row";
+import { connectOpenRouter, takeOpenRouterReturn } from "@/lib/web/openrouter-return";
 
-const RESULT: Record<string, string> = {
-  connected: "OpenRouter connected. GLM 5.3 is ready to use, and steps in automatically if your credits run out or Claude is down.",
-  cancelled: "Nothing was connected.",
-  failed: "Couldn’t finish connecting OpenRouter. Try again.",
-  expired: "That sign-in took too long or finished in another browser. Tap Connect again in this browser.",
-  unavailable: "Connecting isn’t available right now. Try again later.",
-};
 
-export function OpenRouterKey({ next = "/settings" }: { next?: string }) {
+export function OpenRouterKey() {
   const [status, setStatus] = useState<OpenRouterKeyStatus | null>(null);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
@@ -28,8 +22,9 @@ export function OpenRouterKey({ next = "/settings" }: { next?: string }) {
 
   useEffect(() => {
     void load();
-    const result = new URLSearchParams(window.location.search).get("or");
-    if (result && RESULT[result]) setMessage(RESULT[result]);
+    const back = takeOpenRouterReturn();
+    if (back) setMessage(back.message);
+    if (back?.scrollY) window.scrollTo({ top: back.scrollY });
   }, []);
 
   const connected = Boolean(status?.connected);
@@ -54,9 +49,9 @@ export function OpenRouterKey({ next = "/settings" }: { next?: string }) {
             Disconnect
           </TextButton>
         ) : (
-          <ButtonLink href={`/api/openrouter/connect?next=${encodeURIComponent(next)}`} prefetch={false} size="sm">
+          <Button size="sm" onClick={() => connectOpenRouter()}>
             Connect
-          </ButtonLink>
+          </Button>
         )
       }
       description="Optional free backup and model choice (GLM 5.3). Uses zero Pervestiga credits and kicks in automatically if your credits run out or Claude is down."

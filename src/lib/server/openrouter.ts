@@ -161,7 +161,7 @@ export class OpenRouterError extends Error {
   }
 }
 
-type OpenAIMessage =
+export type OpenAIMessage =
   | { role: "system"; content: string }
   | { role: "user"; content: string | Array<{ type: "text"; text: string } | { type: "image_url"; image_url: { url: string } }> }
   | { role: "assistant"; content: string | null; tool_calls?: NativeToolCall[] }
@@ -246,6 +246,74 @@ export function claudeToOpenAI(system: string, messages: readonly OpenRouterInpu
   return out;
 }
 
+/**
+ * Makes the chat valid for the strictest provider behind OpenRouter's free routes: a tool reply
+ * only right after the assistant turn that called it (an orphan becomes plain user text), every
+ * call answered (a missing reply becomes "No result."), no null content, consecutive user turns
+ * joined, and the first turn after the system prompt a user turn.
+ */
+export function strictChat(messages: readonly OpenAIMessage[]): OpenAIMessage[] {
+  const out: OpenAIMessage[] = [];
+  let open = new Set<string>();
+  // Orphan tool results, said as user text once the calls in progress are all answered.
+  let stray: string[] = [];
+  const pushUser = (text: string) => {
+    const last = out.at(-1);
+    if (last?.role === "user" && typeof last.content === "string") last.content = `${last.content}\n\n${text}`;
+    else out.push({ role: "user", content: text });
+  };
+  const closeOpen = () => {
+    for (const id of open) out.push({ role: "tool", tool_call_id: id, content: "No result." });
+    open = new Set();
+    if (stray.length) pushUser(stray.join("\n\n"));
+    stray = [];
+  };
+  for (const m of messages) {
+    if (m.role === "tool") {
+      if (open.has(m.tool_call_id)) {
+        open.delete(m.tool_call_id);
+        out.push(m);
+      } else stray.push(`Tool result:\n${m.content}`);
+      continue;
+    }
+    closeOpen();
+    if (m.role === "assistant") {
+      const calls = m.tool_calls?.length ? m.tool_calls : undefined;
+      out.push({ role: "assistant", content: m.content ?? "", ...(calls ? { tool_calls: calls } : {}) });
+      if (calls) open = new Set(calls.map((c) => c.id));
+    } else if (m.role === "user" && typeof m.content === "string") pushUser(m.content);
+    else out.push(m.role === "system" && out.some((o) => o.role !== "system") ? { role: "user", content: m.content } : m);
+  }
+  closeOpen();
+  const first = out.findIndex((m) => m.role !== "system");
+  if (first >= 0 && out[first]!.role !== "user") out.splice(first, 0, { role: "user", content: "Go on." });
+  return out;
+}
+
+/**
+ * The same conversation with no tool turns at all: each call and its result written as text. A
+ * provider that rejects the native shape still reads this; the current step's tools stay offered.
+ */
+export function flatChat(messages: readonly OpenAIMessage[]): OpenAIMessage[] {
+  const text: OpenAIMessage[] = [];
+  for (const m of messages) {
+    if (m.role === "assistant") {
+      const calls = (m.tool_calls ?? []).map((c) => `[called ${c.function.name} ${c.function.arguments.slice(0, 2000)}]`);
+      const said = [m.content ?? "", ...calls].filter((t) => t.trim()).join("\n");
+      if (said) text.push({ role: "assistant", content: said });
+    } else if (m.role === "tool") text.push({ role: "user", content: `Tool result:\n${m.content}` });
+    else text.push(m);
+  }
+  // Same-role neighbours joined, so turns alternate.
+  const out: OpenAIMessage[] = [];
+  for (const m of text) {
+    const last = out.at(-1);
+    if (last && last.role === m.role && m.role !== "system" && typeof last.content === "string" && typeof m.content === "string") last.content = `${last.content}\n\n${m.content}`;
+    else out.push({ ...m } as OpenAIMessage);
+  }
+  return strictChat(out);
+}
+
 /** Strips inline <think>…</think> reasoning tags some open models emit inside content. */
 export function stripThinkTags(text: string): string {
   const withoutClosed = text.replace(/<think>[\s\S]*?<\/think>\s*/gi, "");
@@ -287,7 +355,7 @@ export interface OpenRouterReply {
 
 interface RawCompletion {
   model?: string;
-  error?: { message?: string; code?: number };
+  error?: { message?: string; code?: number; metadata?: { raw?: unknown; provider_name?: unknown } };
   choices?: Array<{
     finish_reason?: string | null;
     error?: { message?: string; code?: number };
@@ -299,19 +367,40 @@ interface RawCompletion {
   usage?: { prompt_tokens?: number; completion_tokens?: number };
 }
 
+/**
+ * OpenRouter's reason, with the provider's own words when it passed them on ("Provider returned
+ * error" alone says nothing): which provider, and its message, capped.
+ */
+function errorText(error: RawCompletion["error"], fallback: string): string {
+  const base = typeof error?.message === "string" && error.message.trim() ? error.message.trim() : fallback;
+  const meta = error?.metadata;
+  const provider = typeof meta?.provider_name === "string" ? meta.provider_name : "";
+  let raw = "";
+  if (typeof meta?.raw === "string") {
+    try {
+      const j = JSON.parse(meta.raw) as { error?: { message?: unknown }; message?: unknown; detail?: unknown };
+      const m = j.error?.message ?? j.message ?? j.detail;
+      raw = typeof m === "string" ? m : meta.raw;
+    } catch {
+      raw = meta.raw;
+    }
+  }
+  return `${base}${provider ? ` (${provider})` : ""}${raw && raw !== base ? `: ${raw}` : ""}`.slice(0, 300);
+}
+
 /** Sends one chat completion to OpenRouter using the free fallback model list. */
 export async function askOpenRouter(
   apiKey: string,
   system: string,
   messages: readonly OpenRouterInputMessage[],
-  opts: { maxTokens: number; timeoutMs: number; tools?: readonly unknown[]; vision?: boolean },
+  opts: { maxTokens: number; timeoutMs: number; tools?: readonly unknown[]; vision?: boolean; flat?: boolean },
 ): Promise<OpenRouterReply> {
   const models = opts.vision ? [...OPENROUTER_MODELS.vision] : [...OPENROUTER_MODELS.text];
   const body: Record<string, unknown> = {
     model: models[0],
     models,
     route: "fallback",
-    messages: claudeToOpenAI(system, messages),
+    messages: (opts.flat ? flatChat : strictChat)(claudeToOpenAI(system, messages)),
     max_tokens: opts.maxTokens,
   };
   if (opts.tools?.length) {
@@ -347,14 +436,11 @@ export async function askOpenRouter(
   const retryAfter = Number(res.headers.get("retry-after"));
   const wait = Number.isFinite(retryAfter) && retryAfter > 0 ? retryAfter : undefined;
 
-  if (!res.ok) {
-    const msg = parsed?.error?.message ?? `HTTP ${res.status}`;
-    throw new OpenRouterError(res.status, msg.slice(0, 300), wait);
-  }
+  if (!res.ok) throw new OpenRouterError(res.status, errorText(parsed?.error, `HTTP ${res.status}`), wait);
   const choice = parsed?.choices?.[0];
   const embeddedError = parsed?.error ?? choice?.error;
   if (embeddedError) {
-    throw new OpenRouterError(Number(embeddedError.code) || 502, String(embeddedError.message ?? "OpenRouter error").slice(0, 300), wait);
+    throw new OpenRouterError(Number(embeddedError.code) || 502, errorText(embeddedError, "OpenRouter error"), wait);
   }
   if (!choice?.message) throw new OpenRouterError(502, "OpenRouter returned no choice");
 

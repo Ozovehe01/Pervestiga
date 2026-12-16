@@ -394,11 +394,31 @@ async function openRouterFailure(session: Session, key: string, e: unknown, acti
     if (e.status === 429) return jsonError(429, OPENROUTER_RATE_LIMITED, e.retryAfter ?? 60);
     if (e.status === 504) return apiError("timeout", 504, action);
     if (e.status === 413 || /context length|too many tokens/i.test(e.message)) return apiError("too_large", 413, action);
+    return jsonError(502, openRouterRefused(e));
   }
-  return apiError("server", 502, action);
+  return jsonError(502, GLM_UNREADABLE);
 }
 
+/**
+ * What OpenRouter (or the provider behind it) said, told as it is: the failure was theirs, not
+ * Pervestiga's, and the way on. Quoted text is cut out (it could echo the note).
+ */
+export function openRouterRefused(e: OpenRouterError): string {
+  const reason = e.message.replace(/"[^"]{40,}"|'[^']{40,}'|`[^`]{40,}`/g, "…").replace(/\s+/g, " ").trim().slice(0, 240);
+  const why = e.status === 402 ? "OpenRouter says your account needs credit or attention" : `OpenRouter turned the request down (${e.status}${reason ? `: ${reason}` : ""})`;
+  return `GLM 5.3 couldn’t answer: ${why}. Try again, or switch to Sonnet or Haiku for this request.`;
+}
+
+/** A reply from GLM 5.3 that Pervestiga couldn't use (a malformed tool call, an empty answer). */
+export const GLM_UNREADABLE = "GLM 5.3 sent back an answer Pervestiga couldn’t use. Try again, or switch to Sonnet or Haiku for this request.";
+
 const passingOpenRouter = (e: unknown) => e instanceof OpenRouterError && e.status >= 500 && e.status !== 504;
+/**
+ * A request a provider rejected as written (400, 404, 422…): not the key, the rate limit or the
+ * size. Sent once more with the history as plain text, which every provider reads.
+ */
+const rejectedShape = (e: unknown) =>
+  e instanceof OpenRouterError && e.status >= 400 && e.status < 500 && ![401, 402, 403, 408, 413, 429].includes(e.status) && !/context length|too many tokens/i.test(e.message);
 
 /**
  * Where a 400 says the request was malformed ("messages.3.content.1: ..."), without anything the user
@@ -456,11 +476,12 @@ async function askModelViaOpenRouter<T>(
   let response: NextResponse | null = null;
   let ok = false;
   let cut: string | undefined;
+  let flat = false;
   for (let attempt = 0; attempt < 2 && !ok; attempt++) {
     if (attempt === 1 && left() < RETRY_MIN_MS) break;
     let retry = false;
     try {
-      const r = await askOpenRouter(key, system, messages, { maxTokens: style.maxTokens, timeoutMs: Math.max(left(), 10_000), tools: native?.tools });
+      const r = await askOpenRouter(key, system, messages, { maxTokens: style.maxTokens, timeoutMs: Math.max(left(), 10_000), tools: native?.tools, flat });
       if (r.stop === "refusal") {
         response = jsonError(422, REFUSED);
         break;
@@ -480,15 +501,17 @@ async function askModelViaOpenRouter<T>(
           if (e instanceof FriendlyError) response = jsonError(422, e.message);
           else {
             console.error("openrouter answer unreadable", e);
-            response = apiError("server", 502, action);
+            response = jsonError(502, GLM_UNREADABLE);
           }
           retry = true;
         }
       }
     } catch (e) {
-      console.error("openrouter request failed", e instanceof OpenRouterError ? `${e.status} ${e.message}` : redacted(e));
+      console.error("openrouter request failed", flat ? "(flat)" : "", e instanceof OpenRouterError ? `${e.status} ${e.message}` : redacted(e));
       response = await openRouterFailure(session, key, e, action);
-      retry = passingOpenRouter(e);
+      // A reply that broke while being read (not OpenRouter's error) is asked once more too.
+      retry = passingOpenRouter(e) || (!flat && rejectedShape(e)) || !(e instanceof OpenRouterError);
+      if (rejectedShape(e)) flat = true;
     }
     if (!retry) break;
   }

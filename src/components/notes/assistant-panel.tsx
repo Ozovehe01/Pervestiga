@@ -20,6 +20,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { aiPerDay, aiUsedText } from "@/lib/ai/budget";
 import { agentSummary, hasChanges, keptChanges, runAgent, undoAgent, undoFromKept, type AgentNote, type AgentPlan, type AgentState, type AgentUndo, type AgentCheckpoint } from "@/lib/ai/agent";
 import { dropRun, keepRun, keptRun, LEAVING } from "@/lib/ai/agent-resume";
+import { connectOpenRouter, takeOpenRouterReturn } from "@/lib/web/openrouter-return";
 import { ASSISTANT_HISTORY, ASSISTANT_LIMITS, ASSISTANT_SUGGESTIONS, followUps, headCut, assistantHistory, type AssistantAnswer, type LatestRun, type SavedTurn } from "@/lib/ai/assistant";
 import { useAiModel } from "@/lib/ai/model-choice";
 import { MODELS, WHAT } from "../account/ai-model";
@@ -84,6 +85,10 @@ export function AssistantPanel({ noteId, memoryHref = null, open, onClose, lates
   const [summary, setSummary] = useState("");
   const [runs, setRuns] = useState<Run[]>([]);
   const [notice, setNotice] = useState<string | null>(null);
+  /** The note whose conversation has been read (a request sent before that would go without it). */
+  const [loaded, setLoaded] = useState<string | null>(null);
+  /** Back from connecting OpenRouter: the request that needed it, sent again once the conversation is read. */
+  const [again, setAgain] = useState<string | null>(null);
   const abort = useRef<AbortController | null>(null);
   const nextId = useRef(1);
   const field = useRef<HTMLTextAreaElement>(null);
@@ -162,8 +167,8 @@ export function AssistantPanel({ noteId, memoryHref = null, open, onClose, lates
     if (!open) return;
     let live = true;
     loadAssistantHistory(noteId).then(
-      (h) => live && (setSaved(h.turns), setSummary(h.summary)),
-      (e: unknown) => live && setNotice(userMessage(e, "history_load")),
+      (h) => live && (setSaved(h.turns), setSummary(h.summary), setLoaded(noteId)),
+      (e: unknown) => live && (setNotice(userMessage(e, "history_load")), setLoaded(noteId)),
     );
     return () => void (live = false);
   }, [open, noteId]);
@@ -266,6 +271,36 @@ export function AssistantPanel({ noteId, memoryHref = null, open, onClose, lates
     return () => clearTimeout(t);
     // eslint-disable-next-line react-hooks/exhaustive-deps -- once, when the note is ready
   }, [ready, noteId]);
+
+  // Back from OpenRouter's sign-in (lib/web/openrouter-return): the page is where it was, and when
+  // the connect started from a request here, the panel opens and, if it connected, the request goes
+  // again by itself. Taken once: the ?or= leaves the address so a reload doesn't repeat it.
+  const returned = useRef(false);
+  useEffect(() => {
+    if (!ready || returned.current) return;
+    returned.current = true;
+    const back = takeOpenRouterReturn(noteId);
+    if (!back) return;
+    if (back.scrollY) window.scrollTo({ top: back.scrollY });
+    if (!back.request) return;
+    onOpen();
+    if (back.result === "connected") setAgain(back.request);
+    else setNotice(back.message);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- once, when the note is ready
+  }, [ready, noteId]);
+  const resent = useRef(false);
+  useEffect(() => {
+    if (!again || loaded !== noteId || working || resent.current) return;
+    // The cells register their controls after they render: a moment, then go on.
+    const t = setTimeout(() => {
+      if (resent.current) return;
+      resent.current = true;
+      setAgain(null);
+      void send(again);
+    }, 400);
+    return () => clearTimeout(t);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- send reads this render's conversation
+  }, [again, loaded, noteId, working]);
 
   async function drive(run: Run, history: ReturnType<typeof conversation>, mine: Set<string>, resume?: AgentCheckpoint) {
     setNotice(null);
@@ -487,7 +522,7 @@ export function AssistantPanel({ noteId, memoryHref = null, open, onClose, lates
                 <div key={e.key} className="space-y-3">
                   <UserMessage text={e.saved?.request ?? e.run!.request} voice={!!e.run?.voice} />
                   {e.saved && <SavedReply turn={e.saved} onInsert={insertCode} onUndo={() => void undoSaved(e.saved!)} undoing={undoing[e.saved.id]} onDelete={() => remove(e)} onGoToCell={(id) => (onClose(), onGoToCell(id))} />}
-                  {e.run && <RunReply run={e.run} onUndo={() => void undo(e.run!)} onRetry={working ? undefined : () => void send(e.run!.request)} onDelete={() => remove(e)} onGoToCell={(id) => (onClose(), onGoToCell(id))} />}
+                  {e.run && <RunReply run={e.run} onUndo={() => void undo(e.run!)} onRetry={working ? undefined : () => void send(e.run!.request)} onConnect={() => connectOpenRouter({ noteId, request: e.run!.request })} onDelete={() => remove(e)} onGoToCell={(id) => (onClose(), onGoToCell(id))} />}
                 </div>
               ))}
             </div>
@@ -594,7 +629,7 @@ function SavedReply({ turn, onInsert, onUndo, undoing, onDelete, onGoToCell }: {
 const IconCode = () => <span aria-hidden className="font-mono text-[11px] font-medium">{"</>"}</span>;
 
 /** A request the agent is working on, or has finished. */
-function RunReply({ run, onUndo, onRetry, onDelete, onGoToCell }: { run: Run; onUndo: () => void; onRetry?: () => void; onDelete: () => void; onGoToCell: (id: string) => void }) {
+function RunReply({ run, onUndo, onRetry, onConnect, onDelete, onGoToCell }: { run: Run; onUndo: () => void; onRetry?: () => void; onConnect: () => void; onDelete: () => void; onGoToCell: (id: string) => void }) {
   const s = run.state;
   const actions = s.steps.flatMap((st) => st.actions);
   const said = s.steps.map((st) => st.message.trim()).filter(Boolean);
@@ -619,7 +654,7 @@ function RunReply({ run, onUndo, onRetry, onDelete, onGoToCell }: { run: Run; on
       actions={actions}
       plan={s.plan}
       answer={s.status === "done" ? (said.at(-1) ?? "") : ""}
-      failed={s.status === "failed" ? { message: s.message, offer: s.offer, onRetry } : undefined}
+      failed={s.status === "failed" ? { message: s.message, offer: s.offer, onRetry, onConnect } : undefined}
       stopped={s.status === "stopped"}
       canUndo={run.undo.added.length + run.undo.changed.length + run.undo.note.length > 0}
       undone={run.undone}

@@ -22,6 +22,7 @@ import { outputPagePath } from "@/lib/web/paths";
 import { saveBlob, saveText } from "@/lib/files/save-file";
 import { runsInBrowser, type RunHandle, type RunResult, type Stream } from "@/lib/run/types";
 import { FixDiff } from "./fix-diff";
+import { connectOpenRouter } from "@/lib/web/openrouter-return";
 import { CELL_FRAME } from "../notes/note-parts";
 import { copyText } from "@/lib/ui/copy";
 import { FoldedCode } from "./folded-code";
@@ -535,7 +536,7 @@ export function CellBlock({ cell, index, outcome = null, before, after, onBefore
           className="my-2"
           actions={[
             ...(fixOffer === "openrouter"
-              ? [{ label: "Connect OpenRouter", onClick: () => window.location.assign(`/api/openrouter/connect?next=${encodeURIComponent(window.location.pathname + window.location.search)}`) }]
+              ? [{ label: "Connect OpenRouter", onClick: () => connectOpenRouter() }]
               : []),
             { label: "Try again", onClick: () => void proposeFix() },
           ]}

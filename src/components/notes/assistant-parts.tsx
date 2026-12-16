@@ -16,6 +16,7 @@ import { Markdown } from "../ui/markdown";
 import { WithReferee } from "./referee-card";
 import { useApplyProposal } from "./proposal-context";
 import { removeDataset } from "@/lib/data/datasets";
+import { connectOpenRouter } from "@/lib/web/openrouter-return";
 
 /** 41 s, or 7 min 16 s. */
 export const duration = (s: number) => (s < 60 ? `${s} s` : `${Math.floor(s / 60)} min ${s % 60} s`);
@@ -547,7 +548,7 @@ export function Finished({ secs, narration, actions, plan, answer, failed, stopp
   actions: readonly AgentAction[];
   plan?: AgentPlan;
   answer: string;
-  failed?: { message: string; offer?: string; onRetry?: () => void };
+  failed?: { message: string; offer?: string; onRetry?: () => void; onConnect?: () => void };
   stopped?: boolean;
   canUndo: boolean;
   undone?: "working" | "done" | "failed";
@@ -578,7 +579,7 @@ export function Finished({ secs, narration, actions, plan, answer, failed, stopp
           <Notice
             actions={[
               ...(failed.offer === "openrouter"
-                ? [{ label: "Connect OpenRouter", onClick: () => window.location.assign(`/api/openrouter/connect?next=${encodeURIComponent(window.location.pathname + window.location.search)}`) }]
+                ? [{ label: "Connect OpenRouter", onClick: failed.onConnect ?? (() => connectOpenRouter()) }]
                 : []),
               ...(failed.onRetry ? [{ label: "Try again", onClick: failed.onRetry }] : []),
             ]}

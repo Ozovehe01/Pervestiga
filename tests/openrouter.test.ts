@@ -23,8 +23,8 @@ const { POST: appLink } = await import("@/app/api/connect/app/route");
 const { GET: appStart } = await import("@/app/api/connect/start/route");
 const { POST: appFinish } = await import("@/app/api/connect/finish/route");
 const { open, seal } = await import("@/lib/server/secret-box");
-const { claudeToOpenAI, openRouterKeyHash, stripThinkTags } = await import("@/lib/server/openrouter");
-const { askModel, askVision, OPENROUTER_NEEDED, OPENROUTER_REVOKED } = await import("@/lib/server/llm");
+const { claudeToOpenAI, flatChat, openRouterKeyHash, strictChat, stripThinkTags } = await import("@/lib/server/openrouter");
+const { askModel, askVision, GLM_UNREADABLE, OPENROUTER_NEEDED, OPENROUTER_REVOKED } = await import("@/lib/server/llm");
 
 const SITE = "https://pervestiga.vercel.app";
 const FAKE_OR_KEY = "sk-or-v1-" + "a".repeat(64);
@@ -119,6 +119,66 @@ describe("GLM 5.3 routing and automatic failover", () => {
       { role: "assistant", content: "Calling", tool_calls: [{ id: "t1", type: "function", function: { name: "run_cell", arguments: '{"cell":1}' } }] },
       { role: "tool", tool_call_id: "t1", content: "42" },
     ]);
+  });
+
+  it("sends a chat every provider accepts: no null content, no orphan or unanswered tool turns, alternating users", () => {
+    const strict = strictChat([
+      { role: "system", content: "S" },
+      { role: "assistant", content: null, tool_calls: [{ id: "a", type: "function", function: { name: "read_note", arguments: "{}" } }, { id: "b", type: "function", function: { name: "run_cell", arguments: "{}" } }] },
+      { role: "tool", tool_call_id: "a", content: "note" },
+      { role: "tool", tool_call_id: "zzz", content: "stray" },
+      { role: "user", content: "Yo" },
+    ]);
+    expect(strict).toEqual([
+      { role: "system", content: "S" },
+      { role: "user", content: "Go on." },
+      { role: "assistant", content: "", tool_calls: [{ id: "a", type: "function", function: { name: "read_note", arguments: "{}" } }, { id: "b", type: "function", function: { name: "run_cell", arguments: "{}" } }] },
+      { role: "tool", tool_call_id: "a", content: "note" },
+      { role: "tool", tool_call_id: "b", content: "No result." },
+      { role: "user", content: "Tool result:\nstray\n\nYo" },
+    ]);
+    const flat = flatChat(strict);
+    expect(flat.some((m) => m.role === "tool" || ("tool_calls" in m && m.tool_calls))).toBe(false);
+    expect(flat.map((m) => m.role)).toEqual(["system", "user", "assistant", "user"]);
+    expect(flat[2]!.content).toContain("[called read_note {}]");
+  });
+
+  it("a request a provider rejects as written goes once more as plain text; a second refusal says what OpenRouter said", async () => {
+    const sealed = seal(FAKE_OR_KEY);
+    rpc.mockResolvedValue({ data: { provider: "openrouter", key: sealed }, error: null } as never);
+    const history = [
+      { role: "user" as const, content: "Fit a model" },
+      { role: "assistant" as const, content: "", tool_calls: [{ id: "t1", type: "function" as const, function: { name: "run_cell", arguments: "{}" } }] },
+      { role: "tool" as const, tool_call_id: "t1", content: "ok" },
+      { role: "user" as const, content: "Yo" },
+    ];
+    net.mockResolvedValueOnce(jsonRes({ error: { code: 400, message: "Provider returned error", metadata: { provider_name: "Z.AI", raw: '{"error":{"message":"invalid tool_call_id"}}' } } }, 400));
+    net.mockResolvedValueOnce(jsonRes({ model: "z-ai/glm-5.3:free", choices: [{ finish_reason: "stop", message: { content: "approved" } }] }));
+    const ok = await askModel(session(), "glm", "agent", history, (c) => ({ c }));
+    expect(await ok.json()).toEqual({ c: "approved" });
+    const second = JSON.parse(String(net.mock.calls[1]![1]!.body)) as { messages: Array<{ role: string }> };
+    expect(second.messages.some((m) => m.role === "tool")).toBe(false);
+
+    net.mockReset();
+    net.mockImplementation(async () => jsonRes({ error: { code: 400, message: "Provider returned error", metadata: { provider_name: "Z.AI", raw: '{"error":{"message":"bad request"}}' } } }, 400));
+    const no = await askModel(session(), "glm", "agent", history, (c) => ({ c }));
+    expect(no.status).toBe(502);
+    const said = ((await no.json()) as { error: string }).error;
+    expect(said).toContain("OpenRouter turned the request down (400: Provider returned error (Z.AI): bad request)");
+    expect(said).not.toMatch(/our side/);
+    expect(net).toHaveBeenCalledTimes(2);
+  });
+
+  it("a GLM reply that can't be read is asked again, then named for what it is", async () => {
+    const sealed = seal(FAKE_OR_KEY);
+    rpc.mockResolvedValue({ data: { provider: "openrouter", key: sealed }, error: null } as never);
+    net.mockImplementation(async () => jsonRes({ model: "z-ai/glm-5.3:free", choices: [{ finish_reason: "stop", message: { content: "garbage" } }] }));
+    const res = await askModel(session(), "glm", "agent", [{ role: "user", content: "hi" }], () => {
+      throw new Error("unreadable");
+    });
+    expect(res.status).toBe(502);
+    expect(await res.json()).toMatchObject({ error: GLM_UNREADABLE });
+    expect(net).toHaveBeenCalledTimes(2);
   });
 
   it("model=glm asks OpenRouter directly with 0 credits and offers connect when not linked", async () => {
