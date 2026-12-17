@@ -67,7 +67,7 @@ export function OpenRouterKey() {
               "You come back here connected. Pick GLM 5.3 any time, or keep Sonnet/Haiku with automatic free fallback.",
             ]}
           />
-          <p>Free requests use GLM 5.3 first (with Nemotron 3 Ultra / Super VL and OpenRouter’s free router as automatic backup if busy).</p>
+          <p>Free requests use GLM 5.3 first (with Nemotron 3 Ultra and OpenRouter’s free router as automatic backup if busy).</p>
           {connected && status?.manageUrl && (
             <a href={status.manageUrl} target="_blank" rel="noreferrer noopener" className="inline-flex min-h-11 items-center underline underline-offset-4">
               Manage key on OpenRouter

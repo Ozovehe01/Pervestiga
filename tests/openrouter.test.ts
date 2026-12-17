@@ -196,6 +196,9 @@ describe("GLM 5.3 routing and automatic failover", () => {
     expect(await res.json()).toEqual({ c: "done" });
     const reqBody = JSON.parse(String(net.mock.calls[0]![1]!.body)) as { models: string[]; route: string };
     expect(reqBody.models).toEqual([...OPENROUTER_MODELS.text]);
+    // OpenRouter answers 400 "'models' array must have 3 items or fewer" to a longer list.
+    expect(reqBody.models.length).toBeLessThanOrEqual(3);
+    expect(OPENROUTER_MODELS.vision.length).toBeLessThanOrEqual(3);
     expect(reqBody.route).toBe("fallback");
     expect(rpc.mock.calls.some((c) => c[0] === "ai_spent")).toBe(false);
   });

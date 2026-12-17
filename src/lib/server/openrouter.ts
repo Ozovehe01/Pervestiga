@@ -395,7 +395,8 @@ export async function askOpenRouter(
   messages: readonly OpenRouterInputMessage[],
   opts: { maxTokens: number; timeoutMs: number; tools?: readonly unknown[]; vision?: boolean; flat?: boolean },
 ): Promise<OpenRouterReply> {
-  const models = opts.vision ? [...OPENROUTER_MODELS.vision] : [...OPENROUTER_MODELS.text];
+  // OpenRouter refuses a fallback list longer than 3.
+  const models = (opts.vision ? [...OPENROUTER_MODELS.vision] : [...OPENROUTER_MODELS.text]).slice(0, 3);
   const body: Record<string, unknown> = {
     model: models[0],
     models,
