@@ -124,16 +124,3 @@ describe("the AI allowance (ai_check, ai_spent)", () => {
     });
   });
 });
-
-describe("connection gate", () => {
-  it("AI is required once somebody has connected it, for everyone who hasn't", async () => {
-    await db.transaction(async (tx) => {
-      await users(tx);
-      expect(await as(tx, YOU, "select public.connection_gate() as r")).toEqual({ ai_connected: false, ai_required: false });
-      await as(tx, ME, "select public.set_ai_key('openrouter', $1, $2) as r", [SEALED, "ab".repeat(32)]);
-      expect(await as(tx, YOU, "select public.connection_gate() as r")).toEqual({ ai_connected: false, ai_required: true });
-      expect(await as(tx, ME, "select public.connection_gate() as r")).toMatchObject({ ai_connected: true, ai_required: true });
-      await tx.rollback();
-    });
-  });
-});

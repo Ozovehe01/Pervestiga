@@ -88,6 +88,9 @@ describe("data tokens", () => {
     const { readFileSync } = await import("node:fs");
     const update = readFileSync(new URL("../supabase/migrations/20261118100000_dataset_keys_hf_only.sql", import.meta.url), "utf8");
     await inTx(async (tx) => {
+      // That update also defines functions over private.ai_keys (dropped since, 20261217000000): a
+      // stand-in for this rolled-back run only.
+      await tx.exec("create table if not exists private.ai_keys (user_id uuid, used_at timestamptz)");
       await tx.exec("alter table private.data_tokens add column old_name text check (old_name is null or length(old_name) < 70)");
       await tx.query("insert into private.data_tokens (user_id, hf_token, old_name) values ($1, $2, 'x')", [A, HF]);
       await tx.exec(update);
