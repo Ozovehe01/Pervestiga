@@ -7,7 +7,7 @@ export const metadata = { title: "Security" };
 // does (lib/server/secret-box.ts, the private schema's own-row functions, tests/boundaries.test.ts).
 export default function SecurityPage() {
   return (
-    <LegalPage path="/security" title="Security" updated="16 December 2026" lead="Your notes are private to you, enforced by the database itself.">
+    <LegalPage path="/security" title="Security" updated="13 December 2026" lead="Your notes are private to you, enforced by the database itself.">
       <Glance
         items={[
           { value: "Private", label: "every note, by default" },
@@ -35,7 +35,7 @@ export default function SecurityPage() {
             <li><strong>Fix:</strong> reads only the cell you ask it to fix.</li>
             <li><strong>Referee:</strong> reads the note and its output, and searches the public web using words from your task.</li>
           </ul>
-          <p>By default, that text goes to our AI provider, Anthropic, which doesn&apos;t train on it — you need no AI account of your own. If you choose GLM 5.3 (or connect OpenRouter as a free backup when your credits run out or Claude is down), requests go to OpenRouter using your connected key.</p>
+          <p>That text goes to our AI provider, currently Anthropic, which doesn&apos;t train on it. You need no AI account of your own.</p>
         </Topic>
         <Topic title="What the AI can change">
           <p>When you ask for work, the assistant adds, changes and runs code cells in that note, as you would. It edits the note&apos;s text only when asked, and never touches cell notes or the outcome.</p>
@@ -46,13 +46,13 @@ export default function SecurityPage() {
         </Topic>
       </Section>
       <Section title="Keys and code">
-        <Topic title="Connected keys (Hugging Face & OpenRouter)">
-          <p>You can optionally connect Hugging Face (for gated or private models and datasets) and OpenRouter (for free GLM 5.3 and automatic free backup).</p>
+        <Topic title="Hugging Face key">
+          <p>The one thing you can connect is Hugging Face, for gated or private models and datasets.</p>
           <ul>
-            <li><strong>Encrypted</strong> on our server (AES-256-GCM) before they reach the database.</li>
+            <li><strong>Encrypted</strong> on our server (AES-256-GCM) before it reaches the database.</li>
             <li><strong>Never shown again,</strong> to you or anyone.</li>
-            <li><strong>Used only for your work:</strong> your server runs get your Hugging Face key as HF_TOKEN (pushing only to repos Pervestiga created when you tap Push or ask the assistant), and your OpenRouter key is used only for your own AI requests.</li>
-            <li><strong>Yours to revoke:</strong> disconnect Hugging Face on the Data page under Sources, disconnect OpenRouter in Settings → AI, or revoke either on the provider&apos;s site.</li>
+            <li><strong>Used only for your work:</strong> your server runs get it as HF_TOKEN. It pushes only to repos Pervestiga created, only when you tap Push or ask the assistant. It can&apos;t change your other repos.</li>
+            <li><strong>Yours to revoke:</strong> disconnect on the Data page under Sources, or on Hugging Face under Connected Apps.</li>
           </ul>
         </Topic>
         <Topic title="Code you run">

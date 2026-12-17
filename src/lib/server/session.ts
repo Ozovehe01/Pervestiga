@@ -47,12 +47,9 @@ export async function requireSession(request?: Request): Promise<Session | NextR
  * `code` is a stable kind (src/lib/ui/user-message.ts) or "notice" when `error` is the app's own text
  * to show as is, `retryAfter` is seconds. Provider text never goes in; log it server-side instead.
  */
-export function jsonError(status: number, error: string, retryAfter?: number, offer?: "hf" | "openrouter"): NextResponse {
+export function jsonError(status: number, error: string, retryAfter?: number): NextResponse {
   const wait = retryAfter !== undefined && retryAfter > 0 ? Math.ceil(retryAfter) : undefined;
-  return NextResponse.json(
-    { error, code: "notice", ...(wait !== undefined ? { retryAfter: wait } : {}), ...(offer ? { offer } : {}) },
-    { status, headers: wait !== undefined ? { "retry-after": String(wait) } : undefined },
-  );
+  return NextResponse.json({ error, code: "notice", ...(wait !== undefined ? { retryAfter: wait } : {}) }, { status, headers: wait !== undefined ? { "retry-after": String(wait) } : undefined });
 }
 
 export function apiError(kind: ErrorKind, status: number, action?: ErrorAction, retryAfter?: number): NextResponse {

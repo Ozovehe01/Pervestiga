@@ -7,7 +7,6 @@ import { signOut as endSession } from "@/lib/account/auth";
 import { Column, Segmented, TopBar } from "../ui";
 import Link from "next/link";
 import { AiModelPicker } from "./ai-model";
-import { OpenRouterKey } from "./openrouter-key";
 import { Usage } from "./usage";
 import { DeleteAccount } from "./delete-account";
 
@@ -100,7 +99,6 @@ export function Settings({
 
       <Section title="AI">
         <AiModelPicker />
-        <OpenRouterKey />
       </Section>
 
       <Section title="Usage">

@@ -18,7 +18,7 @@ const shot = (name: string): Pick<TourScreen, "desktop" | "phone"> => ({ desktop
 
 /** The tour: the app's real screens (public/showcase/, scripts/capture-showcase.mjs), one per part of it. */
 const SCREENS: readonly TourScreen[] = [
-  { id: "assistant", label: "Assistant", title: "An assistant in every note", text: `Ask in words. It writes cells, runs them, reads the error when one fails and fixes the cause, finds real data, and writes up the result. Undo takes all of it back. ${(() => { const n = Object.values(AI_MODEL_NAMES); return n.length > 2 ? `${n.slice(0, -1).join(", ")} or ${n[n.length - 1]}` : n.join(" or "); })()}, chosen under the chat box — with optional one-click OpenRouter OAuth for free GLM 5.3 and automatic fallback.`, ...shot("note-assistant") },
+  { id: "assistant", label: "Assistant", title: "An assistant in every note", text: `Ask in words. It writes cells, runs them, reads the error when one fails and fixes the cause, finds real data, and writes up the result. Undo takes all of it back. ${Object.values(AI_MODEL_NAMES).join(" or ")}, chosen under the chat box.`, ...shot("note-assistant") },
   { id: "run", label: "Run", title: "Code, run and result together", text: "Python and R run in your browser. C, C++, Fortran, Julia, MATLAB and anything heavier go to a server, with a GPU when Python needs one, and keep going after you close the tab. Every table and figure is kept with the run.", ...shot("note-cell") },
   { id: "runs", label: "Experiment tracking", title: "Every run, side by side", text: "End a cell with log(accuracy=acc, lr=lr) and each run joins the note's Runs table and chart. Tick two to see what changed.", ...shot("note-runs") },
   { id: "models", label: "Models", title: "Find a model, train it, ship it", text: "Search Hugging Face and get a model into your lab. Train it in a cell and watch the loss fall as it runs. Try it with a prompt, then download it or push it to your Hugging Face.", ...shot("models") },
@@ -70,7 +70,7 @@ export default async function Home() {
               <ButtonLink href="/login?mode=signup" className="sm:w-auto">Start free</ButtonLink>
               <AndroidDownload className="justify-center" />
             </nav>
-            <p className="mt-4 text-[13px] text-faint">No card. Nothing to install. {AI.perDay} AI requests and {GPU_RUNS.perDay} GPU runs a day, plus free GLM 5.3 via OpenRouter.</p>
+            <p className="mt-4 text-[13px] text-faint">No card. Nothing to install. {AI.perDay} AI requests and {GPU_RUNS.perDay} GPU runs a day.</p>
           </section>
 
           <section id="tour" aria-labelledby="tour-title" className="scroll-mt-8 pt-24 lg:pt-32">

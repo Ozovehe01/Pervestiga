@@ -38,9 +38,8 @@ export async function POST(request: Request) {
   if (session instanceof NextResponse) return session;
   const input = await readBody(request, (v) => agentRequest.safeParse(v));
   if (input instanceof NextResponse) return input;
-  const picked = modelFrom(request);
   const first = input.live ? !input.transcript?.length : !input.steps.length;
-  const ctx = await contractStep(session, input, first, picked);
+  const ctx = await contractStep(session, input, first);
   const res = await step(request, session, input, ctx);
   // What the server adds to every answered step: replace_note held unless asked for, and on a
   // request's first step whether the user agreed to GPU use (the app sends it with the runs it starts).
@@ -49,7 +48,7 @@ export async function POST(request: Request) {
   let out: AgentReply & { turns?: unknown[]; gpuOk?: boolean } = reply;
   const held = withoutReplaceNote(reply);
   if (held) {
-    const check = await replyOf(await askModel(session, picked === "glm" ? "glm" : "haiku", "agent", [{ role: "system", content: TEXT_RULES }, { role: "user", content: input.request }], readTextAsk, CHECK));
+    const check = await replyOf(await askModel(session, "haiku", "agent", [{ role: "system", content: TEXT_RULES }, { role: "user", content: input.request }], readTextAsk, CHECK));
     if (!(check as { yes?: boolean } | null)?.yes) out = held;
   }
   if (first) out = { ...out, gpuOk: ctx.decision.gpuOk };
@@ -65,11 +64,11 @@ type ContractCtx = { contract: Contract; reading: Reading | null; decision: Deci
  * is applied: an approval is bound to its proposal, a rejected one closed, new items added. Later
  * steps only read the contract (for the agent's list and the finalize gate).
  */
-async function contractStep(session: Session, input: AgentInput, first: boolean, picked: ReturnType<typeof modelFrom>): Promise<ContractCtx> {
+async function contractStep(session: Session, input: AgentInput, first: boolean): Promise<ContractCtx> {
   const before = await loadContract(session, input.noteId);
   if (!first) return { contract: before, reading: null, decision: { hold: "none", gpuOk: false }, said: "" };
   const open = before.reqs.filter((r) => r.status !== "met" && r.status !== "dropped");
-  const ask = () => askModel(session, picked === "glm" ? "glm" : "haiku", "agent", [{ role: "system", content: INTENT_RULES }, { role: "user", content: intentQuestion(input.history, before.pending, open, input.request) }], readIntent, INTENT_STYLE);
+  const ask = () => askModel(session, "haiku", "agent", [{ role: "system", content: INTENT_RULES }, { role: "user", content: intentQuestion(input.history, before.pending, open, input.request) }], readIntent, INTENT_STYLE);
   // Once more when it can't be read; then the request is held as before (anything that plans is proposed).
   const reading = ((await replyOf(await ask())) as unknown as Reading | null) ?? ((await replyOf(await ask())) as unknown as Reading | null);
   if (!reading) console.warn("intent: not read; holding the request");
@@ -140,10 +139,8 @@ async function step(request: Request, session: Session, input: AgentInput, ctx: 
   let standards = standardsIn(memory);
   let researched = false;
   const elapsed = () => Date.now() - t0;
-  const picked = modelFrom(request);
-  const refModel = picked === "glm" ? "glm" : "sonnet";
   const ask1 = (messages: LiveMessage[], kept: LiveMessage[]) =>
-    askModel(session, picked, "agent", { system, messages } as unknown as ClaudeChat, read, AGENT_STYLE, undefined, {
+    askModel(session, modelFrom(request), "agent", { system, messages } as unknown as ClaudeChat, read, AGENT_STYLE, undefined, {
       tools: AGENT_TOOLS,
       read: (content, calls, turn) => ({ ...readNativeReply(input.language, content, calls), turns: [...kept, { role: "assistant", content: turn }] }),
       // Cut off: its unfinished turn isn't kept (its calls were never whole); what was asked is.
@@ -166,7 +163,7 @@ async function step(request: Request, session: Session, input: AgentInput, ctx: 
   const research = async (all: LiveMessage[], shown: string[]): Promise<void> => {
     researched = true;
     const found = (await replyOf(
-      await askModel(session, refModel, "agent", { system: RESEARCH_RULES, messages: [{ role: "user", content: researchQuestion(input.request, all) }] } as unknown as ClaudeChat, () => null, RESEARCH_STYLE, undefined, {
+      await askModel(session, "sonnet", "agent", { system: RESEARCH_RULES, messages: [{ role: "user", content: researchQuestion(input.request, all) }] } as unknown as ClaudeChat, () => null, RESEARCH_STYLE, undefined, {
         tools: [],
         read: (content, _calls, turn) => readStandards(content, turn),
         cut: () => null,
@@ -215,7 +212,7 @@ async function step(request: Request, session: Session, input: AgentInput, ctx: 
       system: mentor ? `${REFEREE_RULES}\n${MENTOR_RULES}` : REFEREE_RULES,
       messages: [{ role: "user", content: `${refereeDigest(input.request, all, "(The agent's own account isn't shown: judge the work, its real outputs and the note.)")}${noteText}\n\n${refereeContract(reqs, checks)}${standards ? `\n\nTHE STANDARD (researched on the web, with its sources; advisory unless the user asked for it):\n${standards}` : ""}` }],
     } as unknown as ClaudeChat;
-    const review = async () => (await replyOf(await askModel(session, refModel, "agent", chat, readReferee, REFEREE_STYLE))) as unknown as RefereeVerdict | null;
+    const review = async () => (await replyOf(await askModel(session, "sonnet", "agent", chat, readReferee, REFEREE_STYLE))) as unknown as RefereeVerdict | null;
     const v = (await review()) ?? (elapsed() < 170_000 ? await review() : null);
     if (!v) {
       console.warn("referee: no verdict at the gate");
@@ -260,7 +257,7 @@ async function step(request: Request, session: Session, input: AgentInput, ctx: 
           } else if (b.name === "ask_referee" || b.name === "ask_coach") {
             const q = String(args.question ?? "").trim();
             const a = await replyOf(
-              await askModel(session, refModel, "agent", { system: REFEREE_ASK_RULES, messages: [{ role: "user", content: `${refereeQuestion(input.request, all, q)}${standards ? `\n\nTHE STANDARD YOU RESEARCHED EARLIER:\n${standards}` : ""}` }] } as unknown as ClaudeChat, (c) => ({ text: c }), REFEREE_STYLE, undefined, {
+              await askModel(session, "sonnet", "agent", { system: REFEREE_ASK_RULES, messages: [{ role: "user", content: `${refereeQuestion(input.request, all, q)}${standards ? `\n\nTHE STANDARD YOU RESEARCHED EARLIER:\n${standards}` : ""}` }] } as unknown as ClaudeChat, (c) => ({ text: c }), REFEREE_STYLE, undefined, {
                 tools: [],
                 read: (content) => ({ text: content }),
                 cut: (content) => ({ text: content }),
@@ -300,8 +297,8 @@ async function step(request: Request, session: Session, input: AgentInput, ctx: 
         const review = async () =>
           (await replyOf(
             standards
-              ? await askModel(session, refModel, "agent", chat, readReferee, REFEREE_STYLE)
-              : await askModel(session, refModel, "agent", chat, readReferee, REFEREE_STYLE, undefined, { tools: [], read: (content) => readReferee(content), cut: () => null }),
+              ? await askModel(session, "sonnet", "agent", chat, readReferee, REFEREE_STYLE)
+              : await askModel(session, "sonnet", "agent", chat, readReferee, REFEREE_STYLE, undefined, { tools: [], read: (content) => readReferee(content), cut: () => null }),
           )) as unknown as RefereeVerdict | null;
         // Once more when the first review can't be read (or failed), if there's time for it.
         const v = (await review()) ?? (elapsed() < 170_000 ? await review() : null);

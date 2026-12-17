@@ -22,7 +22,6 @@ import { outputPagePath } from "@/lib/web/paths";
 import { saveBlob, saveText } from "@/lib/files/save-file";
 import { runsInBrowser, type RunHandle, type RunResult, type Stream } from "@/lib/run/types";
 import { FixDiff } from "./fix-diff";
-import { connectOpenRouter } from "@/lib/web/openrouter-return";
 import { CELL_FRAME } from "../notes/note-parts";
 import { copyText } from "@/lib/ui/copy";
 import { FoldedCode } from "./folded-code";
@@ -100,7 +99,6 @@ export function CellBlock({ cell, index, outcome = null, before, after, onBefore
   const [fixing, setFixing] = useState(false);
   /** Why Fix couldn't answer (shown with Try again), apart from a fix it proposed. */
   const [fixError, setFixError] = useState<string | null>(null);
-  const [fixOffer, setFixOffer] = useState<string | null>(null);
   /** The connection the user's last action called for and doesn't have (shown under the cell). */
   const handle = useRef<RunHandle | null>(null);
   // Figures, tables and charts: the live run's until it's saved, then the stored run's.
@@ -369,13 +367,11 @@ export function CellBlock({ cell, index, outcome = null, before, after, onBefore
   async function proposeFix() {
     setFixing(true);
     setFixError(null);
-    setFixOffer(null);
     try {
       const { requestFix } = await import("@/lib/run/server-client");
       const answer = await requestFix(language, content, lastError, outcome);
       setFix({ before: content, code: answer.code, summary: answer.summary });
     } catch (e) {
-      setFixOffer((e as { offer?: string })?.offer ?? null);
       setFixError(userMessage(e, "fix"));
     } finally {
       setFixing(false);
@@ -532,19 +528,7 @@ export function CellBlock({ cell, index, outcome = null, before, after, onBefore
 
       {fix && <FixDiff before={fix.before} after={fix.code} summary={fix.summary} onAccept={acceptFix} onReject={() => setFix(null)} />}
       {fixError && !fixing && (
-        <Notice
-          className="my-2"
-          actions={[
-            ...(fixOffer === "openrouter"
-              ? [{ label: "Connect OpenRouter", onClick: () => connectOpenRouter() }]
-              : []),
-            { label: "Try again", onClick: () => void proposeFix() },
-          ]}
-          onDismiss={() => {
-            setFixError(null);
-            setFixOffer(null);
-          }}
-        >
+        <Notice className="my-2" actions={[{ label: "Try again", onClick: () => void proposeFix() }]} onDismiss={() => setFixError(null)}>
           {fixError}
         </Notice>
       )}
