@@ -18,9 +18,10 @@ export function SaveIndicator() {
       </span>
     );
   return (
-    <span role="status" aria-label="Save status" className="inline-flex items-center gap-1.5 text-xs text-faint">
+    // Quiet states stay out of the narrowest phones' toolbar (it has no room); "Not saved" above always shows.
+    <span role="status" aria-label="Save status" className="inline-flex items-center gap-1.5 text-xs text-faint max-[359px]:sr-only">
       {state === "saving" && <Spinner className="size-3" />}
-      {state === "saving" ? "Saving…" : state === "saved" ? "Saved" : ""}
+      <span className="max-sm:sr-only">{state === "saving" ? "Saving…" : state === "saved" ? "Saved" : ""}</span>
     </span>
   );
 }

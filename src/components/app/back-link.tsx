@@ -20,11 +20,12 @@ export function BackLink({ href, label, className, compact = false }: { href: st
   const to = from && from !== path ? from : null;
   // A main place is named; another page (a note, a project) is "Back" unless it is the parent itself.
   const name = to ? (placeName(to) ?? (to === href ? label : "Back")) : label;
-  const cls = cn("-ml-1.5 inline-flex min-h-12 min-w-11 shrink-0 items-center gap-1 rounded-md pl-0.5 pr-2 text-sm text-muted transition-colors hover:bg-tint/70 hover:text-fg", className);
+  const cls = cn("-ml-1.5 inline-flex min-h-12 min-w-11 shrink-0 items-center gap-1 rounded-md pl-0.5 pr-2 text-sm text-muted transition-colors hover:bg-tint/70 hover:text-fg", compact && "max-sm:flex-col max-sm:justify-center max-sm:gap-0.5 max-sm:px-1", className);
   const body = (
     <>
       <IconChevron aria-hidden className="size-4 shrink-0 rotate-180" />
       <span className={cn("truncate", compact && "hidden sm:inline")}>{name}</span>
+      {compact && <span className="text-[11px] sm:hidden">Back</span>}
     </>
   );
   return to ? (

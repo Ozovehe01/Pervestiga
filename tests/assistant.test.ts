@@ -209,7 +209,7 @@ describe("the assistant changes the note only through the agent, and never cell 
   it("the top bar reads Assistant, then Preview/Edit, then Map view, like Android (no ⋮ menu)", () => {
     const view = src("components/notes/note-view.tsx");
     expect(view).not.toContain("<MoreMenu");
-    const at = ["<SaveIndicator />", "<IconChat className=\"size-4\" />", '{preview ? "Edit" : "Preview"}', ">Map view<"].map((s) => view.indexOf(s));
+    const at = ["<SaveIndicator />", "<IconChat className=\"size-4 max-[359px]:hidden\" />", '{preview ? "Edit" : "Preview"}', ">Map view<"].map((s) => view.indexOf(s));
     expect(at[0]).toBeGreaterThan(0);
     expect(at).toEqual([...at].sort((a, b) => a - b));
   });

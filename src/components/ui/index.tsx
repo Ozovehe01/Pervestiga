@@ -39,7 +39,7 @@ export function Logo({ compact = false, size = 28 }: { compact?: boolean; size?:
  *  app shell on desktop the sidebar carries the logo, so it hides here (`shell-hide`, globals.css). */
 export function TopBar({ left, right, compact }: { left?: React.ReactNode; right?: React.ReactNode; compact?: boolean }) {
   return (
-    <header className="flex h-16 items-center justify-between gap-3 text-sm">
+    <header className="flex h-16 items-center justify-between gap-2 text-sm sm:gap-3">
       <div className="flex min-w-0 items-center gap-2">
         {/* With a back link, a phone shows only the back chevron there (as phone apps do); the logo returns from sm up. */}
         <span className={left ? "shell-hide hidden sm:block" : "shell-hide"}>
@@ -47,7 +47,7 @@ export function TopBar({ left, right, compact }: { left?: React.ReactNode; right
         </span>
         {left && <span className="min-w-11 truncate">{left}</span>}
       </div>
-      <div className="flex shrink-0 items-center gap-4">{right}</div>
+      <div className="flex shrink-0 items-center gap-0.5 min-[360px]:gap-1 sm:gap-4">{right}</div>
     </header>
   );
 }
@@ -137,7 +137,7 @@ export function Segmented<T>({
   className?: string;
 }) {
   return (
-    <div role="radiogroup" aria-label={label} className={cn("inline-flex items-center gap-0.5 rounded-lg border border-line p-0.5", className)}>
+    <div role="radiogroup" aria-label={label} className={cn("inline-flex max-w-full items-center gap-0.5 overflow-x-auto rounded-lg border border-line p-0.5 [scrollbar-width:none]", className)}>
       {options.map((o) => {
         const on = o.value === value;
         return (
@@ -149,7 +149,7 @@ export function Segmented<T>({
             aria-label={o.name ?? o.label}
             onClick={() => !on && onChange(o.value)}
             className={cn(
-              "inline-flex min-h-11 items-center rounded-md px-3 text-xs transition-colors",
+              "inline-flex min-h-11 shrink-0 items-center whitespace-nowrap rounded-md px-3 text-xs transition-colors",
               on ? "bg-line font-medium text-fg" : "text-muted hover:text-fg",
             )}
           >

@@ -210,23 +210,26 @@ export function NoteList({ project }: { project?: Project }) {
             </p>
           )}
         </div>
-        <div className="flex w-full items-center gap-3 sm:w-auto">
+        {/* On a phone the project's own actions get their line, and Import and New note the next, so nothing runs off the screen. */}
+        <div className="flex w-full flex-wrap items-center gap-x-3 gap-y-2 sm:w-auto sm:flex-nowrap">
           {project && !renaming && (
-            confirmDelete ? (
-              <>
-                <TextButton onClick={remove} disabled={busy} className="!text-fail">Delete project</TextButton>
-                <TextButton onClick={() => setConfirmDelete(false)}>Cancel</TextButton>
-              </>
-            ) : (
-              <>
-                <TextButton onClick={() => (setRenameValue(project.name), setRenaming(true))}>Rename</TextButton>
-                <TextButton onClick={() => setConfirmDelete(true)}>Delete</TextButton>
-              </>
-            )
+            <div className="flex w-full items-center gap-3 sm:w-auto">
+              {confirmDelete ? (
+                <>
+                  <TextButton onClick={remove} disabled={busy} className="!text-fail">Delete project</TextButton>
+                  <TextButton onClick={() => setConfirmDelete(false)}>Cancel</TextButton>
+                </>
+              ) : (
+                <>
+                  <TextButton onClick={() => (setRenameValue(project.name), setRenaming(true))}>Rename</TextButton>
+                  <TextButton onClick={() => setConfirmDelete(true)}>Delete</TextButton>
+                </>
+              )}
+            </div>
           )}
           <FilePicker label="Import" onFiles={newFromFiles} onError={setError} variant="soft" />
           {/* On a wide screen New note is in the sidebar; here only where there's no sidebar. */}
-          <Button onClick={newNote} loading={busy} className="flex-1 sm:flex-none lg:hidden">
+          <Button onClick={newNote} loading={busy} className="flex-1 whitespace-nowrap sm:flex-none lg:hidden">
             <IconPlus />
             New note
           </Button>

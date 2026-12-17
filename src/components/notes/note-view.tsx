@@ -432,21 +432,23 @@ function Editor({ note, back }: { note: Note; back: React.ReactNode }) {
         right={
           <>
             <SaveIndicator />
-            <Button ref={assistantButton} variant="soft" size="sm" onClick={() => setAssistant(true)} aria-haspopup="dialog" aria-expanded={assistant} className="h-10 px-3.5">
-              <IconChat className="size-4" />
+            <Button ref={assistantButton} variant="soft" size="sm" onClick={() => setAssistant(true)} aria-haspopup="dialog" aria-expanded={assistant} className="h-10 px-3 max-[359px]:px-2.5 sm:px-3.5">
+              {/* The narrowest phones keep the word, not the icon, so Back still fits beside it. */}
+              <IconChat className="size-4 max-[359px]:hidden" />
               Assistant
             </Button>
-            <TextButton onClick={() => shareSheet.current?.open()} aria-haspopup="dialog" aria-label={shared ? "Shared: change or stop" : "Share"} title={shared ? "Shared with a link" : "Share"}>
+            {/* On a phone each action keeps its name, small under its icon (as in the bottom bar), so none is a bare icon. */}
+            <TextButton onClick={() => shareSheet.current?.open()} aria-haspopup="dialog" aria-label={shared ? "Shared: change or stop" : "Share"} title={shared ? "Shared with a link" : "Share"} className="max-sm:mx-0 max-sm:min-w-11 max-sm:flex-col max-sm:justify-center max-sm:gap-0.5 max-sm:px-1 max-sm:text-[11px]">
               <IconLink className="size-4" />
-              {/* On phones the icon alone means Share; a shared note says so in words. */}
-              <span className={shared ? undefined : "hidden sm:inline"}>{shared ? "Shared" : "Share"}</span>
+              <span>{shared ? "Shared" : "Share"}</span>
             </TextButton>
-            <TextButton onClick={() => setPreview((p) => !p)} aria-label={preview ? "Edit" : "Preview"} title={preview ? "Edit" : "Preview"}>
+            <TextButton onClick={() => setPreview((p) => !p)} aria-label={preview ? "Edit" : "Preview"} title={preview ? "Edit" : "Preview"} className="max-sm:mx-0 max-sm:min-w-11 max-sm:flex-col max-sm:justify-center max-sm:gap-0.5 max-sm:px-1 max-sm:text-[11px]">
               {preview ? <IconPen className="size-4" /> : <IconEye className="size-4" />}
-              <span className="hidden sm:inline">{preview ? "Edit" : "Preview"}</span>
+              <span>{preview ? "Edit" : "Preview"}</span>
             </TextButton>
-            <TextLink href={mapHref(note.id, 1)} aria-label="Map view" title="This note on the research map">
+            <TextLink href={mapHref(note.id, 1)} aria-label="Map view" title="This note on the research map" className="max-sm:mx-0 max-sm:min-w-11 max-sm:flex-col max-sm:justify-center max-sm:gap-0.5 max-sm:px-1 max-sm:text-[11px]">
               <IconMap className="size-4" />
+              <span className="sm:hidden">Map</span>
               <span className="hidden sm:inline">Map view</span>
             </TextLink>
           </>
