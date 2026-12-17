@@ -23,7 +23,7 @@ export const AI_MODEL_NAMES: Record<AiModel, string> = { sonnet: "Sonnet", haiku
 /** Free open-weight stacks on OpenRouter (fallback order): GLM 5.3 leads code/tools; Nemotron VL handles vision. */
 // OpenRouter takes at most 3 models in a fallback list (more is a 400 before any model runs).
 export const OPENROUTER_MODELS = {
-  text: ["z-ai/glm-5.3:free", "nvidia/nemotron-3-ultra-550b-a55b:free", "openrouter/free"],
+  text: ["z-ai/glm-5.3:free", "nvidia/nemotron-3.5-super-vl:free", "openrouter/free"],
   vision: ["nvidia/nemotron-3.5-super-vl:free", "google/gemma-4-31b-it:free", "openrouter/free"],
 } as const;
 // maxCodeChars / maxErrorChars: what a request may send (longer code is refused as too long; the

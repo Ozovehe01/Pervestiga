@@ -62,7 +62,7 @@ export default function GuidePage() {
         </Topic>
         <Topic title="Models & free backup (GLM 5.3)">
           <p>Pick <strong>Sonnet</strong> (default), <strong>Haiku</strong> (faster, fewer credits), or <strong>GLM 5.3</strong> under the chat box or in <strong>Settings → AI</strong>.</p>
-          <p>Tap <strong>Connect</strong> on <strong>OpenRouter (GLM 5.3 Free)</strong> in <strong>Settings → AI</strong> to authorize a free OpenRouter account in one click. GLM 5.3 uses zero Pervestiga credits, and automatically steps in if your daily/monthly credits run out or Claude is temporarily unavailable (with Nemotron 3 Ultra and OpenRouter&apos;s free router as backup if busy).</p>
+          <p>Tap <strong>Connect</strong> on <strong>OpenRouter (GLM 5.3 Free)</strong> in <strong>Settings → AI</strong> to authorize a free OpenRouter account in one click. GLM 5.3 uses zero Pervestiga credits, and automatically steps in if your daily/monthly credits run out or Claude is temporarily unavailable (with Nemotron 3.5 Super VL and OpenRouter&apos;s free router as backup if busy).</p>
         </Topic>
       </Section>
       <Section title="Connect and share">
