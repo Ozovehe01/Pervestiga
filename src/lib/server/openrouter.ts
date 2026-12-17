@@ -393,7 +393,7 @@ export async function askOpenRouter(
   apiKey: string,
   system: string,
   messages: readonly OpenRouterInputMessage[],
-  opts: { maxTokens: number; timeoutMs: number; tools?: readonly unknown[]; vision?: boolean; flat?: boolean },
+  opts: { maxTokens: number; timeoutMs: number; tools?: readonly unknown[]; vision?: boolean; flat?: boolean; effort?: "low" | "medium" | "high" },
 ): Promise<OpenRouterReply> {
   // OpenRouter refuses a fallback list longer than 3.
   const models = (opts.vision ? [...OPENROUTER_MODELS.vision] : [...OPENROUTER_MODELS.text]).slice(0, 3);
@@ -403,6 +403,8 @@ export async function askOpenRouter(
     route: "fallback",
     messages: (opts.flat ? flatChat : strictChat)(claudeToOpenAI(system, messages)),
     max_tokens: opts.maxTokens,
+    // How long a reasoning model (GLM 5.3) thinks, as for Claude; models without it ignore this.
+    ...(opts.effort ? { reasoning: { effort: opts.effort } } : {}),
   };
   if (opts.tools?.length) {
     body.tools = opts.tools;
@@ -427,7 +429,15 @@ export async function askOpenRouter(
     throw new OpenRouterError(isTimeout ? 504 : 502, isTimeout ? "timeout" : "connection failed");
   }
 
-  const rawText = await res.text().catch(() => "");
+  // OpenRouter answers 200 at once and keeps the line open while the model works: a slow model runs
+  // out of time here, reading the body, not at fetch.
+  let rawText: string;
+  try {
+    rawText = await res.text();
+  } catch (e: unknown) {
+    const isTimeout = e instanceof Error && (e.name === "TimeoutError" || e.name === "AbortError");
+    throw new OpenRouterError(isTimeout ? 504 : 502, isTimeout ? "timeout" : "connection dropped");
+  }
   let parsed: RawCompletion | null = null;
   try {
     parsed = rawText ? (JSON.parse(rawText) as RawCompletion) : null;
@@ -443,7 +453,7 @@ export async function askOpenRouter(
   if (embeddedError) {
     throw new OpenRouterError(Number(embeddedError.code) || 502, errorText(embeddedError, "OpenRouter error"), wait);
   }
-  if (!choice?.message) throw new OpenRouterError(502, "OpenRouter returned no choice");
+  if (!choice?.message) throw new OpenRouterError(502, rawText.trim() ? "OpenRouter returned no choice" : "OpenRouter sent back an empty reply");
 
   const content = readMessageContent(choice.message.content);
   const calls: NativeToolCall[] = [];

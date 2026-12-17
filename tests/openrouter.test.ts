@@ -24,7 +24,7 @@ const { GET: appStart } = await import("@/app/api/connect/start/route");
 const { POST: appFinish } = await import("@/app/api/connect/finish/route");
 const { open, seal } = await import("@/lib/server/secret-box");
 const { claudeToOpenAI, flatChat, openRouterKeyHash, strictChat, stripThinkTags } = await import("@/lib/server/openrouter");
-const { askModel, askVision, GLM_UNREADABLE, OPENROUTER_NEEDED, OPENROUTER_REVOKED } = await import("@/lib/server/llm");
+const { askModel, askVision, GLM_SLOW, GLM_UNREADABLE, OPENROUTER_NEEDED, OPENROUTER_REVOKED } = await import("@/lib/server/llm");
 
 const SITE = "https://pervestiga.vercel.app";
 const FAKE_OR_KEY = "sk-or-v1-" + "a".repeat(64);
@@ -169,6 +169,22 @@ describe("GLM 5.3 routing and automatic failover", () => {
     expect(net).toHaveBeenCalledTimes(2);
   });
 
+  it("a GLM reply still coming when time runs out is a timeout, not \"no choice\"", async () => {
+    const sealed = seal(FAKE_OR_KEY);
+    rpc.mockResolvedValue({ data: { provider: "openrouter", key: sealed }, error: null } as never);
+    net.mockImplementation(async () => {
+      const body = new ReadableStream({
+        start(c) {
+          c.error(Object.assign(new Error("The operation was aborted due to timeout"), { name: "TimeoutError" }));
+        },
+      });
+      return new Response(body, { status: 200, headers: { "content-type": "application/json" } });
+    });
+    const res = await askModel(session(), "glm", "agent", [{ role: "user", content: "hi" }], (c) => ({ c }));
+    expect(res.status).toBe(504);
+    expect(await res.json()).toMatchObject({ error: GLM_SLOW });
+  });
+
   it("a GLM reply that can't be read is asked again, then named for what it is", async () => {
     const sealed = seal(FAKE_OR_KEY);
     rpc.mockResolvedValue({ data: { provider: "openrouter", key: sealed }, error: null } as never);
@@ -200,6 +216,7 @@ describe("GLM 5.3 routing and automatic failover", () => {
     expect(reqBody.models.length).toBeLessThanOrEqual(3);
     expect(OPENROUTER_MODELS.vision.length).toBeLessThanOrEqual(3);
     expect(reqBody.route).toBe("fallback");
+    expect((reqBody as { reasoning?: unknown }).reasoning).toEqual({ effort: "low" });
     expect(rpc.mock.calls.some((c) => c[0] === "ai_spent")).toBe(false);
   });
 

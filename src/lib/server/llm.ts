@@ -392,7 +392,7 @@ async function openRouterFailure(session: Session, key: string, e: unknown, acti
       return jsonError(401, OPENROUTER_REVOKED, undefined, "openrouter");
     }
     if (e.status === 429) return jsonError(429, OPENROUTER_RATE_LIMITED, e.retryAfter ?? 60);
-    if (e.status === 504) return apiError("timeout", 504, action);
+    if (e.status === 504) return jsonError(504, GLM_SLOW);
     if (e.status === 413 || /context length|too many tokens/i.test(e.message)) return apiError("too_large", 413, action);
     return jsonError(502, openRouterRefused(e));
   }
@@ -408,6 +408,9 @@ export function openRouterRefused(e: OpenRouterError): string {
   const why = e.status === 402 ? "OpenRouter says your account needs credit or attention" : `OpenRouter turned the request down (${e.status}${reason ? `: ${reason}` : ""})`;
   return `GLM 5.3 couldn’t answer: ${why}. Try again, or switch to Sonnet or Haiku for this request.`;
 }
+
+/** GLM 5.3's free endpoint (and its backups) didn't finish within the step's time. */
+export const GLM_SLOW = "GLM 5.3 is slow right now (OpenRouter’s free models are busy) and didn’t finish in time. Try again, or switch to Sonnet or Haiku for this request.";
 
 /** A reply from GLM 5.3 that Pervestiga couldn't use (a malformed tool call, an empty answer). */
 export const GLM_UNREADABLE = "GLM 5.3 sent back an answer Pervestiga couldn’t use. Try again, or switch to Sonnet or Haiku for this request.";
@@ -481,7 +484,7 @@ async function askModelViaOpenRouter<T>(
     if (attempt === 1 && left() < RETRY_MIN_MS) break;
     let retry = false;
     try {
-      const r = await askOpenRouter(key, system, messages, { maxTokens: style.maxTokens, timeoutMs: Math.max(left(), 10_000), tools: native?.tools, flat });
+      const r = await askOpenRouter(key, system, messages, { maxTokens: style.maxTokens, timeoutMs: Math.max(left(), 10_000), tools: native?.tools, flat, effort: style.effort });
       if (r.stop === "refusal") {
         response = jsonError(422, REFUSED);
         break;
@@ -520,7 +523,7 @@ async function askModelViaOpenRouter<T>(
     for (let round = 0; round < long.batches && left() >= RETRY_MIN_MS; round++) {
       const more: Anthropic.Beta.BetaMessageParam[] = [...messages, { role: "assistant", content: partial.trimEnd() }, { role: "user", content: CONTINUE_PROMPT }];
       try {
-        const next = await askOpenRouter(key, system, more, { maxTokens: style.maxTokens, timeoutMs: left() });
+        const next = await askOpenRouter(key, system, more, { maxTokens: style.maxTokens, timeoutMs: left(), effort: style.effort });
         if (!next.content) break;
         const joined = joinBatch(partial, next.content);
         try {
