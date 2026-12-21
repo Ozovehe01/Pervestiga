@@ -148,7 +148,7 @@ export async function startOnModal(language: ServerLanguageId, code: string, d: 
   try {
     for (const [name, text] of Object.entries(sourceFiles(language, code, capturesOutputs(language) ? captureSource() : ""))) await sb.filesystem.writeText(text, `${WORKDIR}/${name}`);
     await sb.filesystem.writeText(jobSource(), `${WORKDIR}/.pv_job.py`);
-    await sb.filesystem.writeText(JSON.stringify({ command: buildCommand(language, d), callback: job.callback, token: job.token }), `${WORKDIR}/.job.json`);
+    await sb.filesystem.writeText(JSON.stringify({ command: buildCommand(language, d), callback: job.callback, token: job.token, watch: d.watch }), `${WORKDIR}/.job.json`);
     await sb.filesystem.writeText("", `${WORKDIR}/.go`);
     return { sandboxId: sb.sandboxId, note };
   } catch (e) {

@@ -3,6 +3,7 @@
 import http.server
 import json
 import os
+import shutil
 import sys
 import tempfile
 import threading
@@ -166,6 +167,86 @@ class LiveSeriesTest(unittest.TestCase):
             pv_job.run({"command": [sys.executable, "-c", code], "token": "t"}, d, status_every=0.2)
             with open(os.path.join(d, ".live.jsonl")) as f:
                 self.assertEqual(len(f.read().splitlines()), 5)
+
+
+
+class WatchTest(unittest.TestCase):
+    """The watch: stops only what can't recover, says the rest."""
+
+    def setUp(self):
+        self.now = 0.0
+        self.w = pv_job.Watch(clock=lambda: self.now)
+
+    def test_a_loss_that_stays_nan_ends_the_run_and_says_since_when(self):
+        self.w.see("loss", 0.5)
+        for _ in range(10):
+            self.w.see("loss", float("nan"))
+        self.assertIsNone(self.w.stop())  # not at once: a sweep moves on by itself
+        self.now = 61
+        self.assertIn("loss has been not a number (NaN) since value 2", self.w.stop())
+
+    def test_a_sweep_that_moves_on_from_a_diverged_setting_is_left_alone(self):
+        for _ in range(100):
+            self.w.see("loss", float("inf"))
+        self.w.see("loss", 0.9)
+        self.now = 600
+        self.assertIsNone(self.w.stop())
+
+    def test_other_numbers_may_be_nan(self):
+        for _ in range(100):
+            self.w.see("accuracy", float("nan"))
+        self.now = 600
+        self.assertIsNone(self.w.stop())
+
+    def test_warns_of_a_climbing_loss_an_idle_gpu_and_silence(self):
+        self.assertIsNone(self.w.warn(True))
+        for i in range(30):
+            self.w.see("val_loss", 1.0 if i < 20 else 5.0)
+        self.assertIn("val_loss is climbing: 5 now, 1 at its lowest", self.w.warn())
+        idle = pv_job.Watch(clock=lambda: self.now)
+        idle.output(10)
+        self.now = 400
+        self.assertIn("GPU has done nothing for 6 minutes", idle.warn(True))
+        self.assertIsNone(idle.warn(False))
+        self.now = 1000
+        self.assertIn("No new output for 16 minutes", idle.warn(False))
+        idle.output(11)
+        self.assertIsNone(idle.warn(False))
+
+    def test_reads_nan_from_trainer_lines_and_printed_losses(self):
+        with tempfile.TemporaryDirectory() as d:
+            out = os.path.join(d, ".stdout")
+            with open(out, "w") as f:
+                f.write("{'loss': nan, 'grad_norm': inf, 'epoch': 0.1}\nepoch 3 train_loss=nan acc: 0.1\nepoch 4 val_loss: 0.25\n")
+            s = pv_job.LiveSeries(os.path.join(d, "live"), out, self.w)
+            self.assertEqual(s.read(), {})
+            self.assertEqual(set(self.w.bad), {"loss", "the printed train_loss"})
+            self.assertEqual(self.w.recent, {"the printed val_loss": [0.25]})
+
+    def stopped_run(self, **job):
+        capture = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "public", "workers", "pv_capture.py")
+        code = "import time\nlog(kept=7)\nfor i in range(60):\n    log(loss=float('nan'))\n    time.sleep(0.05)\n"
+        with tempfile.TemporaryDirectory() as d:
+            shutil.copy(capture, d)
+            with open(os.path.join(d, "main.py"), "w") as f:
+                f.write(code)
+            w = pv_job.Watch()
+            w.BAD_SECONDS = 0.3
+            command = ["sh", "-c", f"exec timeout -s TERM 60s sh -c '{sys.executable} -u pv_capture.py main.py out'"]
+            return pv_job.run({"command": command, "token": "t", **job}, d, status_every=0.1, watch=w)
+
+    def test_a_stopped_run_keeps_what_it_made_and_says_why(self):
+        r = self.stopped_run()
+        self.assertNotIn(r["exitCode"], (0, 124))
+        self.assertLess(r["ms"], 20_000)
+        self.assertIn('"kept": 7', r["stdout"].replace('":7', '": 7'))
+        self.assertIn("[Pervestiga] Stopped early to save machine time: loss has been not a number (NaN) since value 1", r["stderr"].strip().splitlines()[-1])
+
+    def test_watch_off_lets_it_go_on(self):
+        r = self.stopped_run(watch=False)
+        self.assertEqual(r["exitCode"], 0)
+        self.assertNotIn("Stopped early", r["stderr"])
+
 
 if __name__ == "__main__":
     unittest.main()

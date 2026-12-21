@@ -14,10 +14,15 @@ export function LiveTraining({ live }: { live: LiveRun }) {
   const name = picked && names.includes(picked) ? picked : firstSeries(names);
   const progress = progressOf(live.line);
   const gpu = live.gpu;
-  if (!name && !progress && !gpu) return null;
+  if (!name && !progress && !gpu && !live.warning) return null;
 
   return (
     <section aria-label="Training progress" className="card mt-3 px-4 pb-3 pt-3.5 sm:px-5">
+      {live.warning && (
+        <p role="status" className={cn("text-[13px] leading-relaxed text-fg", (name || progress || gpu) && "mb-3")}>
+          {live.warning}
+        </p>
+      )}
       {(progress || gpu) && (
         <div className="flex flex-wrap items-center gap-x-5 gap-y-2 text-xs text-muted">
           {progress && (

@@ -9,6 +9,8 @@ export interface LiveRun {
   /** The numbers logged so far, per name: [step, value] (log() or a Trainer's printed losses). */
   series?: Record<string, [number, number][]>;
   gpu?: { util: number; memUsedMiB: number; memTotalMiB: number };
+  /** What looks wrong with the run (a loss that is NaN or climbing, an idle GPU, no output), in words for the user. */
+  warning?: string;
 }
 
 /**

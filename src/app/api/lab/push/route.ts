@@ -39,7 +39,7 @@ export async function POST(request: Request) {
   const limited = await takeLab(session, "push");
   if (limited) return limited;
 
-  const d: Directives = { packages: [], gpu: null, gpuChoice: "cell", timeoutSec: SYNC_MAX_TIMEOUT_SEC, timeoutSet: true, network: "datasets", auto: [] };
+  const d: Directives = { packages: [], gpu: null, gpuChoice: "cell", timeoutSec: SYNC_MAX_TIMEOUT_SEC, timeoutSet: true, network: "datasets", watch: true, auto: [] };
   const env = { HF_TOKEN: token, HF_HUB_DISABLE_TELEMETRY: "1", PV_PATH: input.path, PV_REPO: input.repo, PV_PRIVATE: input.private ? "1" : "0", PV_CARD: modelCard(input) };
   try {
     const r = await runAndWait("python", PUSH_CODE, d, request.signal, env, session.userId);

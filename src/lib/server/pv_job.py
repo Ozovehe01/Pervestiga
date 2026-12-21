@@ -13,12 +13,19 @@ It also carries the numbers the code logs as it goes (log(loss=...) through pv_c
 {'loss': ...} lines a Hugging Face Trainer prints), thinned to a few hundred points a series, and
 the GPU's use (nvidia-smi) when the run has one: the cell draws them as a live training view.
 
+It also watches the run (Watch). A loss that has become "not a number" never comes back, so a run
+that keeps logging one is stopped, with what it made so far kept, instead of using machine time to
+its limit. Anything less certain (a loss climbing away from its best, a GPU doing nothing, no output
+for a long time) is only said, in the status. `# watch: off` in the cell turns stopping off.
+
 Standard library only: it runs before, and apart from, the user's code.
 """
 
 import ast
 import json
 import os
+import re
+import signal
 import subprocess
 import sys
 import threading
@@ -88,6 +95,76 @@ def number(v):
     return v
 
 
+NON_FINITE = re.compile(r"(?<![\w'\"])([-+]?(?:nan|inf))\b", re.IGNORECASE)
+# A loss as training loops print it: "epoch 3 loss: nan", "train_loss=0.41".
+PRINTED_LOSS = re.compile(r"\b(\w*loss)['\"]?\s*[:=]\s*['\"]?([-+]?(?:nan|inf(?:inity)?)\b|[-+]?\d[\d.]*(?:e[-+]?\d+)?)", re.IGNORECASE)
+
+
+class Watch:
+    """Whether a run is still worth its machine time, from the numbers and the output it gives.
+
+    see() takes every loss as it arrives; stop() says why the run should end now, or None; warn()
+    says what looks wrong but may be fine. A diverged setting inside a sweep ends by itself and the
+    next one logs real numbers, which clears the count: so a run is stopped only when a loss has
+    been invalid for BAD_IN_A_ROW values and BAD_SECONDS without one valid value between."""
+
+    BAD_IN_A_ROW = 5
+    BAD_SECONDS = 60
+    QUIET_SECONDS = 15 * 60
+    IDLE_SECONDS = 5 * 60
+    IDLE_UTIL = 3  # a GPU at or under this use (%) is doing nothing
+
+    def __init__(self, clock=time.monotonic):
+        self.clock = clock
+        self.bad = {}  # loss name -> (how many in a row, when the first came, its number among all, "nan" or "inf")
+        self.count = {}
+        self.recent = {}  # loss name -> its latest valid values
+        self.best = {}
+        self.size = -1
+        self.changed = self.busy = clock()
+
+    def see(self, name, value):
+        if not str(name).lower().endswith("loss") or isinstance(value, bool) or not isinstance(value, (int, float)):
+            return
+        n = self.count[name] = self.count.get(name, 0) + 1
+        if value != value or value in (float("inf"), float("-inf")):
+            seen, since, first, what = self.bad.get(name, (0, self.clock(), n, "not a number (NaN)" if value != value else "infinite"))
+            self.bad[name] = (seen + 1, since, first, what)
+            return
+        self.bad.pop(name, None)
+        self.best[name] = min(value, self.best.get(name, value))
+        self.recent[name] = (self.recent.get(name, []) + [value])[-10:]
+
+    def stop(self):
+        for name, (seen, since, first, what) in self.bad.items():
+            if seen >= self.BAD_IN_A_ROW and self.clock() - since >= self.BAD_SECONDS:
+                return f"{name} has been {what} since value {first}, and training can't recover from that"
+        return None
+
+    def output(self, size):
+        """The run's output so far, in bytes: growing means it is getting somewhere."""
+        if size != self.size:
+            self.size, self.changed = size, self.clock()
+
+    def gpu(self, util):
+        if util > self.IDLE_UTIL:
+            self.busy = self.clock()
+
+    def warn(self, has_gpu=False):
+        now = self.clock()
+        for name, (_, _, first, what) in self.bad.items():
+            return f"{name} is {what} since value {first}."
+        for name, last in self.recent.items():
+            low, mean = self.best[name], sum(last) / len(last)
+            if self.count[name] >= 20 and low > 0 and min(last) > 3 * low and mean > 3 * low:
+                return f"{name} is climbing: {mean:.4g} now, {low:.4g} at its lowest."
+        if has_gpu and now - self.busy >= self.IDLE_SECONDS:
+            return f"The GPU has done nothing for {int((now - self.busy) // 60)} minutes."
+        if now - self.changed >= self.QUIET_SECONDS:
+            return f"No new output for {int((now - self.changed) // 60)} minutes. It may still be working."
+        return None
+
+
 class LiveSeries:
     """The numbers a run has logged so far, per name, read as they are written: the PV_LIVE file
     (pv_capture's log()) and stdout lines that are a dict of numbers with a loss in it (what a
@@ -95,13 +172,16 @@ class LiveSeries:
     Each series keeps at most SERIES_POINTS [step, value] points: when full, every other one goes
     and later points are kept at the new spacing, so the whole run stays in view."""
 
-    def __init__(self, live_path, out_path):
+    def __init__(self, live_path, out_path, watch=None):
+        self.watch = watch
         self.files = {live_path: 0, out_path: 0}
         self.live_path = live_path
         self.series = {}  # name -> {"n": points seen, "every": keep each n-th, "points": [[step, v]]}
 
     def add(self, name, value):
         name = str(name)[:60]
+        if self.watch:
+            self.watch.see(name, value)
         if isinstance(value, bool) or not isinstance(value, (int, float)) or value != value or value in (float("inf"), float("-inf")):
             return
         s = self.series.get(name)
@@ -144,13 +224,17 @@ class LiveSeries:
                         pass
                 elif line.startswith("{") and line.endswith("}") and len(line) < 2000 and "loss" in line:
                     try:
-                        o = ast.literal_eval(line)
+                        o = ast.literal_eval(NON_FINITE.sub(r"'\1'", line))
                     except (ValueError, SyntaxError, MemoryError, RecursionError):
                         continue
                     if isinstance(o, dict) and any(isinstance(k, str) and k.endswith("loss") for k in o):
                         for k, v in o.items():
                             if isinstance(k, str) and k not in NOT_CURVES and not k.endswith(("_runtime", "_per_second")):
                                 self.add(k, number(v))
+                elif self.watch and len(line) < 2000:
+                    for k, v in PRINTED_LOSS.findall(line):
+                        # Told apart from log()'s own series of the same name, which may count otherwise.
+                        self.watch.see(f"the printed {k}", number(v))
         return {k: s["points"] for k, s in self.series.items() if s["points"]}
 
 
@@ -167,7 +251,7 @@ def gpu_use():
         return None
 
 
-def write_status(workdir, phase, elapsed=0.0, line="", series=None, gpu=None):
+def write_status(workdir, phase, elapsed=0.0, line="", series=None, gpu=None, warning=None):
     """Writes .status.json whole (written aside, then renamed, so a reader never sees half of it)."""
     path = os.path.join(workdir, ".status.json")
     status = {"phase": phase, "elapsedSec": round(elapsed, 1), "line": line}
@@ -175,6 +259,8 @@ def write_status(workdir, phase, elapsed=0.0, line="", series=None, gpu=None):
         status["series"] = series
     if gpu:
         status["gpu"] = gpu
+    if warning:
+        status["warning"] = warning
     try:
         with open(path + ".tmp", "w", encoding="utf-8") as f:
             json.dump(status, f)
@@ -183,37 +269,70 @@ def write_status(workdir, phase, elapsed=0.0, line="", series=None, gpu=None):
         pass  # progress is a courtesy: never fail the run over it
 
 
-def run(job, workdir=HERE, status_every=2.0):
+def end(process, patience=20.0):
+    """Ends the run as Ctrl+C would, so Python still saves the figures and values it made; then harder."""
+    for sig in (signal.SIGINT, signal.SIGTERM, signal.SIGKILL):
+        try:
+            process.send_signal(sig)  # `timeout`, which passes it on to the code
+            process.wait(patience)
+            return
+        except subprocess.TimeoutExpired:
+            continue
+
+
+def run(job, workdir=HERE, status_every=2.0, watch=None):
     """Runs the job's command in `workdir`; returns the result to send back."""
     out_path, err_path = os.path.join(workdir, ".stdout"), os.path.join(workdir, ".stderr")
     live_path = os.path.join(workdir, ".live.jsonl")
     started = time.monotonic()
     done = threading.Event()
-    live = LiveSeries(live_path, out_path)
+    watch = watch or Watch()
+    live = LiveSeries(live_path, out_path, watch)
     has_gpu = gpu_use() is not None
+    stopped = []  # why the watch ended the run
 
-    def report():
+    def size():
+        return sum(os.path.getsize(p) for p in (out_path, err_path, live_path) if os.path.exists(p))
+
+    def report(process):
         while not done.is_set():
-            series = live.read()
-            write_status(workdir, "running", time.monotonic() - started, last_line(out_path, err_path), series, gpu_use() if has_gpu else None)
+            try:
+                series = live.read()
+                gpu = gpu_use() if has_gpu else None
+                watch.output(size())
+                if gpu:
+                    watch.gpu(gpu["util"])
+                why = watch.stop() if job.get("watch", True) else None
+                write_status(workdir, "running", time.monotonic() - started, last_line(out_path, err_path), series, gpu, f"Stopping: {why}." if why else watch.warn(has_gpu))
+                if why and process.poll() is None:
+                    stopped.append(why)
+                    end(process)
+                    return
+            except Exception as e:  # noqa: BLE001 (watching is a courtesy: never fail the run over it)
+                print(f"pv_job: watching failed once ({e})", file=sys.stderr)
             done.wait(status_every)
 
     write_status(workdir, "running")
-    reporter = threading.Thread(target=report, daemon=True)
-    reporter.start()
-    try:
-        with open(out_path, "wb") as out, open(err_path, "wb") as err:
-            code = subprocess.call(job["command"], cwd=workdir, stdout=out, stderr=err, env={**os.environ, "PV_LIVE": live_path})
-    finally:
-        done.set()
-        reporter.join(timeout=5)
+    with open(out_path, "wb") as out, open(err_path, "wb") as err:
+        process = subprocess.Popen(job["command"], cwd=workdir, stdout=out, stderr=err, env={**os.environ, "PV_LIVE": live_path})
+        reporter = threading.Thread(target=report, args=(process,), daemon=True)
+        reporter.start()
+        try:
+            code = process.wait()
+        finally:
+            done.set()
+            reporter.join(timeout=5)
     ms = int((time.monotonic() - started) * 1000)
     write_status(workdir, "saving", ms / 1000)
+    stderr = tail(err_path, MAX_STDERR)
+    if stopped:
+        code = code if code > 0 and code != 124 else 1  # it was ended, not out of time and not finished
+        stderr = stderr.rstrip("\n") + f"\n[Pervestiga] Stopped early to save machine time: {stopped[0]}. Try a lower learning rate, clip the gradients, or check the data for missing values. Add # watch: off to the cell to let such a run go on.\n"
     return {
         "token": job["token"],
         "exitCode": code,
         "stdout": tail(out_path, MAX_STDOUT),
-        "stderr": tail(err_path, MAX_STDERR),
+        "stderr": stderr,
         "ms": ms,
     }
 

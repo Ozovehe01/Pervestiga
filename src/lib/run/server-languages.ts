@@ -246,6 +246,8 @@ export interface Directives {
   /** Whether the cell set `# timeout:`; if not, the run gets the most its account allows (run-prep.ts). */
   timeoutSet: boolean;
   network: Network;
+  /** Whether a background run that can't succeed any more (its loss is NaN) is stopped early (pv_job.py Watch); `# watch: off` says no. */
+  watch: boolean;
   /**
    * Python: the cell's imports the image doesn't have (python-imports.ts), installed from PyPI with
    * the `# pip:` packages. If that layer won't build (a name that isn't on PyPI), the run goes ahead
@@ -272,15 +274,15 @@ const PACKAGE = /^[A-Za-z0-9][A-Za-z0-9._-]*(\[[A-Za-z0-9,._-]+\])?([<>=!~]=?[A-
 export class DirectiveError extends Error {}
 
 /**
- * Reads `pip:`, `gpu:`, `timeout:` and `network:` lines written as comments anywhere in the
+ * Reads `pip:`, `gpu:`, `timeout:`, `network:` and `watch:` lines written as comments anywhere in the
  * code (`# pip: torch transformers`, `// timeout: 120`, `# network: on`). pip and gpu are Python only.
  * Throws DirectiveError with a short message when a value is not allowed.
  */
 export function parseDirectives(language: ServerLanguageId, code: string): Directives {
   const token = languageConfig(language).comment ?? "#";
   const esc = token.replace(/[/]/g, "\\/");
-  const re = new RegExp(`^\\s*${esc}\\s*(pip|gpu|timeout|network)\\s*:\\s*(.*)$`, "gim");
-  const out: Directives = { packages: [], gpu: null, gpuChoice: "auto", timeoutSec: LIMITS.timeoutSec.default, timeoutSet: false, network: "datasets", auto: [] };
+  const re = new RegExp(`^\\s*${esc}\\s*(pip|gpu|timeout|network|watch)\\s*:\\s*(.*)$`, "gim");
+  const out: Directives = { packages: [], gpu: null, gpuChoice: "auto", timeoutSec: LIMITS.timeoutSec.default, timeoutSet: false, network: "datasets", watch: true, auto: [] };
   for (const [, key, raw] of code.matchAll(re)) {
     const value = (raw ?? "").trim();
     const k = (key ?? "").toLowerCase();
@@ -307,6 +309,8 @@ export function parseDirectives(language: ServerLanguageId, code: string): Direc
       }
     } else if (k === "network") {
       out.network = parseNetwork(value);
+    } else if (k === "watch") {
+      out.watch = !["off", "no", "false", "none"].includes(value.toLowerCase());
     } else {
       const n = timeoutSeconds(value);
       const { min, max } = LIMITS.timeoutSec;

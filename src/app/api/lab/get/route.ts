@@ -26,7 +26,7 @@ export async function POST(request: Request) {
   const limited = await takeLab(session, "get");
   if (limited) return limited;
   const token = await hfRunToken(session, appOrigin(request));
-  const d: Directives = { packages: [], gpu: null, gpuChoice: "cell", timeoutSec: SYNC_MAX_TIMEOUT_SEC, timeoutSet: true, network: "datasets", auto: [] };
+  const d: Directives = { packages: [], gpu: null, gpuChoice: "cell", timeoutSec: SYNC_MAX_TIMEOUT_SEC, timeoutSet: true, network: "datasets", watch: true, auto: [] };
   const env = { HF_HUB_DISABLE_TELEMETRY: "1", HF_HUB_ENABLE_HF_TRANSFER: "0", PV_REPO: input.repo, PV_MAX_BYTES: String(GET_MAX_BYTES), ...(token ? { HF_TOKEN: token } : {}) };
   try {
     const r = await runAndWait("python", GET_CODE, d, request.signal, env, session.userId);

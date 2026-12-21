@@ -26,7 +26,7 @@ export async function POST(request: Request) {
   if (session instanceof NextResponse) return session;
   const input = await readBody(request, (v) => body.safeParse(v));
   if (input instanceof NextResponse) return input;
-  const d: Directives = { packages: [], gpu: input.gpu ? "T4" : null, gpuChoice: "cell", timeoutSec: SYNC_MAX_TIMEOUT_SEC, timeoutSet: true, network: "datasets", auto: [] };
+  const d: Directives = { packages: [], gpu: input.gpu ? "T4" : null, gpuChoice: "cell", timeoutSec: SYNC_MAX_TIMEOUT_SEC, timeoutSet: true, network: "datasets", watch: true, auto: [] };
   const limited = await takeGpuRun(session, d);
   if (limited) return limited;
   const code = tryCode(input);

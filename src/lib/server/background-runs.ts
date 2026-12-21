@@ -32,6 +32,8 @@ interface LiveStatus {
   series?: Record<string, [number, number][]>;
   /** The GPU's use now, when the run has one. */
   gpu?: { util: number; memUsedMiB: number; memTotalMiB: number };
+  /** What looks wrong with the run (pv_job.py Watch), in words for the user. */
+  warning?: string;
 }
 
 const finite = (v: unknown): v is number => typeof v === "number" && Number.isFinite(v);
@@ -63,7 +65,8 @@ export function toLiveStatus(raw: unknown): LiveStatus | null {
   const line = typeof o.line === "string" ? o.line.replace(/[\u0000-\u001f\u007f]/g, " ").slice(0, 160) : "";
   const series = toSeries(o.series);
   const gpu = toGpu(o.gpu);
-  return { phase: o.phase, elapsedSec: elapsed, line, ...(series ? { series } : {}), ...(gpu ? { gpu } : {}) };
+  const warning = typeof o.warning === "string" ? o.warning.replace(/[\u0000-\u001f\u007f]/g, " ").trim().slice(0, 240) : "";
+  return { phase: o.phase, elapsedSec: elapsed, line, ...(series ? { series } : {}), ...(gpu ? { gpu } : {}), ...(warning ? { warning } : {}) };
 }
 
 /** Seconds past its time limit a run may take to send its result (image start, upload) before it counts as lost. */

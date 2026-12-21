@@ -14,11 +14,12 @@ describe("server languages", () => {
 
 describe("parseDirectives", () => {
   it("defaults to no packages, no GPU, the default timeout", () => {
-    expect(parseDirectives("python", "print(1)")).toEqual({ packages: [], gpu: null, gpuChoice: "auto", timeoutSec: LIMITS.timeoutSec.default, timeoutSet: false, network: "datasets", auto: [] });
+    expect(parseDirectives("python", "# watch: off\nprint(1)").watch).toBe(false);
+    expect(parseDirectives("python", "print(1)")).toEqual({ packages: [], gpu: null, gpuChoice: "auto", timeoutSec: LIMITS.timeoutSec.default, timeoutSet: false, network: "datasets", watch: true, auto: [] });
   });
   it("reads pip, gpu and timeout comments", () => {
     const d = parseDirectives("python", "# pip: torch transformers==4.46.0, scikit-learn\n# GPU: t4\n# timeout: 120s\nimport torch\n");
-    expect(d).toEqual({ packages: ["torch", "transformers==4.46.0", "scikit-learn"], gpu: "T4", gpuChoice: "cell", timeoutSec: 120, timeoutSet: true, network: "datasets", auto: [] });
+    expect(d).toEqual({ packages: ["torch", "transformers==4.46.0", "scikit-learn"], gpu: "T4", gpuChoice: "cell", timeoutSec: 120, timeoutSet: true, network: "datasets", watch: true, auto: [] });
   });
   it("network: dataset hosts by default; on, off, datasets, or a list of domains (any language)", () => {
     expect(parseDirectives("python", "# network: on").network).toBe("on");
