@@ -267,7 +267,7 @@ function purposeOf(code: string): string {
   for (const raw of code.split("\n").slice(0, 12)) {
     const line = raw.trim();
     const m = /^(?:#+|\/\/+|%+|!+|--)\s*(.+)$/.exec(line) ?? /^(?:"""|\'\'\')\s*(.+?)\s*(?:"""|\'\'\')?$/.exec(line);
-    if (m && !/^(pip|gpu|timeout|network)\s*:/i.test(m[1]!) && m[1]!.length > 3) return oneLine(m[1]!, 160);
+    if (m && !/^(pip|gpu|timeout|network|watch)\s*:/i.test(m[1]!) && m[1]!.length > 3) return oneLine(m[1]!, 160);
   }
   return "";
 }
@@ -346,6 +346,8 @@ export const agentChanges = z.object({
   added: z.array(z.string().max(80)).max(60),
   changed: z.array(z.object({ id: z.string().max(80), code: z.string() })).max(60),
   note: z.array(z.object({ wrote: z.string(), replaced: z.string().optional() })).max(60),
+  /** Files it changed on the user's phone (the Android app): undone there, where the originals are; kept here untouched. */
+  files: z.array(z.object({ path: z.string().max(1_000), original: z.string().max(80).optional(), wrote: z.string().max(80) })).max(600).optional(),
 });
 export type AgentChanges = z.infer<typeof agentChanges>;
 

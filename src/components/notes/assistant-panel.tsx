@@ -564,7 +564,8 @@ function SavedReply({ turn, onInsert, onUndo, undoing, onDelete, onGoToCell }: {
         actions={a.log.actions}
         plan={a.log.plan}
         answer={a.answer ?? ""}
-        canUndo={hasChanges(a.changes) && !a.undone}
+        canUndo={hasChanges(a.changes) && !a.changes?.files?.length && !a.undone}
+        undoElsewhere={!!a.changes?.files?.length && !a.undone}
         undone={a.undone ? "done" : undoing}
         onUndo={onUndo}
         onDelete={onDelete}

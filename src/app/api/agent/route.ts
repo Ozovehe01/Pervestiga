@@ -9,7 +9,7 @@
 // step and reads all but the newest part from the prompt cache. Old apps send `steps` instead: the
 // request is rebuilt from them each time.
 import { NextResponse } from "next/server";
-import { AGENT_TOOLS, agentMessages, agentRequest, agentRules, cutNativeReply, liveAnswer, parseAgentReply, readNativeReply, salvageAgentReply, type LiveMessage } from "@/lib/ai/agent";
+import { agentMessages, agentRequest, agentRules, cutNativeReply, liveAnswer, parseAgentReply, phoneRule, readNativeReply, salvageAgentReply, toolsFor, type LiveMessage } from "@/lib/ai/agent";
 import { AGENT_STYLE, ASSISTANT_LONG } from "@/config/app";
 import { CHECK, askModel, modelFrom, toClaude, type ClaudeChat } from "@/lib/server/llm";
 import { readBody, requireSession, type Session } from "@/lib/server/session";
@@ -103,9 +103,9 @@ async function step(request: Request, session: Session, input: AgentInput, ctx: 
   // The first step of a request the user hasn't approved: work is proposed first (lib/ai/contract.ts decides).
   const ask = ctx.decision.hold !== "none" && (input.live ? !input.transcript?.length : !input.steps.length);
   if (!input.live) {
-    // Native tool calling: the model acts through the tools (AGENT_TOOLS), never JSON in its text.
+    // Native tool calling: the model acts through the tools (toolsFor), never JSON in its text.
     const first = await askModel(session, modelFrom(request), "agent", agentMessages(input), read, AGENT_STYLE, { ...ASSISTANT_LONG, salvage: salvageAgentReply }, {
-      tools: AGENT_TOOLS,
+      tools: toolsFor(input),
       read: (content, calls) => readNativeReply(input.language, content, calls),
       cut: cutNativeReply,
     });
@@ -133,7 +133,7 @@ async function step(request: Request, session: Session, input: AgentInput, ctx: 
   const gpu = gpuOk
     ? "GPU for this request: the user agreed, within the plan's budget below. Use one where it helps."
     : "GPU for this request: not agreed. Write the server code for the CPU (# gpu: none); if the work truly needs a GPU, call finish and propose it, ending with a Budget line (GPU minutes in total, longest run).";
-  const system = [agentRules(input.language), gpu, contractSection(contract.reqs, contract.active, contract.used), ctx.decision.note ?? "", ctx.said, memorySection(memory)].filter(Boolean).join("\n\n");
+  const system = [agentRules(input.language), phoneRule(input.phone), gpu, contractSection(contract.reqs, contract.active, contract.used), ctx.decision.note ?? "", ctx.said, memorySection(memory)].filter(Boolean).join("\n\n");
   // The finalize gate applies while an approved plan has open items the user plainly asked for.
   const gated = () => !!contract.owner && contract.owner.status === "approved" && contract.reqs.some((r) => r.hard && r.status !== "met" && r.status !== "dropped");
   let standards = standardsIn(memory);
@@ -141,7 +141,7 @@ async function step(request: Request, session: Session, input: AgentInput, ctx: 
   const elapsed = () => Date.now() - t0;
   const ask1 = (messages: LiveMessage[], kept: LiveMessage[]) =>
     askModel(session, modelFrom(request), "agent", { system, messages } as unknown as ClaudeChat, read, AGENT_STYLE, undefined, {
-      tools: AGENT_TOOLS,
+      tools: toolsFor(input),
       read: (content, calls, turn) => ({ ...readNativeReply(input.language, content, calls), turns: [...kept, { role: "assistant", content: turn }] }),
       // Cut off: its unfinished turn isn't kept (its calls were never whole); what was asked is.
       cut: (content) => ({ ...cutNativeReply(content), turns: kept }),

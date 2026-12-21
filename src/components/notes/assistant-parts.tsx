@@ -541,7 +541,7 @@ export function ModelTrigger({ name, open, onClick }: { name: string; open: bool
 }
 
 /** A finished request: the steps folded into one line, the answer, then Copy, Undo and Delete. */
-export function Finished({ secs, narration, actions, plan, answer, failed, stopped, canUndo, undone, onUndo, onDelete, onGoToCell }: {
+export function Finished({ secs, narration, actions, plan, answer, failed, stopped, canUndo, undoElsewhere, undone, onUndo, onDelete, onGoToCell }: {
   secs: number;
   narration: readonly string[];
   actions: readonly AgentAction[];
@@ -550,6 +550,8 @@ export function Finished({ secs, narration, actions, plan, answer, failed, stopp
   failed?: { message: string; offer?: string; onRetry?: () => void };
   stopped?: boolean;
   canUndo: boolean;
+  /** It changed files on the user's phone: only the Android app can put those back. */
+  undoElsewhere?: boolean;
   undone?: "working" | "done" | "failed";
   onUndo: () => void;
   onDelete: () => void;
@@ -587,6 +589,7 @@ export function Finished({ secs, narration, actions, plan, answer, failed, stopp
           </IconAction>
         )}
         {undone === "done" && <span className="px-2 text-xs text-faint">Undone</span>}
+        {undoElsewhere && <span className="px-2 text-xs text-faint">It changed files on your phone. Undo it in the Android app.</span>}
         <IconAction label="Delete" onClick={onDelete}><IconTrash className="size-4" /></IconAction>
       </Actions>
     </div>
