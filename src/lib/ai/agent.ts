@@ -77,8 +77,11 @@ const phoneCalls = (maxText: number) =>
     z.object({ tool: z.literal("copy_to_data"), path: phonePath.min(1) }),
     z.object({ tool: z.literal("connect_folder"), why: z.string().trim().max(300).default("") }),
   ] as const;
+/** Paper search (PAPER_TOOLS): made by an app that says it can (agentRequest.papers), so an older one isn't asked to. */
+const paperCall = z.object({ tool: z.literal("find_papers"), query: z.string().trim().min(1).max(200), since: z.number().int().min(1800).max(2100).optional().catch(undefined) });
 const agentCall = z.discriminatedUnion("tool", [
   ...notesCalls,
+  paperCall,
   ...phoneCalls(AGENT_LIMITS.maxCodeChars),
   ...dataCalls,
   ...modelCalls,
@@ -103,6 +106,7 @@ const agentStep = z.object({
     .array(
       z.discriminatedUnion("tool", [
         ...notesCalls,
+        paperCall,
         ...phoneCalls(AGENT_LIMITS.maxHistoryCodeChars),
         ...dataCalls,
         ...modelCalls,
@@ -195,6 +199,8 @@ export const agentRequest = z
     noteId: z.string().uuid().optional(),
     /** The Android app: it can work on files on the phone, in the folders the user connected (none yet is an empty list). */
     phone: z.object({ folders: z.array(z.object({ name: z.string().max(200), canEdit: z.boolean() })).max(30) }).optional(),
+    /** This app can make find_papers. Old apps leave it out and keep to web_search. */
+    papers: z.boolean().optional(),
     title: z.string().max(200),
     note: z.string().max(ASSISTANT_LIMITS.maxContextChars, TOO_LONG),
     steps: z.array(agentStep).max(AGENT_LIMITS.steps),
@@ -452,8 +458,18 @@ export function phoneRule(phone: PhoneFolders | undefined): string {
   ].join(" ");
 }
 
-/** The tools for a request: the phone's files too when its app has them. */
-export const toolsFor = (input: { phone?: PhoneFolders }) => (input.phone ? [...AGENT_TOOLS, ...PHONE_TOOLS] : [...AGENT_TOOLS]);
+/** Paper search, offered to an app that can make it (agentRequest.papers). What it says about citing is what keeps invented references out. */
+export const PAPER_TOOLS = [
+  tool(
+    "find_papers",
+    "Searches research papers in every field at once (OpenAlex, arXiv, Europe PMC): each with its authors, year, venue, link, times cited, abstract, and whether it was retracted. Free, no sign-in. Use it instead of web_search for papers: to find what is already known before designing an experiment, to back a claim, to choose a method or a baseline, and to write related work. Cite only papers it returned or whose page you opened in this conversation, never from memory, and never a retracted one as support. In the note, cite in the text as a link, [Vaswani et al., 2017](https://arxiv.org/abs/1706.03762), and end the note's text with a References list that gives each cited paper once, copied as this tool wrote it.",
+    { query: str("Words from the subject, method or title, such as: cuffless blood pressure transformer. No operators or quotes."), since: { type: "integer", description: "Optional: only papers from this year on, for the latest work" } },
+    ["query"],
+  ),
+] as const;
+
+/** The tools for a request: the phone's files and paper search too when its app has them. */
+export const toolsFor = (input: { phone?: PhoneFolders; papers?: boolean }) => [...AGENT_TOOLS, ...(input.papers ? PAPER_TOOLS : []), ...(input.phone ? PHONE_TOOLS : [])];
 
 /** The results of a step's calls, as the model reads them in the next. */
 function resultsText(results: readonly string[]): string {
@@ -846,6 +862,8 @@ export interface AgentNote {
   others?: OtherNotes;
   /** The user's Data library (list_data, save_data); absent where it can't be reached. */
   data?: DataLibrary;
+  /** Searches the open paper indexes (find_papers; the app's /api/papers/search); throws with text for the user. Absent where it can't. */
+  papers?(query: string, since?: number): Promise<PaperFind>;
   /** The user's models (find_models, list_models, get_model, try_model, download_model, push_model); absent where they can't be reached. */
   models?: ModelLab;
   /**
@@ -1240,7 +1258,7 @@ export async function runAgent(
       const last = step === maxSteps - 1;
       // Its last step: it's told to finish, so it ends with an answer rather than a "go on".
       const steps = last ? [...recent.slice(-(AGENT_LIMITS.steps - 2)), sentStep({ message: "", calls: [], results: [LAST_STEP_RESULT] })] : recent;
-      const body: AgentRequest = { request, language, ...(note.id ? { noteId: note.id } : {}), title: now.title, note: [graph, noteContext(now.body, agentCells(now.cells, own), room).text].filter(Boolean).join("\n\n"), steps, history };
+      const body: AgentRequest = { request, language, ...(note.id ? { noteId: note.id } : {}), ...(note.papers ? { papers: true } : {}), title: now.title, note: [graph, noteContext(now.body, agentCells(now.cells, own), room).text].filter(Boolean).join("\n\n"), steps, history };
       if (live) {
         // Live: the system prompt stays the same for the whole request (a cell in another language changes nothing).
         liveLanguage ??= language;
@@ -1382,6 +1400,7 @@ function doingText(call: AgentCall): string {
   if (call.tool === "save_data") return "Saving the file to Data…";
   if (call.tool === "delete_data") return "Asking to delete a Data file…";
   if (call.tool === "find_datasets") return "Searching for datasets…";
+  if (call.tool === "find_papers") return "Searching for papers…";
   if (call.tool === "find_models") return "Searching Hugging Face for models…";
   if (call.tool === "list_models") return "Looking in your lab…";
   if (call.tool === "get_model") return `Getting ${call.repo}…`;
@@ -1628,11 +1647,30 @@ async function notesCall(call: Extract<AgentCall, { tool: "find_notes" | "read_n
   return { result: headCut(`Note ${call.note} ${name} answers: ${answer}`, AGENT_LIMITS.maxResultChars), action: { text: `Asked note ${name}`, tone: final.status === "done" ? "plain" : "fail", detail: { kind: "text", text: clip(answer) } } };
 }
 
+/** What find_papers read, as /api/papers/search gives it: the text for the agent, and one reference per paper for the user. */
+export type PaperFind = { count: number; result: string; lines: string[] };
+
+async function papersCall(query: string, since: number | undefined, note: AgentNote): Promise<{ result: string; action: AgentAction }> {
+  if (!note.papers) return { result: "Paper search can't be reached here. Use web_search.", action: { text: "Paper search not reachable", tone: "fail" } };
+  try {
+    const found = await note.papers(query, since);
+    return {
+      result: found.result,
+      action: found.count
+        ? { text: `Found ${found.count} paper${found.count === 1 ? "" : "s"} on "${shortLine(query)}"`, tone: "plain", detail: { kind: "text", text: found.lines.map((l) => `- ${l}`).join("\n") } }
+        : { text: `No papers for "${shortLine(query)}"`, tone: "plain" },
+    };
+  } catch (e) {
+    return { result: `Couldn't search for papers: ${e instanceof Error ? e.message : "the search failed."} Use web_search instead.`, action: { text: "Paper search failed", tone: "fail" } };
+  }
+}
+
 /** Makes one call on the note: what goes back to the agent, and the line the user reads. */
 export async function makeCall(call: AgentCall, note: AgentNote, undo: AgentUndo, signal: AbortSignal = new AbortController().signal, reach?: Reach): Promise<{ result: string; action: AgentAction }> {
   try {
     if (call.tool === "find_notes" || call.tool === "read_note" || call.tool === "ask_note" || call.tool === "propose_change") return await notesCall(call, reach, signal);
     if (call.tool === "list_data" || call.tool === "save_data" || call.tool === "delete_data" || call.tool === "find_datasets") return await dataCall(call, note.data);
+    if (call.tool === "find_papers") return await papersCall(call.query, call.since, note);
     if (call.tool === "find_models" || call.tool === "list_models" || call.tool === "get_model" || call.tool === "try_model" || call.tool === "download_model" || call.tool === "push_model") return await modelCall(call, note.models);
     if (call.tool === "add_cell" || call.tool === "edit_cell") {
       const smell = fakeSmell(call.code);

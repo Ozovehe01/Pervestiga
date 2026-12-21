@@ -15,6 +15,7 @@
 import { useRouter } from "next/navigation";
 import { addDatasetFromUrl, listDatasets } from "@/lib/data/datasets";
 import { findDatasetsForAgent } from "@/lib/data/dataset-search";
+import { findPapers } from "@/lib/data/paper-search";
 import { modelLab } from "@/lib/lab/client";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { aiPerDay, aiUsedText } from "@/lib/ai/budget";
@@ -128,6 +129,7 @@ export function AssistantPanel({ noteId, memoryHref = null, open, onClose, lates
     remove: (id) => note.current.remove(id),
     setBody: (t) => note.current.setBody(t),
     data: { list: () => listDatasets(), save: (url, name) => addDatasetFromUrl(url, name), find: (q) => findDatasetsForAgent(q) },
+    papers: (q, since) => findPapers(q, since),
     models: modelLab,
     // Code checked before a Python run (ruff), and try_code's throwaway runs.
     check: (code) => import("@/lib/run/ruff").then((m) => m.guardPython(code)),
