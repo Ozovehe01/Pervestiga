@@ -115,7 +115,7 @@ export default function GuidePage() {
           <p>The Android app has the same notes and works offline. <a href="/android" className="underline underline-offset-4">Download it here</a> (Android 8 or later). <strong>Export</strong> gives a Jupyter notebook, web page or Markdown.</p>
         </Topic>
         <Topic title="Files on your phone">
-          <p>In the Android app, tap <strong>Phone files</strong> under the chat box and choose a folder. The assistant can then read, create and change files in it, and cells can open them. It can&apos;t see any other folder and never deletes a file. Undo puts changed files back.</p>
+          <p>In the Android app, tap <strong>Phone files</strong> under the chat box and choose a folder. The assistant can then read, create and change files in it, and cells can open them. It can&apos;t see any other folder, and Undo puts back what it changed.</p>
           <p>You can also share a file to Pervestiga from any app.</p>
         </Topic>
       </Section>
