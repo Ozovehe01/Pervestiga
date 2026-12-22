@@ -419,7 +419,7 @@ export function AssistantPanel({ noteId, memoryHref = null, open, onClose, lates
     const { requestAgentStep } = await import("@/lib/run/server-client");
     let final: AgentState;
     try {
-      final = await runAgent(run.request, liveNote, (body, signal) => requestAgentStep(body, signal), (state) => setRun(id, { state }), run.undo, ctrl.signal, history, mine, {
+      final = await runAgent(run.request, liveNote, (body, signal) => requestAgentStep(body, signal), (state) => void (ctrl.signal.reason === LEAVING || setRun(id, { state })), run.undo, ctrl.signal, history, mine, {
         ...(resume ? { resume } : {}),
         onCheckpoint: (checkpoint) => {
           const kept = { request: run.request, voice: run.voice, at: run.at, undo: run.undo, history, mine: [...mine], checkpoint };
