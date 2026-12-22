@@ -7,7 +7,7 @@ import { OWN_GPUS, PLACE_GPUS, PLACE_MINUTES, readPlace, writePlace, type Place 
 import { supportedOnGpu } from "@/lib/run/server-languages";
 import type { RunPlan } from "@/lib/server/run-plan";
 import { cn } from "@/lib/ui/format";
-import { Button, Notice, Segmented, TextButton } from "../ui";
+import { Button, Segmented, TextButton } from "../ui";
 
 export function RunPlaceDialog({ language, code, onDevice, onChange, onClose, onAllow, came }: { language: string; code: string; /** The browser runs this language. */ onDevice: boolean; onChange: (code: string) => void; onClose: () => void; /** Goes to Hugging Face to allow runs there, with the code as chosen here. */ onAllow: (code: string) => void; /** Why it opened by itself: what became of asking Hugging Face. */ came?: string | null }) {
   const dialog = useRef<HTMLDialogElement>(null);
@@ -45,9 +45,10 @@ export function RunPlaceDialog({ language, code, onDevice, onChange, onClose, on
         {came && <p role="status" className="mt-2 text-sm text-muted">{came}</p>}
         <div role="radiogroup" aria-labelledby="run-place-title" className="mt-3 space-y-2">
           {choices.map((c) => (
-            <button key={c.kind} type="button" role="radio" aria-checked={place.kind === c.kind} onClick={() => setPlace((p) => ({ ...p, kind: c.kind, gpu: c.kind === p.kind ? p.gpu : c.kind === "gpu" ? (PLACE_GPUS.find((g) => g.id === p.gpu)?.id ?? PLACE_GPUS[0]!.id) : c.kind === "own" ? (OWN_GPUS.find((g) => g.id === p.gpu)?.id ?? null) : null }))} className={cn("block w-full rounded-lg border px-4 py-3 text-left", place.kind === c.kind ? "border-fg" : "border-line hover:bg-tint/50")}>
+            <button key={c.kind} type="button" role="radio" aria-checked={place.kind === c.kind} onClick={() => setPlace((p) => ({ ...p, kind: c.kind, gpu: c.kind === p.kind ? p.gpu : c.kind === "gpu" ? (PLACE_GPUS.find((g) => g.id === p.gpu)?.id ?? PLACE_GPUS[0]!.id) : c.kind === "own" ? (OWN_GPUS.find((g) => g.id === p.gpu)?.id ?? null) : null }))} className={cn("block w-full rounded-lg border px-4 py-3 text-left max-sm:py-2.5", place.kind === c.kind ? "border-fg" : "border-line hover:bg-tint/50")}>
               <span className="block text-sm font-medium">{c.label}</span>
-              <span className="mt-0.5 block text-[13px] leading-snug text-muted">{c.text}</span>
+              {/* On a phone only the chosen one is explained, so what it costs shows without scrolling. */}
+              <span className={cn("mt-0.5 block text-[13px] leading-snug text-muted", place.kind !== c.kind && "max-sm:sr-only")}>{c.text}</span>
             </button>
           ))}
         </div>
@@ -80,14 +81,16 @@ export function RunPlaceDialog({ language, code, onDevice, onChange, onClose, on
           </div>
         )}
         {plan?.offer === "hf-jobs" && (
-          <Notice className="mt-3" actions={[{ label: "Allow on Hugging Face", onClick: () => onAllow(next) }]}>
-            Hugging Face opens so you can let Pervestiga start runs there. Your code never gets this permission, and the Assistant can’t start these runs.
-          </Notice>
+          <p className="mt-3 text-[13px] leading-relaxed text-muted">Allowing it opens Hugging Face, then brings you back. Your code never gets this permission, and the Assistant can’t start these runs.</p>
         )}
       </div>
       <div className="flex items-center justify-end gap-2 border-t border-line px-4 py-2">
         <TextButton onClick={() => dialog.current?.close()} className="px-3">Cancel</TextButton>
-        <Button size="sm" onClick={() => { if (next !== code) onChange(next); dialog.current?.close(); }}>Done</Button>
+        {plan?.offer === "hf-jobs" ? (
+          <Button size="sm" onClick={() => onAllow(next)}>Allow on Hugging Face</Button>
+        ) : (
+          <Button size="sm" onClick={() => { if (next !== code) onChange(next); dialog.current?.close(); }}>Done</Button>
+        )}
       </div>
     </dialog>
   );

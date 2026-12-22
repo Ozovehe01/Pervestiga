@@ -560,7 +560,7 @@ export function CellBlock({ cell, index, outcome = null, before, after, onBefore
             value={language}
             onChange={(e) => pickLanguage(e.target.value as LanguageId)}
             aria-label={`Language of code ${index + 1}`}
-            className="-ml-1 min-h-12 shrink-0 cursor-pointer appearance-none bg-transparent px-1 outline-none hover:text-fg"
+            className="-ml-1 min-h-12 shrink-0 cursor-pointer appearance-none bg-transparent px-1 outline-none [field-sizing:content] hover:text-fg"
           >
             {pickerLanguages(language).map((l) => (
               <option key={l.id} value={l.id}>
@@ -569,7 +569,7 @@ export function CellBlock({ cell, index, outcome = null, before, after, onBefore
             ))}
           </select>
           {place && (
-            <button type="button" onClick={() => setPlacing(true)} title="Where it runs" className="min-h-12 shrink-0 hover:text-fg">
+            <button type="button" onClick={() => setPlacing(true)} title={`Where it runs: ${place}`} className="min-h-12 min-w-0 truncate text-left hover:text-fg">
               {place}
             </button>
           )}
