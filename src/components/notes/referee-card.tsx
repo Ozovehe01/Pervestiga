@@ -1,28 +1,33 @@
 "use client";
 // The Referee in the Assistant's answer (lib/ai/referee.ts): the standard it researched, with its sources,
-// and each grade with its parts against the bar. The server sends them as plain lines (every app can
-// show those); here they're read back and drawn. Presentational only.
+// and each review of the work. Set as part of the page, like a reviewer's letter: what it decided and
+// why, in words, between two hairlines; the marks behind them open on a tap. The server sends them as
+// plain lines (every app can show those); here they're read back and drawn. Presentational only.
 import { REFEREE_PASS, RESULT_PASS, sourceLabel, withRefereeViews, type RefereeView } from "@/lib/ai/referee";
 import { cn } from "@/lib/ui/format";
-import { IconCheck, IconX } from "../ui";
+import { IconCheck, IconChevron, IconX } from "../ui";
 import { Markdown } from "../ui/markdown";
 
-/** Markdown with the Referee's lines drawn as cards. */
+/** Markdown with the Referee's lines drawn as reviews. */
 export function WithReferee({ text }: { text: string }) {
   const pieces = withRefereeViews(text);
   if (pieces.length === 1 && pieces[0]!.kind === "markdown") return <Markdown>{text}</Markdown>;
   return (
-    <div className="space-y-3">
-      {pieces.map((p, i) => (p.kind === "markdown" ? <Markdown key={i}>{p.text}</Markdown> : <RefereeCard key={i} view={p} />))}
+    <div className="space-y-4">
+      {pieces.map((p, i) => (p.kind === "markdown" ? <Markdown key={i}>{p.text}</Markdown> : <RefereeReview key={i} view={p} />))}
     </div>
   );
 }
 
-export function RefereeCard({ view }: { view: RefereeView }) {
-  if (view.kind === "research") return <ResearchCard view={view} />;
-  if (view.kind === "grade") return <GradeCard view={view} />;
-  return <p className="rounded-lg border border-line bg-raise px-3.5 py-2.5 text-sm text-muted">{view.text}</p>;
+function RefereeReview({ view }: { view: RefereeView }) {
+  if (view.kind === "research") return <Standard view={view} />;
+  if (view.kind === "grade") return <Review view={view} />;
+  return <p className="text-sm text-muted">{view.text}</p>;
 }
+
+/** A part of the page of its own: a hairline above and below, no box. */
+const SECTION = "space-y-2 border-y border-line py-3.5 [&+section]:mt-0 [&+section]:border-t-0";
+const TITLE = "font-display text-[17px] leading-snug text-fg";
 
 const URL_IN_TEXT = /\(?(https?:\/\/[^\s)]+[^\s).,;:])\)?/g;
 
@@ -36,10 +41,10 @@ function splitSources(text: string): { text: string; sources: string[] } {
 function Sources({ urls }: { urls: readonly string[] }) {
   if (!urls.length) return null;
   return (
-    <ul aria-label="Sources" className="flex flex-wrap gap-1.5">
+    <ul aria-label="Sources" className="flex flex-wrap gap-x-4 gap-y-1 text-xs">
       {urls.map((u) => (
         <li key={u} className="min-w-0 max-w-full">
-          <a href={u} target="_blank" rel="noreferrer noopener" title={u} className="block max-w-[15rem] truncate rounded-md border border-line px-2 py-0.5 text-xs text-muted transition-colors hover:bg-tint hover:text-fg">
+          <a href={u} target="_blank" rel="noreferrer noopener" title={u} className="block max-w-[17rem] truncate py-1 text-muted underline decoration-faint underline-offset-[3px] transition-colors hover:text-fg">
             {sourceLabel(u)}
           </a>
         </li>
@@ -48,70 +53,71 @@ function Sources({ urls }: { urls: readonly string[] }) {
   );
 }
 
-function ResearchCard({ view }: { view: Extract<RefereeView, { kind: "research" }> }) {
+function Standard({ view }: { view: Extract<RefereeView, { kind: "research" }> }) {
   return (
-    <section aria-label="The standard the Referee researched" className="space-y-2.5 rounded-lg border border-line bg-raise px-3.5 py-3">
-      <header className="flex items-baseline justify-between gap-3">
-        <h3 className="text-xs font-medium text-fg">Standard</h3>
-        <p className="text-xs tabular-nums text-faint">
-          {view.lookups} web {view.lookups === 1 ? "lookup" : "lookups"}
-          {view.kept ? " · kept in memory" : ""}
-        </p>
-      </header>
+    <section aria-label="The standard the Referee researched" className={SECTION}>
+      <h3 className={TITLE}>The standard for this work</h3>
       {view.target && <p className="text-sm leading-relaxed text-fg">{view.target}</p>}
       <Sources urls={view.sources} />
+      <p className="text-xs text-faint">
+        Set by the Referee from {view.lookups} web {view.lookups === 1 ? "lookup" : "lookups"}
+        {view.kept ? ", and kept in memory" : ""}.
+      </p>
     </section>
   );
 }
 
 const STATE_LABEL = { accepted: "Accepted", "sent back": "Sent back", guiding: "Guiding it through", short: "Still short" } as const;
 
-function GradeCard({ view }: { view: Extract<RefereeView, { kind: "grade" }> }) {
+function Review({ view }: { view: Extract<RefereeView, { kind: "grade" }> }) {
   const accepted = view.state === "accepted";
   const said = splitSources(view.text);
   return (
-    <section aria-label={`Referee review: ${view.score} out of 100, ${STATE_LABEL[view.state].toLowerCase()}`} className="space-y-3 rounded-lg border border-line bg-raise px-3.5 py-3">
-      <header className="flex items-center justify-between gap-3">
-        <div className="flex items-center gap-2 text-xs">
-          <h3 className="font-medium text-fg">Referee</h3>
-          {/* Colour on the mark only, as everywhere: the words stay readable text. */}
-          <span className="inline-flex items-center gap-1 text-fg">
-            {accepted ? <IconCheck className="size-3.5 text-ok" /> : view.state === "guiding" ? <span aria-hidden className="size-1.5 rounded-full bg-muted" /> : <IconX className="size-3.5 text-fail" />}
-            {STATE_LABEL[view.state]}
-          </span>
-        </div>
-        <p className="tabular-nums leading-none">
-          <span className="text-2xl font-semibold tracking-tight text-fg">{view.score}</span>
-          <span className="text-xs text-faint">/100</span>
+    <section aria-label={`Referee review: ${STATE_LABEL[view.state].toLowerCase()}, ${view.score} out of 100`} className={SECTION}>
+      <header className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-0.5">
+        <h3 className={TITLE}>Referee’s review</h3>
+        {/* Colour on the mark only, as everywhere: the words stay readable text. */}
+        <p className="inline-flex items-center gap-1.5 text-sm text-fg">
+          {accepted ? <IconCheck className="size-3.5 text-ok" /> : view.state === "guiding" ? null : <IconX className="size-3.5 text-fail" />}
+          {STATE_LABEL[view.state]}
         </p>
       </header>
-      {view.parts.length > 0 && (
-        <dl className="grid grid-cols-[4.75rem_1fr_2.75rem] items-center gap-x-2.5 gap-y-1.5">
-          {view.parts.map((p) => {
-            const low = p.got < p.most * 0.6 || (p.name === "result" && p.got < RESULT_PASS);
-            return (
-              <div key={p.name} className="contents">
-                <dt className="text-xs capitalize text-muted">{p.name}</dt>
-                <dd className="relative h-1.5 rounded-full bg-line" aria-hidden>
-                  <span className={cn("absolute inset-y-0 left-0 rounded-full", low ? "bg-fail" : "bg-fg/85")} style={{ width: `${Math.min(100, (p.got / p.most) * 100)}%` }} />
-                  {p.name === "result" && <span title={`Needs ${RESULT_PASS}+`} className="absolute -inset-y-1 w-0.5 rounded-full bg-fg/60 ring-2 ring-bg" style={{ left: `${(RESULT_PASS / p.most) * 100}%` }} />}
-                </dd>
-                <dd className="text-right text-xs tabular-nums text-muted">
-                  <span className="sr-only">{p.name}: </span>
-                  {p.got}/{p.most}
-                </dd>
-              </div>
-            );
-          })}
-        </dl>
-      )}
       {said.text && (
-        <div className="break-words text-sm leading-relaxed text-muted [&_.prose-notes]:text-muted">
+        <div className="break-words text-sm leading-relaxed text-fg">
           <Markdown>{said.text}</Markdown>
         </div>
       )}
       <Sources urls={said.sources} />
-      {!accepted && <p className="text-xs text-faint">Passes at {REFEREE_PASS}, with the result {RESULT_PASS}+ of 25.</p>}
+      <Marks view={view} />
     </section>
+  );
+}
+
+/** The marks behind the decision: one quiet line, opened to the parts. */
+function Marks({ view }: { view: Extract<RefereeView, { kind: "grade" }> }) {
+  const line = `Marked ${view.score} of 100. It passes at ${REFEREE_PASS}.`;
+  if (!view.parts.length) return <p className="text-xs tabular-nums text-faint">{line}</p>;
+  return (
+    <details className="group text-xs tabular-nums">
+      <summary className="-my-1 inline-flex cursor-pointer list-none items-center gap-1 py-2 text-faint transition-colors hover:text-fg [&::-webkit-details-marker]:hidden">
+        {line}
+        <IconChevron aria-hidden className="size-3.5 transition-transform group-open:rotate-90" />
+      </summary>
+      <dl className="mt-1 max-w-xs">
+        {view.parts.map((p) => {
+          const needs = p.name === "result" && p.got < RESULT_PASS;
+          const low = needs || p.got < p.most * 0.6;
+          return (
+            <div key={p.name} className="flex items-baseline justify-between gap-4 border-t border-line py-1.5 first:border-t-0">
+              <dt className="capitalize text-muted">{p.name}</dt>
+              <dd className={cn(low ? "font-medium text-fg" : "text-muted")}>
+                {p.got} of {p.most}
+                {needs ? `, needs ${RESULT_PASS}` : ""}
+              </dd>
+            </div>
+          );
+        })}
+      </dl>
+    </details>
   );
 }
