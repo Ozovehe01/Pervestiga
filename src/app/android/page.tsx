@@ -1,0 +1,38 @@
+import { LegalPage, Section, Topic } from "@/components/app/legal-page";
+import { ButtonLink, IconDownload } from "@/components/ui";
+import { ANDROID_APK_32_URL, ANDROID_APK_URL, ANDROID_RELEASES_URL } from "@/config/app";
+
+export const metadata = { title: "Android app", description: "Download Pervestiga for Android: the same notes on your phone, offline too." };
+
+const LINK = "underline underline-offset-4";
+
+// The Android app: the download (always the newest build), then how to install it. The address to share.
+export default function AndroidPage() {
+  return (
+    <LegalPage path="/android" title="Pervestiga for Android" lead="The same notes on your phone. Python runs on the phone, the Assistant works there too, and everything opens and saves offline.">
+      <section aria-label="Download">
+        <ButtonLink href={ANDROID_APK_URL} download className="w-full sm:w-auto">
+          <IconDownload className="size-[18px]" />
+          Download for Android
+        </ButtonLink>
+        <p className="mt-3 text-[13px] leading-relaxed text-muted">
+          Free. Android 8 or later, about 140 MB, so Wi-Fi is best. Older 32-bit phone? <a href={ANDROID_APK_32_URL} download className={LINK}>Get the 32-bit version</a>.
+        </p>
+      </section>
+      <Section title="Install it">
+        <Topic title="1. Open the file">
+          <p>Open <code>pervestiga.apk</code> when it finishes downloading.</p>
+        </Topic>
+        <Topic title="2. Allow the install">
+          <p>If Android asks, allow installs from your browser or Files app.</p>
+        </Topic>
+        <Topic title="3. Sign in">
+          <p>Tap Install, then sign in with the same account. Your notes are there.</p>
+        </Topic>
+      </Section>
+      <Section title="Update it">
+        <p>Download it again from this page. The new version installs over the old one and keeps your notes. <a href={ANDROID_RELEASES_URL} target="_blank" rel="noreferrer noopener" className={LINK}>See what&apos;s new</a>.</p>
+      </Section>
+    </LegalPage>
+  );
+}

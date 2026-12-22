@@ -4,6 +4,7 @@ import { TextLink } from "../ui";
 export const SITE_PAGES = [
   { href: "/examples", label: "Examples" },
   { href: "/guide", label: "Guide" },
+  { href: "/android", label: "Android app" },
   { href: "/free", label: "Free plan" },
   { href: "/security", label: "Security" },
   { href: "/privacy", label: "Privacy" },

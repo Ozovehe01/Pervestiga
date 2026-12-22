@@ -81,13 +81,13 @@ describe("landing note preview", () => {
     expect(SAMPLE_USED_GPU).toEqual([false, true]);
   });
 
-  it("the Android button opens the download on the landing page: always the newest build, with how to install it", () => {
-    const settings = readFileSync(new URL("../src/components/account/settings.tsx", import.meta.url), "utf8");
-    const dialog = readFileSync(new URL("../src/components/account/android-download.tsx", import.meta.url), "utf8");
-    expect(page).toMatch(/<nav aria-label="Account"[\s\S]*<AndroidDownload[\s\S]*<\/nav>/);
-    expect(settings).not.toContain("AndroidDownload");
+  it("the front page downloads the newest Android build in one tap; /android has it too, with how to install it", () => {
+    const android = readFileSync(new URL("../src/app/android/page.tsx", import.meta.url), "utf8");
+    expect(page).toMatch(/<nav aria-label="Account"[\s\S]*href=\{ANDROID_APK_URL\} download[\s\S]*<\/nav>/);
+    expect(page).toContain('href="/android"');
     expect(ANDROID_APK_URL).toBe("https://github.com/Ozovehe01/pervestiga-android/releases/latest/download/pervestiga.apk");
-    expect(dialog).toContain("href={ANDROID_APK_URL}");
+    for (const url of ["ANDROID_APK_URL", "ANDROID_APK_32_URL"]) expect(android).toContain(`href={${url}} download`);
+    expect(readFileSync(new URL("../src/middleware.ts", import.meta.url), "utf8")).toMatch(/OPEN_PATHS = .*"\/android"/); // open signed out
   });
 
   it("folds long code to 12 lines with a toggle (the code block's shared frame)", () => {

@@ -3,10 +3,9 @@ import Link from "next/link";
 import { NoteList } from "@/components/notes/note-list";
 import { SiteFooter } from "@/components/app/site-footer";
 import { ScreenTour, type TourScreen } from "@/components/app/showcase";
-import { ButtonLink, Logo, TextLink } from "@/components/ui";
-import { AI, AI_MODEL_NAMES, GPU_RUNS } from "@/config/app";
+import { ButtonLink, IconDownload, Logo, TextLink } from "@/components/ui";
+import { AI, AI_MODEL_NAMES, ANDROID_APK_URL, GPU_RUNS } from "@/config/app";
 import { EXAMPLES } from "@/lib/examples";
-import { AndroidDownload } from "@/components/account/android-download";
 import { redirect } from "next/navigation";
 import { AppShell } from "@/components/app/app-shell";
 import { currentAccount, isSignedIn } from "@/lib/server/account";
@@ -52,6 +51,7 @@ export default async function Home() {
             <TextLink href="#tour" className="max-sm:hidden">Tour</TextLink>
             <TextLink href="/examples">Examples</TextLink>
             <TextLink href="/guide" className="max-sm:hidden">Guide</TextLink>
+            <TextLink href="/android" className="max-sm:hidden">Android</TextLink>
             <TextLink href="/login" strong>Sign in</TextLink>
           </nav>
         </header>
@@ -66,11 +66,15 @@ export default async function Home() {
             <p className="mx-auto mt-5 max-w-[38rem] text-[16px] leading-relaxed text-muted lg:text-[18px]">
               Write what you expect, run your code in the browser or on a GPU, and keep every run, figure and result in one note. Ask the Assistant to do the work, and the Referee reviews it.
             </p>
-            <nav aria-label="Account" className="mt-8 flex flex-col items-stretch justify-center gap-2 sm:flex-row sm:items-center sm:gap-6">
+            <nav aria-label="Account" className="mt-8 flex flex-col items-stretch justify-center gap-3 sm:flex-row sm:items-center">
               <ButtonLink href="/login?mode=signup" className="sm:w-auto">Start free</ButtonLink>
-              <AndroidDownload className="justify-center" />
+              {/* Always the newest build (ANDROID_APK_URL). */}
+              <ButtonLink href={ANDROID_APK_URL} download variant="soft" className="sm:w-auto">
+                <IconDownload className="size-[18px]" />
+                Download for Android
+              </ButtonLink>
             </nav>
-            <p className="mt-4 text-[13px] text-faint">No card. Nothing to install. {AI.perDay} AI requests and {GPU_RUNS.perDay} GPU runs a day.</p>
+            <p className="mt-4 text-[13px] text-faint">No card. {AI.perDay} AI requests and {GPU_RUNS.perDay} GPU runs a day. <Link href="/android" className="underline underline-offset-4 hover:text-muted">How to install on Android</Link></p>
           </section>
 
           <section id="tour" aria-labelledby="tour-title" className="scroll-mt-8 pt-24 lg:pt-32">

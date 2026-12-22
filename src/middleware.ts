@@ -5,7 +5,7 @@ import { SUPABASE_ANON_KEY, SUPABASE_URL } from "@/lib/web/env";
 // Signed-out visitors may see these; signed-in users are sent home from /login.
 const AUTH_PATHS = ["/login"];
 // Reachable signed in or out (the email confirmation link; the landing example note and its outputs; shared notes).
-const OPEN_PATHS = ["/.well-known/", "/auth/", "/privacy", "/terms", "/security", "/guide", "/free", "/example", "/s/"];
+const OPEN_PATHS = ["/.well-known/", "/auth/", "/privacy", "/terms", "/security", "/guide", "/android", "/free", "/example", "/s/"];
 // The signed-in app: a signed-out visit goes to sign in, then back. Any other unknown address answers
 // "Page not found" (as it should) instead of asking a visitor to sign in for a page that doesn't exist.
 const APP_PATHS = ["/connections", "/data", "/deleted", "/figures", "/map", "/models", "/n/", "/p/", "/settings", "/welcome"];
