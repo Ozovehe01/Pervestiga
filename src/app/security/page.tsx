@@ -68,7 +68,7 @@ export default function SecurityPage() {
         </Topic>
         <Topic title="GitHub key">
           <ul>
-            <li><strong>Never inside the terminal.</strong> Programs there ask our gate for GitHub, and the gate adds the key outside. Nothing you or the Assistant run can read it. On Android the gate is in the app, and the key is held in memory only.</li>
+            <li><strong>Never inside the computer.</strong> Programs there ask our gate for GitHub, and the gate adds the key outside. Nothing you or the Assistant run can read it. On Android the gate is in the app, and the key is held in memory only.</li>
             <li><strong>Saves only where you said yes.</strong> The gate refuses to send to any other repository.</li>
             <li><strong>Encrypted</strong> on our server (AES-256-GCM) and never shown again.</li>
             <li><strong>Yours to revoke:</strong> disconnect in Settings, or on GitHub under Applications.</li>

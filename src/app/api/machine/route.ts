@@ -1,6 +1,6 @@
 // POST /api/machine — one question to the caller's cloud machine (lib/ai/machine.ts): run a command, read
 // more of its output, stop it, read or change a file, keep and undo. The Assistant and the user's own
-// terminal both come here. The machine is found or started by lib/server/machine.ts.
+// GitHub part both come here. The machine is found or started by lib/server/machine.ts.
 import { NextResponse } from "next/server";
 import { machineRequest } from "@/lib/ai/machine";
 import { appOrigin } from "@/lib/server/background-runs";

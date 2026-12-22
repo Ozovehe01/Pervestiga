@@ -87,9 +87,6 @@ export function machineOver(note: string, post: (body: unknown, signal?: AbortSi
 // CSI and OSC sequences, and the other control characters a terminal acts on rather than shows.
 const ESCAPES = /\u001b\[[0-?]*[ -/]*[@-~]|\u001b\][^\u0007\u001b]*(?:\u0007|\u001b\\)|\u001b[@-Z\\-_()][0-9A-Za-z]?|[\u0000-\u0008\u000b\u000c\u000e-\u001a\u001c-\u001f\u007f]/g;
 
-/** A folder as the terminal shows it: the note's own is ~. */
-export const shortFolder = (cwd: string): string => cwd.replace(/^\/lab\/work\/[^/]+/, "~");
-
 /** Output as a person reads it: no colour codes, and a progress bar redrawn on one line shown as it ended. */
 export function plainOutput(raw: string): string {
   return raw

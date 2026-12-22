@@ -30,7 +30,7 @@ export function gitAsk(method: string, path: string, service: string | null): { 
 }
 
 /** Said by git to whoever pushed where the user hasn't said yes. */
-export const notAllowed = (repo: string) => `The user hasn't said Pervestiga may save to ${repo}. Ask them with save_to_github, or Save to GitHub in the terminal.`;
+export const notAllowed = (repo: string) => `The user hasn't said Pervestiga may save to ${repo}. Ask them with save_to_github.`;
 
 export interface GitUser { login: string; id?: number }
 
@@ -54,7 +54,7 @@ const quote = (s: string) => `'${s.replace(/'/g, `'\\''`)}'`;
 const NOT_SAVED = ["node_modules/", ".venv/", "venv/", "__pycache__/", ".cache/", ".next/", ".gradle/", ".ipynb_checkpoints/", ".DS_Store", "Thumbs.db", ".env", ".env.*", "!.env.example", "*.pem", "*.key", "*.p12", "*.keystore", "id_rsa*", "id_ed25519*"];
 
 /**
- * The commands that save `folder` to `repo`, in the terminal where the user sees them. New work goes on
+ * The commands that save `folder` to `repo`, in the shell the Assistant uses. New work goes on
  * top of what is there: nothing on GitHub is ever written over, and a file only there is brought in.
  */
 export function saveScript({ folder, repo, message, install = false, skip = [] }: { /** "": the note's own. */ folder: string; repo: string; message: string; /** The phone's Linux starts without git. */ install?: boolean; /** Folders in it that are not part of it: the user's connected ones, seen in the note's. */ skip?: readonly string[] }): string {
@@ -94,13 +94,13 @@ export function saveScript({ folder, repo, message, install = false, skip = [] }
   ].join("\n");
 }
 
-// Said first in a command of these, so the terminal can show what it does and not how.
+// Said first in a command of these, so what is shown is what it does and not how.
 const NAMED = /^# (Save to GitHub|Open from GitHub): ([\w.-]+\/[\w.-]+)\n/;
 export const saveCommand = (o: Parameters<typeof saveScript>[0]) => `# Save to GitHub: ${o.repo}\n${saveScript(o)}`;
 /** Copies a repository into a folder of its own name and goes there. */
 export const openCommand = (repo: string, install = false) =>
   `# Open from GitHub: ${repo}\n${install ? "command -v git >/dev/null || apk add --no-progress git || exit 1\n" : ""}cd "$PV_WORKDIR" && git clone https://github.com/${repo}.git && cd ${quote(repo.split("/")[1]!)} && ls`;
-/** A command as the terminal shows it. */
+/** A command as the user is shown it. */
 export const commandShown = (command: string) => {
   const m = NAMED.exec(command);
   return m ? `${m[1]}: ${m[2]}` : command;

@@ -74,7 +74,7 @@ export function Tour({ code }: { /** The part of the file that is shown, drawn o
         </div>
       </Part>
 
-      <Part knot={state(typed, 4)} title="It has a computer of its own." text="A Linux machine opens when the work needs one. It installs what is missing, runs the files and reads the errors. The terminal is yours too: type in it whenever you like.">
+      <Part knot={state(typed, 4)} title="It has a computer of its own." text="A Linux machine opens when the work needs one. It installs what is missing, runs the files and reads the errors. You see each command and what it printed.">
         <div ref={shell} className="min-h-44 space-y-4">
           {typed >= 1 && <TerminalBlock command="pip install numpy" output={typed >= 2 ? "Successfully installed numpy-2.5.5" : ""} live={typed === 1} />}
           {typed >= 3 && <TerminalBlock command="python train.py" output={typed >= 4 ? "right on 64.4% of 1,000 new points" : ""} live={typed === 3} />}

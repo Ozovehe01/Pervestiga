@@ -37,10 +37,9 @@ import { askIn, pickText, type UserAsk } from "@/lib/ai/ask";
 import { isLanguageId } from "@/lib/code/languages";
 import { StaticCode } from "../code/static-code";
 import { Actions, Composer, CopyAction, Finished, IconAction, ModelTrigger, AskPrompt, Reply, RoundButton, UserMessage, WorkingThoughts } from "./assistant-parts";
-import { IconCheck, IconChevron, IconStop, IconTrash, IconX, MoreMenu, Notice, Segmented, Arc } from "../ui";
+import { IconCheck, IconChevron, IconStop, IconTrash, IconX, MoreMenu, Notice, Arc } from "../ui";
 import { machineHere } from "@/lib/machine-client";
-import { MachineProvider } from "./github";
-import { Terminal } from "./terminal";
+import { GitHubPart, MachineProvider } from "./github";
 
 interface Props {
   noteId: string;
@@ -91,8 +90,8 @@ type ThreadItem = { at: string; key: string; saved?: SavedTurn; run?: Run };
 export function AssistantPanel({ noteId, memoryHref = null, open, onClose, latest, agentNote, stopCells, onOpen, onGoToCell, onWorking, ready = true, letGo, onElsewhere }: Props) {
   const router = useRouter();
   const [input, setInput] = useState("");
-  /** The conversation, or the terminal the Assistant and the user share. */
-  const [view, setView] = useState<"chat" | "terminal">("chat");
+  /** The GitHub part is open, above the composer. */
+  const [hub, setHub] = useState(false);
   const machine = useMemo(() => machineHere(noteId), [noteId]);
   const theMachine = useRef(machine);
   theMachine.current = machine;
@@ -609,12 +608,9 @@ export function AssistantPanel({ noteId, memoryHref = null, open, onClose, lates
             <span aria-hidden className="h-1 w-10 bg-line" />
           </button>
           <header {...sheet.drag} className="flex min-h-12 shrink-0 touch-none items-center gap-1 px-4 sm:min-h-14 sm:touch-auto">
-            <h2 id="assistant-title" className="sr-only">
+            <h2 id="assistant-title" className="min-w-0 flex-1 text-[15px] font-medium">
               Assistant
             </h2>
-            <div className="min-w-0 flex-1">
-              <Segmented label="Show" value={view} onChange={setView} options={[{ value: "chat", label: "Assistant" }, { value: "terminal", label: "Terminal" }]} />
-            </div>
             {((!empty && !working) || memoryHref) && (
               <MoreMenu
                 label="Assistant options"
@@ -632,8 +628,7 @@ export function AssistantPanel({ noteId, memoryHref = null, open, onClose, lates
             </span>
           </header>
 
-          {view === "terminal" && open && <Terminal machine={machine} busy={!!working} title={async () => (await note.current.read()).title} />}
-          <div aria-live="polite" hidden={view !== "chat"} className={cn("min-h-0 flex-1 overflow-y-auto px-4 [overscroll-behavior:contain]", view !== "chat" && "hidden")}>
+          <div aria-live="polite" className="min-h-0 flex-1 overflow-y-auto px-4 [overscroll-behavior:contain]">
             {empty && (
               <section aria-label="Start" className="flex min-h-full flex-col justify-center py-8">
                 <p className="mighty text-[28px] leading-[1.05] text-fg">What should we do with this note?</p>
@@ -673,7 +668,7 @@ export function AssistantPanel({ noteId, memoryHref = null, open, onClose, lates
             <div ref={end} />
           </div>
 
-          <div hidden={view !== "chat"} className={cn("shrink-0 px-4 pb-[max(env(safe-area-inset-bottom),12px)] pt-2", view !== "chat" && "hidden")}>
+          <div className="shrink-0 px-4 pb-[max(env(safe-area-inset-bottom),12px)] pt-2">
             {notice && <Notice className="mb-2" onDismiss={() => setNotice(null)}>{notice}</Notice>}
             {speech.state.state === "denied" && <Notice className="mb-2" onDismiss={speech.clear}>{speech.state.message}</Notice>}
             {pending && (
@@ -688,7 +683,20 @@ export function AssistantPanel({ noteId, memoryHref = null, open, onClose, lates
                 ))}
               </div>
             )}
+            {hub && open && (
+              <GitHubPart
+                machine={machine}
+                title={async () => (await note.current.read()).title}
+                onOpened={(repo) => {
+                  setHub(false);
+                  setInput((t) => t || `In ${repo}, `);
+                  field.current?.focus();
+                }}
+                onClose={() => setHub(false)}
+              />
+            )}
             <Composer
+              github={{ open: hub, toggle: () => setHub((h) => !h) }}
               field={field}
               value={listening ? listening.heard : input}
               listening={listening ? listening.seconds : null}

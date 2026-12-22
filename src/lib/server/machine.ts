@@ -1,5 +1,5 @@
 // Server-side only: the user's cloud machine on Modal, a computer that stays while it is used, for the
-// Assistant's shell and the user's terminal (lib/ai/machine.ts). One per user, found again by its name;
+// Assistant's shell and the GitHub part (lib/ai/machine.ts). One per user, found again by its name;
 // it starts on the first request and ends by itself ten minutes after the last (pv_machine.py `serve`),
 // so it costs nothing between. Its files are in the user's own storage (/lab/work/<note>), where server
 // cells read and write them too, and outlive it. No GPU: that stays with cells, which the user agrees to.
@@ -76,7 +76,7 @@ async function askIn(m: CloudMachine, body: unknown, env: Record<string, string>
 
 /** Asks the user's machine, starting it when it isn't there. Throws MachineSaid with words for the person. */
 export async function askMachine(userId: string, { note, fresh, ...ask }: z.output<typeof machineRequest>, deps: Deps): Promise<Record<string, unknown>> {
-  // The terminal looking on: never a reason to start one.
+  // Only looking: never a reason to start one.
   if (ask.op === "jobs") {
     const now = await (deps.find ?? findMachine)(machineName(userId));
     if (!now) return { jobs: [], cwd: "", asleep: true };

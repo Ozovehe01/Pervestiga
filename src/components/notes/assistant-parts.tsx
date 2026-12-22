@@ -404,7 +404,7 @@ export function RoundButton({ label, onClick, disabled, tone = "primary", childr
 }
 
 /** The box: grows with what you write; Enter sends (Shift+Enter for a new line; on a phone, the button); the microphone; one button that sends, or stops. */
-export function Composer({ field, value, listening, onChange, onSend, working, onStop, mic }: {
+export function Composer({ field, value, listening, onChange, onSend, working, onStop, mic, github }: {
   field: React.RefObject<HTMLTextAreaElement | null>;
   value: string;
   listening: number | null;
@@ -413,6 +413,8 @@ export function Composer({ field, value, listening, onChange, onSend, working, o
   working: boolean;
   onStop: () => void;
   mic: { start: () => void; finish: () => void; cancel: () => void } | null;
+  /** Opens a repository to work on, or saves what was made. */
+  github: { open: boolean; toggle: () => void };
 }) {
   useEffect(() => {
     const el = field.current;
@@ -441,6 +443,11 @@ export function Composer({ field, value, listening, onChange, onSend, working, o
         className="block max-h-[200px] min-h-12 w-full resize-none bg-transparent px-4 pt-3 text-[15px] leading-relaxed text-fg outline-none placeholder:text-faint"
       />
       <div className="flex items-center justify-end gap-1 px-2 pb-2 pt-1">
+        {listening === null && (
+          <button type="button" aria-expanded={github.open} onClick={github.toggle} className="mr-auto min-h-9 rounded-lg px-2 text-[13px] text-muted transition-colors hover:text-fg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-fg/40">
+            GitHub
+          </button>
+        )}
         {mic && listening === null && (
           <IconAction label="Speak" onClick={mic.start} disabled={working}>
             <IconMic className="size-[18px]" />

@@ -1,7 +1,7 @@
 "use client";
-// GitHub in the workspace, without git's words: connect, save this folder, open a repository. The work
-// is a command in the note's terminal (lib/ai/github.ts), so it is seen there and the Assistant can go on
-// from it. Shown in the terminal, in Settings, and in the Assistant's answer when it asks to save.
+// GitHub in the workspace, without git's words: connect, open a repository to work on, save what was made.
+// The work is a command in the shell the Assistant uses (lib/ai/github.ts), so it goes on from there.
+// Shown by the Assistant's composer, in Settings, and in its answer when it asks to save.
 import { createContext, useContext, useEffect, useState } from "react";
 import { openCommand, repoName, repoSlug, saveCommand, type GitHubRepo, type GitHubStatus } from "@/lib/ai/github";
 import { plainOutput, type Machine } from "@/lib/ai/machine";
@@ -83,7 +83,7 @@ async function toEnd(machine: Machine, command: string, onLine: (line: string) =
 const lastLine = (out: string) => plainOutput(out).trim().split("\n").at(-1)?.trim() ?? "";
 
 /** One folder to one repository. `folder` "" is the note's own. */
-export function SaveToGitHub({ hub, machine, folder, repo: asked, message, next, onDone }: { hub: ReturnType<typeof useGitHub>; machine: Machine; folder: string; repo: string; message: string; next: string; onDone?: () => void }) {
+export function SaveToGitHub({ hub, machine, folder, repo: asked, message, next }: { hub: ReturnType<typeof useGitHub>; machine: Machine; folder: string; repo: string; message: string; next: string }) {
   const { status, problem, setProblem, did } = hub;
   const [repo, setRepo] = useState(asked);
   const [isPrivate, setPrivate] = useState(true);
@@ -121,8 +121,7 @@ export function SaveToGitHub({ hub, machine, folder, repo: asked, message, next,
           setDoing("Saving…");
           const { ok, last } = await toEnd(machine, saveCommand({ folder, repo: r.repo, message }), (l) => setDoing(l || "Saving…"));
           if (ok) setSaved(r);
-          else setProblem(last || "It wasn’t saved. The terminal says why.");
-          onDone?.();
+          else setProblem(last || "It wasn’t saved. Try again.");
         } catch (err) {
           setProblem(words(err));
         }
@@ -155,7 +154,7 @@ export function SaveToGitHub({ hub, machine, folder, repo: asked, message, next,
 }
 
 /** The user's repositories, to work on one here. */
-function OpenRepository({ machine, onDone }: { machine: Machine; onDone: () => void }) {
+function OpenRepository({ machine, onOpened }: { machine: Machine; onOpened: (repo: string) => void }) {
   const [repos, setRepos] = useState<string[] | null>(null);
   const [q, setQ] = useState("");
   const [doing, setDoing] = useState<string | null>(null);
@@ -168,8 +167,8 @@ function OpenRepository({ machine, onDone }: { machine: Machine; onDone: () => v
     setProblem(null);
     try {
       const { ok, last } = await toEnd(machine, openCommand(repo), () => {});
-      if (ok) return onDone();
-      setProblem(last || "It wasn’t opened. The terminal says why.");
+      if (ok) return onOpened(repo);
+      setProblem(last || "It wasn’t opened. Try again.");
     } catch (e) {
       setProblem(words(e));
     }
@@ -194,19 +193,48 @@ function OpenRepository({ machine, onDone }: { machine: Machine; onDone: () => v
   );
 }
 
-/** The terminal's GitHub part, above where commands are typed. */
-export function GitHubPart({ machine, folder, name, onDone, onClose }: { machine: Machine; folder: string; name: string; onDone: () => void; onClose: () => void }) {
-  const [opening, setOpening] = useState(false);
+/** The folder a save is of: the project the shell is in, else all of the note's ("") under the note's name. */
+export function toSave(cwd: string, title: string): { folder: string; name: string } {
+  const [folder, name] = /^\/lab\/work\/[^/]+\/([^/]+)/.exec(cwd) ?? [];
+  return folder && name ? { folder, name } : { folder: "", name: title };
+}
+
+/** GitHub, above the Assistant's composer: the repository to work on, or what was made to save. */
+export function GitHubPart({ machine, title, onOpened, onClose }: { machine: Machine; /** The note's, to name a repository made from it. */ title: () => Promise<string>; onOpened: (repo: string) => void; onClose: () => void }) {
+  const [saving, setSaving] = useState(false);
+  const [what, setWhat] = useState<ReturnType<typeof toSave> | null>(null);
   const hub = useGitHub();
   const next = typeof window === "undefined" ? "/" : window.location.pathname;
+  const connected = hub.status?.connected;
+  async function save() {
+    setSaving(true);
+    const [cwd, name] = await Promise.all([machine.ask({ op: "jobs" }).then((j) => j.cwd, () => ""), title().catch(() => "")]);
+    setWhat(toSave(cwd, name));
+  }
   return (
-    <section aria-label="GitHub" className="border-t border-line pb-3 pt-3">
+    <section aria-label="GitHub" className="max-h-[50dvh] overflow-y-auto border-t border-line pb-3 pt-3">
       <header className="mb-2 flex items-center gap-4">
-        <h3 className="flex-1 text-sm font-medium">{opening ? "Open a repository here" : "Save this folder to GitHub"}</h3>
-        {hub.status?.connected && <TextButton onClick={() => setOpening((o) => !o)}>{opening ? "Save instead" : "Open a repository"}</TextButton>}
+        <h3 className="flex-1 text-sm font-medium">{!connected ? "Connect GitHub" : saving ? "Save to GitHub" : "Work on a repository"}</h3>
+        {connected && <TextButton onClick={() => (saving ? setSaving(false) : void save())}>{saving ? "Open one instead" : "Save instead"}</TextButton>}
         <TextButton onClick={onClose}>Close</TextButton>
       </header>
-      {opening ? <OpenRepository machine={machine} onDone={() => (onDone(), onClose())} /> : <SaveToGitHub hub={hub} machine={machine} folder={folder} repo={repoSlug(name)} message="Saved from Pervestiga" next={next} onDone={onDone} />}
+      {!hub.status ? (
+        hub.problem ? <Notice>{hub.problem}</Notice> : <Arc className="size-4" />
+      ) : !connected ? (
+        <div className="space-y-2">
+          <ConnectGitHub status={hub.status} did={hub.did} next={next} />
+          {hub.problem && <Notice onDismiss={() => hub.setProblem(null)}>{hub.problem}</Notice>}
+        </div>
+      ) : !saving ? (
+        <OpenRepository machine={machine} onOpened={onOpened} />
+      ) : what ? (
+        <>
+          <p className="mb-3 text-sm text-muted">{what.folder ? `The files in ${what.name}.` : "The files the Assistant made for this note."}</p>
+          <SaveToGitHub hub={hub} machine={machine} folder={what.folder} repo={repoSlug(what.name)} message="Saved from Pervestiga" next={next} />
+        </>
+      ) : (
+        <Arc className="size-4" />
+      )}
     </section>
   );
 }

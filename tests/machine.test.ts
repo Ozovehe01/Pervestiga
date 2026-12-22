@@ -7,7 +7,7 @@ import { join, resolve } from "node:path";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { agentRequest, agentRules, hasChanges, keptChanges, makeCall, rulesFor, toolsFor, undoAgent, undoFromKept, readNativeReply, type AgentNote, type AgentUndo } from "@/lib/ai/agent";
 import { actionDetail, agentChanges } from "@/lib/ai/assistant";
-import { machineOver, machineRequest, middleCut, plainOutput, shortFolder, type Machine } from "@/lib/ai/machine";
+import { machineOver, machineRequest, middleCut, plainOutput, type Machine } from "@/lib/ai/machine";
 import type { CloudMachine } from "@/lib/server/sandbox";
 import { askMachine, machineName, MachineRefused, MachineSaid } from "@/lib/server/machine";
 
@@ -166,7 +166,6 @@ describe("output as a person reads it", () => {
     const cut = middleCut(Array.from({ length: 500 }, (_, i) => `line ${i}`).join("\n"), 1_000);
     expect(cut.length).toBeLessThanOrEqual(1_000);
     expect(cut).toMatch(/^line 0\n[\s\S]*lines not shown[\s\S]*line 499$/);
-    expect(shortFolder(`/lab/work/${NOTE}/src`)).toBe("~/src");
   });
 });
 

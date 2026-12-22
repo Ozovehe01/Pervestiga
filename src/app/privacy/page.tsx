@@ -22,7 +22,7 @@ export default function PrivacyPage() {
             <li><strong>Hugging Face key</strong>, if you connect it: encrypted, never shown again, used only for your requests.</li>
             <li><strong>Permission to run on your Hugging Face account</strong>, if you allow it: kept apart from that key, encrypted the same way, used only to start, follow and stop your runs.</li>
             <li><strong>GitHub key</strong>, if you connect it: encrypted, with your GitHub username and the repositories you said yes to. Used only to open and save repositories when you or the Assistant ask.</li>
-            <li><strong>Terminal files:</strong> what is made in a note&apos;s cloud computer is kept with your lab files, so it&apos;s there next time.</li>
+            <li><strong>The Assistant&apos;s files:</strong> what it makes on a note&apos;s cloud computer is kept with your lab files, so it&apos;s there next time.</li>
             <li><strong>Usage counts:</strong> how many AI requests and server runs, and their credit cost. Never what was in them. See them in Settings → Usage.</li>
             <li><strong>Search index</strong> of your notes, so the assistant can find related ones. Only you can search it.</li>
             <li><strong>Assistant records</strong> for a note: its plans and whether you approved them, what you asked for and whether it was delivered, short descriptions of figures it looked at, and the note&apos;s Assistant memory.</li>
@@ -47,7 +47,7 @@ export default function PrivacyPage() {
           <ul>
             <li><strong>What&apos;s sent:</strong> only what a request needs: the note, its figures, or another of your notes when the request calls for it.</li>
             <li><strong>Files on your phone:</strong> in the Android app, only from a folder you chose, and only the files a request reads. Pervestiga keeps no copy unless you add one to your Data library; what the assistant read stays in the chat like the rest of it.</li>
-            <li><strong>The terminal:</strong> what the Assistant&apos;s own commands print, and what it reads of yours there. In the Android app, commands on the phone run on the phone.</li>
+            <li><strong>Its computers:</strong> what the Assistant&apos;s own commands print, and the files it reads there. In the Android app, commands on the phone run on the phone.</li>
             <li><strong>When:</strong> only for a request you made: a message to the Assistant, or Suggest a fix.</li>
             <li><strong>Training:</strong> Anthropic doesn&apos;t train its models on it.</li>
             <li><strong>Web searches:</strong> the Referee searches the public web with words written from your task.</li>
