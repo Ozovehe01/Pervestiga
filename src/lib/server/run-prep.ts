@@ -13,6 +13,7 @@ import { waitText } from "@/lib/ui/user-message";
 import { DATA_BUCKET, datasetsIn, savesIn } from "@/lib/run/datasets-match";
 import { apiError, jsonError, readBody, requireSession, type Session } from "./session";
 import { onPypi } from "@/lib/server/pypi-exists";
+import { AGENT_OWN_ASK, ownMachine, ownNotice, ownRefusal, type OwnMachine } from "@/lib/server/own-account";
 import { runBudget } from "@/lib/server/contract";
 import { RUN_MAX_MINUTES } from "@/lib/ai/contract";
 
@@ -23,6 +24,8 @@ const runBody = z.object({
   cellId: z.string().uuid().optional(),
   /** Set when the Assistant started the run: gpuOk says whether the user agreed to GPU use for its request. */
   agent: z.object({ gpuOk: z.boolean() }).nullish(),
+  /** The most, in US dollars, the user agreed to pay for a run on their own account (own-account.ts). */
+  spendOk: z.number().nonnegative().finite().nullish(),
 });
 
 /** Said to the Assistant (and shown on the cell) when it would use a GPU the user didn't agree to: nothing ran, nothing was counted. */
@@ -37,6 +40,9 @@ interface PreparedRun {
   directives: Directives;
   /** Where it runs, when chosen automatically (shown before the output); "" otherwise. */
   notice: string;
+  /** Set when it runs on the user's own Hugging Face account: the machine and its price. */
+  own?: OwnMachine;
+  spendOk: number;
 }
 
 /**
@@ -57,6 +63,11 @@ export async function prepareRun(request: Request, waits: boolean): Promise<Prep
     if (e instanceof DirectiveError) return jsonError(400, e.message);
     throw e;
   }
+  // On their own account: the user's money, so never a run they didn't start themselves.
+  if (directives.own) {
+    if (input.agent) return jsonError(409, AGENT_OWN_ASK);
+    if (waits) return jsonError(400, "This app can’t run on your Hugging Face account. Update it, or remove the # where: huggingface line.");
+  }
   // No `# timeout:` line: the most a run may take (users shouldn't need to know the directive; like
   // Colab, a cell runs until it's done, and Stop is always there): an hour for a background run, the
   // waiting maximum for a run that waits.
@@ -73,6 +84,14 @@ export async function prepareRun(request: Request, waits: boolean): Promise<Prep
     directives = { ...directives, gpu: choice.gpu };
     notice = computeNote(choice);
   }
+  const spendOk = input.spendOk ?? 0;
+  if (directives.own) {
+    const refused = ownRefusal(input.code, directives);
+    if (refused) return jsonError(400, refused);
+    const own = await ownMachine(directives.gpu);
+    if ("problem" in own) return jsonError(503, own.problem);
+    return { session, language: input.language, code: input.code, cellId: input.cellId, directives, notice: ownNotice(own), own, spendOk };
+  }
   // Runs the Assistant starts are held to the plan the user approved (lib/ai/contract.ts): its GPU
   // budget and its longest run, checked here, on the server, before every run.
   if (input.agent) {
@@ -87,7 +106,7 @@ export async function prepareRun(request: Request, waits: boolean): Promise<Prep
     const said = notice || `[Pervestiga] Ran on a ${directives.gpu} GPU.\n`;
     notice = `${said.endsWith("\n") ? said : `${said}\n`}[Pervestiga] It counted as ${units} GPU run${units === 1 ? "" : "s"}.\n`;
   }
-  return { session, language: input.language, code: input.code, cellId: input.cellId, directives, notice };
+  return { session, language: input.language, code: input.code, cellId: input.cellId, directives, notice, spendOk };
 }
 
 /**

@@ -1,9 +1,12 @@
 // GET /api/runs/[id] — a background run's state (and its result once done); DELETE stops it.
 // The row is read as the caller (RLS: only their own runs). A run past its deadline whose sandbox
-// has ended without a result is marked failed here.
+// has ended without a result is marked failed here; so is one on the user's own Hugging Face account
+// as soon as it is over there (its machine wouldn't start, or was stopped on their side).
 import { NextResponse } from "next/server";
 import { overdue, toLiveStatus, toRunState, type RunStatus } from "@/lib/server/background-runs";
-import { isRunning, liveStatus, stopRun } from "@/lib/server/sandbox";
+import { hfJobsAccess } from "@/lib/server/hf-grant";
+import { appOrigin } from "@/lib/server/huggingface";
+import { endedOnOwnAccount, isRunning, liveStatus, stopRun } from "@/lib/server/sandbox";
 import { apiError, jsonError, requireSession } from "@/lib/server/session";
 
 export const runtime = "nodejs";
@@ -26,21 +29,31 @@ async function load(request: Request, params: Promise<{ id: string }>) {
     return apiError("server", 503, "run_server");
   }
   if (!data) return jsonError(404, "No such run.");
-  return { from, row: data as Row };
+  let asked: ReturnType<typeof hfJobsAccess> | undefined;
+  /** The user's permission for their own account, read once, and only for a run that is there. */
+  const own = () => (asked ??= hfJobsAccess(session, appOrigin(request)));
+  return { from, row: data as Row, own };
 }
 
 export async function GET(request: Request, { params }: { params: Promise<{ id: string }> }) {
   const got = await load(request, params);
   if (got instanceof NextResponse) return got;
-  const { from, row } = got;
-  if (row.status === "running" && overdue(row.started_at, row.limit_sec) && !(row.sandbox_id && (await isRunning(row.sandbox_id)))) {
+  const { from, row, own } = got;
+  const ended = row.status === "running" && row.sandbox_id ? await endedOnOwnAccount(row.sandbox_id, own) : null;
+  if (ended) {
+    // Its result comes before its end: only a run still waiting for one has failed.
+    await from("server_runs").update({ status: "failed", error: ended, finished_at: new Date().toISOString() }).eq("id", row.id).eq("status", "running");
+    const { data } = await from("server_runs").select(COLUMNS).eq("id", row.id).maybeSingle();
+    return NextResponse.json(toRunState((data as Row | null) ?? { ...row, status: "failed", error: ended }));
+  }
+  if (row.status === "running" && overdue(row.started_at, row.limit_sec) && !(row.sandbox_id && (await isRunning(row.sandbox_id, own)))) {
     const failed = { status: "failed" as const, error: "The server run ended without sending its result.", finished_at: new Date().toISOString() };
     await from("server_runs").update(failed).eq("id", row.id).eq("status", "running");
     return NextResponse.json(toRunState({ ...row, ...failed }));
   }
   // Still running: what it is doing right now, when the sandbox can say.
   if (row.status === "running" && row.sandbox_id) {
-    const live = toLiveStatus(await liveStatus(row.sandbox_id));
+    const live = toLiveStatus(await liveStatus(row.sandbox_id, own));
     if (live) return NextResponse.json({ ...toRunState(row), live });
   }
   return NextResponse.json(toRunState(row));
@@ -49,11 +62,16 @@ export async function GET(request: Request, { params }: { params: Promise<{ id: 
 export async function DELETE(request: Request, { params }: { params: Promise<{ id: string }> }) {
   const got = await load(request, params);
   if (got instanceof NextResponse) return got;
-  const { from, row } = got;
+  const { from, row, own } = got;
   if (row.status !== "running") return NextResponse.json(toRunState(row));
   const stopped = { status: "stopped" as const, finished_at: new Date().toISOString() };
   // The row first: a result arriving while the sandbox stops is refused (complete_server_run needs "running").
   await from("server_runs").update(stopped).eq("id", row.id).eq("status", "running");
-  if (row.sandbox_id) await stopRun(row.sandbox_id);
+  const told = row.sandbox_id ? await stopRun(row.sandbox_id, own) : true;
+  if (told === false) {
+    const error = "This run couldn’t be stopped on your Hugging Face account. Stop it at huggingface.co/settings/jobs, or it goes on, at your cost, until its time limit.";
+    await from("server_runs").update({ status: "failed", error }).eq("id", row.id);
+    return NextResponse.json(toRunState({ ...row, status: "failed", error }));
+  }
   return NextResponse.json(toRunState({ ...row, ...stopped }));
 }

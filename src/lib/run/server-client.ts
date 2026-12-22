@@ -130,15 +130,32 @@ export function followBackgroundRun(first: BackgroundRun, onOutput: (stream: Str
   };
 }
 
+/** The user's yes to what a run on their own account may cost, in dollars: kept while the cell is on the page, so the same run again doesn't ask again. */
+export interface Spending {
+  agreed: number;
+  ask: (question: string) => Promise<boolean>;
+}
+
 /** Starts a server run in the background (POST /api/runs), then follows it. */
-export function startBackgroundRun(language: string, code: string, cellId: string | undefined, onOutput: (stream: Stream, text: string) => void, onStatus: (s: string) => void, agent?: AgentRun, onLive?: (live: LiveRun | null) => void): RunHandle {
+export function startBackgroundRun(language: string, code: string, cellId: string | undefined, onOutput: (stream: Stream, text: string) => void, onStatus: (s: string) => void, agent?: AgentRun, onLive?: (live: LiveRun | null) => void, spending?: Spending): RunHandle {
   const started = Date.now();
   let inner: RunHandle | null = null;
   let stopped = false;
   let detached = false;
   onStatus("Preparing server…");
-  const done = post<BackgroundRun>("/api/runs", { language, code, ...(cellId ? { cellId } : {}), ...(agent ? { agent } : {}) }).then(
-    (run) => {
+  const start = (): Promise<BackgroundRun | null> =>
+    post<BackgroundRun>("/api/runs", { language, code, ...(cellId ? { cellId } : {}), ...(agent ? { agent } : {}), ...(spending?.agreed ? { spendOk: spending.agreed } : {}) }).catch(async (e: Error & { offer?: string; amount?: number }) => {
+      // It would cost the user money: only on their yes, to exactly what was asked.
+      if (e.offer !== "spend" || !spending || !e.amount || e.amount <= spending.agreed) throw e;
+      if (stopped || !(await spending.ask(e.message))) return null;
+      if (stopped) return null;
+      spending.agreed = e.amount;
+      onStatus("Preparing server…");
+      return start();
+    });
+  const done = start().then(
+    (run): RunResult | Promise<RunResult> => {
+      if (!run) return { outcome: "stopped", error: null, ms: 0, detached: true }; // a no: the cell stays as it was
       inner = followBackgroundRun(run, onOutput, onStatus, onLive);
       if (stopped) inner.stop();
       else if (detached) inner.detach?.();

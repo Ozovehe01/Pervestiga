@@ -267,6 +267,36 @@ def write_status(workdir, phase, elapsed=0.0, line="", series=None, gpu=None, wa
         os.replace(path + ".tmp", path)
     except OSError:
         pass  # progress is a courtesy: never fail the run over it
+    return status
+
+
+LOG_MARK = "PV-STATUS "  # hf-jobs.ts looks for it
+LOG_LINE = 3000  # the longest status line printed
+
+
+class LogStatus:
+    """Says the status in the machine's own log, where the app can't read its files (a run on the
+    user's own Hugging Face account): a line of at most LOG_LINE characters, the series thinned to
+    fit, every 5 seconds at first and more slowly in a long run."""
+
+    def __init__(self, on, clock=time.monotonic, out=None):
+        self.on, self.clock, self.out = on, clock, out or sys.stdout
+        self.started, self.last = clock(), None
+
+    def say(self, status, now=False):
+        if not self.on:
+            return
+        t = self.clock()
+        ran = t - self.started
+        if not now and self.last is not None and t - self.last < (5 if ran < 600 else 15 if ran < 3600 else 30):
+            return
+        self.last = t
+        text = json.dumps(status, separators=(",", ":"))
+        while len(text) > LOG_LINE and status.get("series"):
+            thin = {k: [p for i, p in enumerate(v) if i % 2 == 0 or i == len(v) - 1] for k, v in status["series"].items()}
+            status = {**status, "series": thin} if thin != status["series"] else {k: v for k, v in status.items() if k != "series"}
+            text = json.dumps(status, separators=(",", ":"))
+        print(LOG_MARK + text, file=self.out, flush=True)
 
 
 def end(process, patience=20.0):
@@ -290,6 +320,7 @@ def run(job, workdir=HERE, status_every=2.0, watch=None):
     live = LiveSeries(live_path, out_path, watch)
     has_gpu = gpu_use() is not None
     stopped = []  # why the watch ended the run
+    log = LogStatus(job.get("log", False))
 
     def size():
         return sum(os.path.getsize(p) for p in (out_path, err_path, live_path) if os.path.exists(p))
@@ -303,7 +334,8 @@ def run(job, workdir=HERE, status_every=2.0, watch=None):
                 if gpu:
                     watch.gpu(gpu["util"])
                 why = watch.stop() if job.get("watch", True) else None
-                write_status(workdir, "running", time.monotonic() - started, last_line(out_path, err_path), series, gpu, f"Stopping: {why}." if why else watch.warn(has_gpu))
+                status = write_status(workdir, "running", time.monotonic() - started, last_line(out_path, err_path), series, gpu, f"Stopping: {why}." if why else watch.warn(has_gpu))
+                log.say(status)
                 if why and process.poll() is None:
                     stopped.append(why)
                     end(process)
@@ -312,7 +344,7 @@ def run(job, workdir=HERE, status_every=2.0, watch=None):
                 print(f"pv_job: watching failed once ({e})", file=sys.stderr)
             done.wait(status_every)
 
-    write_status(workdir, "running")
+    log.say(write_status(workdir, "running"))
     with open(out_path, "wb") as out, open(err_path, "wb") as err:
         process = subprocess.Popen(job["command"], cwd=workdir, stdout=out, stderr=err, env={**os.environ, "PV_LIVE": live_path})
         reporter = threading.Thread(target=report, args=(process,), daemon=True)
@@ -323,7 +355,7 @@ def run(job, workdir=HERE, status_every=2.0, watch=None):
             done.set()
             reporter.join(timeout=5)
     ms = int((time.monotonic() - started) * 1000)
-    write_status(workdir, "saving", ms / 1000)
+    log.say(write_status(workdir, "saving", ms / 1000), now=True)
     stderr = tail(err_path, MAX_STDERR)
     if stopped:
         code = code if code > 0 and code != 124 else 1  # it was ended, not out of time and not finished

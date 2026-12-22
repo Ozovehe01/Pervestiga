@@ -5,7 +5,7 @@ import { gpuUnits, LIMITS, type Gpu } from "@/lib/run/server-languages";
 
 const GPU_MEMORY: Record<Gpu, number> = { T4: 16, L4: 24, A10G: 24, A100: 40, L40S: 48, "A100-80GB": 80, H100: 80 };
 
-function timeText(sec: number): string {
+export function timeText(sec: number): string {
   if (sec < 60) return `${sec} s`;
   const h = Math.floor(sec / 3600);
   const m = Math.round((sec % 3600) / 60);
@@ -18,8 +18,10 @@ export interface RunPlan {
   why: string;
   time: string;
   cost: string;
-  /** False when the day's GPU runs left don't cover it. */
+  /** False when it can't start yet: the day's GPU runs left don't cover it, or it needs a permission. */
   ok: boolean;
+  /** What would make it start: "hf-jobs", the user allowing runs on their own Hugging Face account. */
+  offer?: "hf-jobs";
 }
 
 /** `runs`: the account's GPU runs a day and how many are used; null when they can't be read. */

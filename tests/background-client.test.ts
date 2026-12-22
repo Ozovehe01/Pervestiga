@@ -1,7 +1,7 @@
 // The page following a background run (src/lib/run/server-client.ts followBackgroundRun): status
 // with the time so far, polling through dropped connections, the result once done, Stop.
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { elapsedText, followBackgroundRun, pollDelay, runStatusText, timingNote, type BackgroundRun } from "@/lib/run/server-client";
+import { elapsedText, followBackgroundRun, pollDelay, runStatusText, startBackgroundRun, timingNote, type BackgroundRun } from "@/lib/run/server-client";
 
 const START = new Date("2026-11-18T10:00:00Z").getTime();
 const running: BackgroundRun = { id: "r1", status: "running", startedAt: new Date(START).toISOString(), limitSec: 3600 };
@@ -100,5 +100,32 @@ describe("followBackgroundRun", () => {
   it("a failed run shows why; a finished run already known needs no request", async () => {
     await expect(followBackgroundRun({ ...running, status: "failed", error: "The server run couldn’t start." }, () => {}, () => {}).done).resolves.toMatchObject({ outcome: "error", error: { text: "The server run couldn’t start." } });
     expect(fetchMock).not.toHaveBeenCalled();
+  });
+});
+
+describe("a run that costs the user money", () => {
+  const asks = (amount: number) => new Response(JSON.stringify({ error: `About $${amount} at most.`, code: "notice", offer: "spend", amount }), { status: 409 });
+  const done = () => ok({ ...running, status: "done", result: { outcome: "ok", stdout: "", stderr: "", exitCode: 0, ms: 1, line: null, outputs: null } });
+  const spent = () => fetchMock.mock.calls.map((c) => (JSON.parse(String(c[1]!.body)) as { spendOk?: number }).spendOk);
+
+  it("starts on a yes, with exactly the amount asked, and asks again only for more", async () => {
+    const ask = vi.fn(async () => true);
+    const spending = { agreed: 0, ask };
+    const go = () => startBackgroundRun("python", "x", "c1", () => {}, () => {}, undefined, undefined, spending).done;
+    fetchMock.mockResolvedValueOnce(asks(0.47)).mockResolvedValueOnce(done());
+    expect(await go()).toMatchObject({ outcome: "ok" });
+    expect([ask.mock.calls, spent()]).toEqual([[["About $0.47 at most."]], [undefined, 0.47]]);
+    fetchMock.mockResolvedValueOnce(done());
+    await go();
+    expect(ask).toHaveBeenCalledTimes(1);
+    fetchMock.mockResolvedValueOnce(asks(2)).mockResolvedValueOnce(done());
+    await go();
+    expect([ask.mock.calls.length, spent().slice(-2)]).toEqual([2, [0.47, 2]]);
+  });
+
+  it("a no starts nothing and leaves the cell as it was", async () => {
+    fetchMock.mockResolvedValueOnce(asks(1));
+    const r = await startBackgroundRun("python", "x", "c1", () => {}, () => {}, undefined, undefined, { agreed: 0, ask: async () => false }).done;
+    expect([r.outcome, r.detached, fetchMock.mock.calls.length]).toEqual(["stopped", true, 1]);
   });
 });

@@ -6,6 +6,8 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { apiError, jsonError, requireSession } from "@/lib/server/session";
+import { hfJobsAccess } from "@/lib/server/hf-grant";
+import { appOrigin } from "@/lib/server/huggingface";
 import { deleteUserVolumes, stopRun } from "@/lib/server/sandbox";
 
 export const runtime = "nodejs";
@@ -27,7 +29,7 @@ export async function DELETE(request: Request) {
 
   // Running server runs: stop them so nothing writes back after the account is gone.
   const { data: runs } = await db.from("server_runs").select("sandbox_id").eq("user_id", userId).eq("status", "running");
-  await Promise.all(((runs ?? []) as { sandbox_id: string | null }[]).map((r) => (r.sandbox_id ? stopRun(r.sandbox_id).catch(() => {}) : null)));
+  await Promise.all(((runs ?? []) as { sandbox_id: string | null }[]).map((r) => (r.sandbox_id ? stopRun(r.sandbox_id, () => hfJobsAccess(session, appOrigin(request))).catch(() => {}) : null)));
 
   // Stored files, as the user (the bucket rules allow only their own folder).
   const { data: files, error: listError } = await db.rpc("account_files");

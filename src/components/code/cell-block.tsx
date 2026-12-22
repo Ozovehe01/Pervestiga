@@ -1,5 +1,5 @@
 "use client";
-import type { AgentRun } from "@/lib/run/server-client";
+import type { AgentRun, Spending } from "@/lib/run/server-client";
 import type { LiveRun } from "@/lib/run/live";
 import { LiveTraining } from "./live-training";
 import { LoggedValues } from "../outputs/logged-values";
@@ -26,6 +26,7 @@ import { runsInBrowser, type RunHandle, type RunResult, type Stream } from "@/li
 import { FixDiff } from "./fix-diff";
 import { RanCodeDialog } from "./ran-code";
 import { RunPlaceDialog } from "./run-place";
+import { SpendDialog } from "./spend-dialog";
 import { placeLabel, readPlace } from "@/lib/run/place";
 import { keepRunCode } from "@/lib/data/run-code";
 import { CELL_FRAME } from "../notes/note-parts";
@@ -43,6 +44,8 @@ const CodeEditor = dynamic(() => import("./code-editor").then((m) => m.CodeEdito
 });
 
 const MAX_OUTPUT = 200_000;
+/** Which cell sent the user to Hugging Face to allow runs on their account. */
+const ALLOWING = "pv-allowing-cell";
 
 /** Object URLs for a run's outputs that aren't saved yet; revoked when they change. */
 function useBlobUrls(live: CapturedOutputs | null): Record<string, string> {
@@ -96,6 +99,25 @@ export function CellBlock({ cell, index, outcome = null, before, after, onBefore
   const [copied, setCopied] = useState(false);
   const [ranCode, setRanCode] = useState(false);
   const [placing, setPlacing] = useState(false);
+  /** Back from Hugging Face, where the user was asked to allow runs: Where it runs opens again and says how that went. */
+  const [came, setCame] = useState<string | null>(null);
+  useEffect(() => {
+    const url = new URL(window.location.href);
+    const how = url.searchParams.get("hf");
+    try {
+      if (!how || sessionStorage.getItem(ALLOWING) !== cell.id) return;
+      sessionStorage.removeItem(ALLOWING);
+    } catch {
+      return;
+    }
+    url.searchParams.delete("hf");
+    window.history.replaceState(window.history.state, "", url);
+    setCame(how === "jobs" ? "Allowed. Check the price below, then run the cell." : how === "cancelled" ? "Nothing was allowed." : "Hugging Face didn’t finish that. Try again.");
+    setPlacing(true);
+  }, [cell.id]);
+  /** A run waiting for the user's yes to its cost. */
+  const [asking, setAsking] = useState<{ text: string; answer: (yes: boolean) => void } | null>(null);
+  const spending = useRef<Spending>({ agreed: 0, ask: (text) => new Promise((answer) => setAsking({ text, answer })) });
   const [fixable, setFixable] = useState(0);
   const [running, setRunning] = useState(false);
   const [status, setStatus] = useState("");
@@ -375,7 +397,20 @@ export function CellBlock({ cell, index, outcome = null, before, after, onBefore
   /** A server run, in the background for every language: it may outlast the page, for as long as its # timeout: line says (an hour without one). */
   async function serverRun(lang: string, code: string, onOutput: (stream: Stream, text: string) => void, agent?: AgentRun): Promise<RunHandle> {
     const client = await import("@/lib/run/server-client");
-    return client.startBackgroundRun(lang, code, cell.id, onOutput, setStatus, agent, setLiveRun);
+    return client.startBackgroundRun(lang, code, cell.id, onOutput, setStatus, agent, setLiveRun, spending.current);
+  }
+
+  /** Keeps the place just chosen, then goes to Hugging Face to allow runs there; the user comes back to this note. */
+  async function allowOwnAccount(code: string) {
+    edit(code, false);
+    now.current = { ...now.current, content: code };
+    await updateCell(cell, { content: code }).catch(() => {});
+    try {
+      sessionStorage.setItem(ALLOWING, cell.id);
+    } catch {
+      /* the user still comes back to the note */
+    }
+    window.location.assign(`/api/hf/connect?for=jobs&next=${encodeURIComponent(window.location.pathname)}`);
   }
 
   /** Shows a finished run and saves it as the cell's last run; a background run's stored result is cleared once saved. */
@@ -619,7 +654,8 @@ export function CellBlock({ cell, index, outcome = null, before, after, onBefore
       <div data-cell-note="after" className="scroll-mt-24 [&_.cm-line]:scroll-mt-24 [&_h1]:scroll-mt-24 [&_h2]:scroll-mt-24 [&_h3]:scroll-mt-24">{after}</div>
 
 
-      {placing && <RunPlaceDialog language={language} code={content} onDevice={runnable} onChange={(c) => edit(c, false)} onClose={() => setPlacing(false)} />}
+      {placing && <RunPlaceDialog language={language} code={content} onDevice={runnable} onChange={(c) => edit(c, false)} came={came} onClose={() => { setPlacing(false); setCame(null); }} onAllow={(c) => void allowOwnAccount(c)} />}
+      {asking && <SpendDialog text={asking.text} onAnswer={(yes) => { setAsking(null); asking.answer(yes); }} />}
       {ranCode && <RanCodeDialog cellId={cell.id} label={cell.filename?.trim() || `Code ${index + 1}`} current={content} onPutBack={(c) => edit(c, false)} onClose={() => setRanCode(false)} />}
       {fix && <FixDiff before={fix.before} after={fix.code} summary={fix.summary} onAccept={acceptFix} onReject={() => setFix(null)} />}
       {fixError && !fixing && (

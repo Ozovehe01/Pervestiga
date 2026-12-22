@@ -62,7 +62,7 @@ export async function setUsername(name: string): Promise<Outcome> {
 
 /** Which dataset keys the account has saved (never the keys themselves). */
 /** Hugging Face: connected or not, the username when it came from "Connect Hugging Face", and how it was connected. */
-export type DatasetKeyStatus = { hf: boolean; hfUser: string | null; hfBy: "signin" | "token" | null; /** Access was removed on Hugging Face, so the connection was forgotten. */ hfRemoved?: boolean };
+export type DatasetKeyStatus = { hf: boolean; hfUser: string | null; hfBy: "signin" | "token" | null; /** Access was removed on Hugging Face, so the connection was forgotten. */ hfRemoved?: boolean; /** The Hugging Face account runs may be started on, when the user allowed it. */ hfJobs?: string | null };
 /** A change to the saved keys: null keeps a value, "" removes it. */
 type DatasetKeyChange = { hf_token?: string | null };
 
@@ -76,6 +76,12 @@ export async function setDatasetKeys(change: DatasetKeyChange): Promise<Outcome>
   return error ? failed(error) : done(undefined);
 }
 
+
+/** Takes back the permission to start runs on their own Hugging Face account. */
+export async function disallowOwnRuns(): Promise<Outcome> {
+  const res = await fetch("/api/data-keys?what=jobs", { method: "DELETE" }).catch(() => null);
+  return res?.ok ? done(undefined) : failed({ code: "notice", message: "Couldn’t reach Pervestiga. Check your connection and try again." });
+}
 
 /** Saves the Hugging Face token through the app's server, which seals it before it's stored. */
 export async function saveHfToken(token: string): Promise<Outcome> {

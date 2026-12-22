@@ -23,11 +23,11 @@ export function serverOutputs(o: ServerRunResponse["outputs"]): CapturedOutputs 
 
 /** A route's answer: its JSON, or the error it stands for (thrown). */
 export async function answer<T>(url: string, res: Response): Promise<T> {
-  const data = (await res.json().catch(() => ({}))) as T & { error?: unknown; code?: unknown; retryAfter?: unknown; offer?: unknown };
+  const data = (await res.json().catch(() => ({}))) as T & { error?: unknown; code?: unknown; retryAfter?: unknown; offer?: unknown; amount?: unknown };
   if (!res.ok) {
     // The route's own text ("notice") shows as is; any other answer is classified by its code and status.
-    // `offer` tells the screen what it can suggest: "hf" (Connect Hugging Face).
-    if (data.code === "notice" && typeof data.error === "string") throw Object.assign(new FriendlyError(data.error), typeof data.offer === "string" ? { offer: data.offer } : {});
+    // `offer` tells the screen what it can suggest: "hf" (Connect Hugging Face), "spend" (a yes to at most `amount` dollars).
+    if (data.code === "notice" && typeof data.error === "string") throw Object.assign(new FriendlyError(data.error), typeof data.offer === "string" ? { offer: data.offer, ...(typeof data.amount === "number" ? { amount: data.amount } : {}) } : {});
     const retryAfter = typeof data.retryAfter === "number" ? data.retryAfter : Number(res.headers.get("retry-after")) || undefined;
     throw Object.assign(new Error(`${url} answered ${res.status}`), { status: res.status, code: typeof data.code === "string" ? data.code : undefined, retryAfter });
   }

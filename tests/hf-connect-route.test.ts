@@ -21,8 +21,8 @@ vi.mock("@/lib/server/session", async (importOriginal) => {
 const { GET: cimd } = await import("@/app/.well-known/oauth-cimd/route");
 const { GET: connect } = await import("@/app/api/hf/connect/route");
 const { GET: callback } = await import("@/app/api/hf/callback/route");
-const { GET: status } = await import("@/app/api/data-keys/route");
-const { hfRunToken, saveHfGrant } = await import("@/lib/server/hf-grant");
+const { GET: status, DELETE: forget } = await import("@/app/api/data-keys/route");
+const { hfJobsAccess, hfRunToken, saveHfGrant, saveHfJobs } = await import("@/lib/server/hf-grant");
 const { open, seal } = await import("@/lib/server/secret-box");
 
 const SITE = "https://pervestiga.vercel.app";
@@ -131,6 +131,65 @@ describe("Connect Hugging Face", () => {
   });
 });
 
+describe("letting Pervestiga start runs on their own account", () => {
+  const JOBS = "hf_oauth_" + "j3".repeat(17);
+  const session = { userId: "u1", db: { rpc } } as Session;
+  let kept: string | null = null;
+  beforeEach(() => {
+    kept = seal(JSON.stringify({ a: ACCESS, r: REFRESH, e: Date.now() + 8 * 3600_000, u: "ada" }));
+    rpc.mockImplementation(async (fn, args) => {
+      if (fn === "set_data_tokens") kept = (args as { hf_token: string }).hf_token || null;
+      return { data: fn === "data_tokens" ? { hf_token: kept } : null, error: null } as never;
+    });
+  });
+  const stored = () => (kept ? (JSON.parse(open(kept)!) as Record<string, unknown>) : null);
+
+  it("asks for that and nothing else, and keeps it apart from the token their code gets", async () => {
+    const res = await connect(new Request(`${SITE}/api/hf/connect?for=jobs&next=/n/1`));
+    const to = new URL(res.headers.get("location")!);
+    expect(to.searchParams.get("scope")).toBe("openid profile jobs");
+    const doc = (await (await cimd(new Request(`${SITE}/.well-known/oauth-cimd`))).json()) as { scope: string };
+    expect(doc.scope.split(" ")).toContain("jobs");
+    net.mockImplementation(async (u) => (String(u).endsWith("/token") ? json({ access_token: JOBS, refresh_token: REFRESH, expires_in: 28800 }) : json({ preferred_username: "ada" })));
+    const cookie = res.headers.get("set-cookie")!.split(";")[0]!;
+    const back = await callback(new Request(`${SITE}/api/hf/callback?code=c&state=${to.searchParams.get("state")}`, { headers: { cookie } }));
+    expect(back.headers.get("location")).toBe(`${SITE}/n/1?hf=jobs`);
+    expect(stored()).toMatchObject({ a: ACCESS, u: "ada", j: { a: JOBS, u: "ada" } });
+    expect(await hfRunToken(session, SITE)).toBe(ACCESS);
+    expect(await hfJobsAccess(session, SITE)).toEqual({ token: JOBS, user: "ada" });
+  });
+
+  it("connecting again, renewing or pasting a token keeps it; taking it back leaves the connection", async () => {
+    await saveHfJobs(session, { a: JOBS, u: "ada" });
+    await saveHfGrant(session, { a: "hf_" + "p".repeat(30) });
+    expect(stored()).toEqual({ a: "hf_" + "p".repeat(30), j: { a: JOBS, u: "ada" } });
+    expect((await forget(new Request(`${SITE}/api/data-keys?what=jobs`, { method: "DELETE" }))).status).toBe(200);
+    expect(stored()).toEqual({ a: "hf_" + "p".repeat(30) });
+    expect(await hfJobsAccess(session, SITE)).toBeNull();
+  });
+
+  it("works without a connection, and one Hugging Face refuses is forgotten without touching the other", async () => {
+    kept = null;
+    await saveHfJobs(session, { a: JOBS, u: "ada" });
+    net.mockImplementation(async () => json({ name: "ada" }));
+    expect(await (await status(new Request(`${SITE}/api/data-keys`))).json()).toMatchObject({ hf: false, hfJobs: "ada" });
+    await saveHfGrant(session, { a: ACCESS, r: REFRESH, u: "ada" });
+    net.mockImplementation(async (_u, init) => json({}, (init!.headers as Record<string, string>).authorization === `Bearer ${JOBS}` ? 401 : 200));
+    expect(await (await status(new Request(`${SITE}/api/data-keys`))).json()).toMatchObject({ hf: true, hfRemoved: false, hfJobs: null });
+    expect(stored()).toEqual({ a: ACCESS, r: REFRESH, u: "ada" });
+  });
+
+  it("is renewed just before it expires; a database that doesn't answer is never written over", async () => {
+    await saveHfJobs(session, { a: JOBS, r: REFRESH, e: Date.now() + 60_000, u: "ada" });
+    net.mockImplementation(async () => json({ access_token: "hf_oauth_new" + "n".repeat(20), expires_in: 28800 }));
+    expect(await hfJobsAccess(session, SITE)).toEqual({ token: "hf_oauth_new" + "n".repeat(20), user: "ada" });
+    expect(stored()).toMatchObject({ a: ACCESS, j: { a: "hf_oauth_new" + "n".repeat(20), r: REFRESH, u: "ada" } });
+    rpc.mockReset().mockResolvedValue({ data: null, error: { message: "down" } } as never);
+    expect(await saveHfJobs(session, null)).toBe(false);
+    expect(rpc.mock.calls.map((c) => c[0])).toEqual(["data_tokens"]);
+  });
+});
+
 describe("the token a server run gets", () => {
   const session = { userId: "u1", db: { rpc } } as Session;
   const stored = (v: string | null) => rpc.mockImplementation(async (fn) => (fn === "data_tokens" ? { data: { hf_token: v }, error: null } : { data: null, error: null }) as never);
@@ -165,16 +224,16 @@ describe("the token a server run gets", () => {
     net.mockResolvedValue(json({ name: "ada" })); // Hugging Face still accepts it
     stored(seal(JSON.stringify({ a: ACCESS, r: REFRESH, e: Date.now() + 3600_000, u: "ada" })));
     const body = await (await status(new Request(`${SITE}/api/data-keys`))).text();
-    expect(JSON.parse(body)).toEqual({ hf: true, hfUser: "ada", hfBy: "signin", hfRemoved: false });
+    expect(JSON.parse(body)).toEqual({ hf: true, hfUser: "ada", hfBy: "signin", hfRemoved: false, hfJobs: null });
     expect(body).not.toContain("hf_oauth");
     stored(seal("hf_" + "p".repeat(30)));
-    expect(await (await status(new Request(`${SITE}/api/data-keys`))).json()).toEqual({ hf: true, hfUser: null, hfBy: "token", hfRemoved: false });
+    expect(await (await status(new Request(`${SITE}/api/data-keys`))).json()).toEqual({ hf: true, hfUser: null, hfBy: "token", hfRemoved: false, hfJobs: null });
   });
 
   it("access removed on Hugging Face shows in Settings, and the connection is forgotten", async () => {
     net.mockResolvedValue(json({ error: "Invalid credentials" }, 401));
     stored(seal(JSON.stringify({ a: ACCESS, r: REFRESH, e: Date.now() + 3600_000, u: "ada" })));
-    expect(await (await status(new Request(`${SITE}/api/data-keys`))).json()).toEqual({ hf: false, hfUser: null, hfBy: null, hfRemoved: true });
+    expect(await (await status(new Request(`${SITE}/api/data-keys`))).json()).toEqual({ hf: false, hfUser: null, hfBy: null, hfRemoved: true, hfJobs: null });
     expect(rpc).toHaveBeenCalledWith("set_data_tokens", { hf_token: "" });
   });
 

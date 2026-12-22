@@ -251,6 +251,8 @@ export interface Directives {
   network: Network;
   /** Whether a background run that can't succeed any more (its loss is NaN) is stopped early (pv_job.py Watch); `# watch: off` says no. */
   watch: boolean;
+  /** `# where: huggingface`: the run goes to the user's own Hugging Face account, which they pay for (own-account.ts). */
+  own?: true;
   /**
    * Python: the cell's imports the image doesn't have (python-imports.ts), installed from PyPI with
    * the `# pip:` packages. If that layer won't build (a name that isn't on PyPI), the run goes ahead
@@ -277,14 +279,14 @@ const PACKAGE = /^[A-Za-z0-9][A-Za-z0-9._-]*(\[[A-Za-z0-9,._-]+\])?([<>=!~]=?[A-
 export class DirectiveError extends Error {}
 
 /**
- * Reads `pip:`, `gpu:`, `timeout:`, `network:` and `watch:` lines written as comments anywhere in the
+ * Reads `pip:`, `gpu:`, `timeout:`, `network:`, `watch:` and `where: huggingface` lines written as comments anywhere in the
  * code (`# pip: torch transformers`, `// timeout: 120`, `# network: on`). pip and gpu are Python only.
  * Throws DirectiveError with a short message when a value is not allowed.
  */
 export function parseDirectives(language: ServerLanguageId, code: string): Directives {
   const token = languageConfig(language).comment ?? "#";
   const esc = token.replace(/[/]/g, "\\/");
-  const re = new RegExp(`^\\s*${esc}\\s*(pip|gpu|timeout|network|watch)\\s*:\\s*(.*)$`, "gim");
+  const re = new RegExp(`^\\s*${esc}\\s*(pip|gpu|timeout|network|watch|where)\\s*:\\s*(.*)$`, "gim");
   const out: Directives = { packages: [], gpu: null, gpuChoice: "auto", timeoutSec: LIMITS.timeoutSec.default, timeoutSet: false, network: "datasets", watch: true, auto: [] };
   for (const [, key, raw] of code.matchAll(re)) {
     const value = (raw ?? "").trim();
@@ -312,6 +314,11 @@ export function parseDirectives(language: ServerLanguageId, code: string): Direc
       }
     } else if (k === "network") {
       out.network = parseNetwork(value);
+    } else if (k === "where") {
+      // Its other values (server) are the apps' own, read before a run is asked for (place.ts).
+      if (value.toLowerCase() !== "huggingface") continue;
+      if (language !== "python") throw new DirectiveError("where: huggingface is for Python only");
+      out.own = true;
     } else if (k === "watch") {
       out.watch = !["off", "no", "false", "none"].includes(value.toLowerCase());
     } else {

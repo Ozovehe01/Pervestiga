@@ -19,6 +19,12 @@ const USERINFO_URL = "https://huggingface.co/oauth/userinfo";
  */
 export const HF_SCOPES = "openid profile read-repos gated-repos contribute-repos";
 
+/**
+ * What starting runs on their own account needs (own-account.ts): asked for by itself, only when the
+ * user wants it, and kept apart, so the token their code gets as HF_TOKEN can never spend their money.
+ */
+export const HF_JOBS_SCOPES = "openid profile jobs";
+
 /** The cookie that holds one connect's verifier and state (sent only to /api/hf). */
 export const HF_CONNECT_COOKIE = "pv_hf_connect";
 const CIMD_PATH = "/.well-known/oauth-cimd";
@@ -38,7 +44,7 @@ export function clientMetadata(origin: string) {
     grant_types: ["authorization_code", "refresh_token"],
     response_types: ["code"],
     token_endpoint_auth_method: "none",
-    scope: HF_SCOPES,
+    scope: `${HF_SCOPES} jobs`,
   };
 }
 
@@ -51,12 +57,12 @@ export function newHfConnect(): { verifier: string; challenge: string; state: st
 }
 
 /** Hugging Face's sign-in and Allow page, coming back to the callback with ?code and ?state. */
-export function hfAuthorizeUrl(origin: string, challenge: string, state: string): string {
+export function hfAuthorizeUrl(origin: string, challenge: string, state: string, scope = HF_SCOPES): string {
   const q = new URLSearchParams({
     client_id: clientId(origin),
     redirect_uri: `${origin}${CALLBACK_PATH}`,
     response_type: "code",
-    scope: HF_SCOPES,
+    scope,
     state,
     code_challenge: challenge,
     code_challenge_method: "S256",
@@ -130,12 +136,26 @@ export function readHfGrant(plain: string | null | undefined): HfGrant | null {
   if (!plain) return null;
   if (!plain.startsWith("{")) return { a: plain };
   try {
-    const g = JSON.parse(plain) as Partial<HfGrant>;
-    return isToken(g.a) ? { a: g.a, ...(isToken(g.r) ? { r: g.r } : {}), ...(typeof g.e === "number" ? { e: g.e } : {}), ...(typeof g.u === "string" ? { u: g.u } : {}) } : null;
+    return toGrant(JSON.parse(plain));
+  } catch {
+    return null;
+  }
+}
+
+function toGrant(v: unknown): HfGrant | null {
+  const g = (v && typeof v === "object" ? v : {}) as Partial<HfGrant>;
+  return isToken(g.a) ? { a: g.a, ...(isToken(g.r) ? { r: g.r } : {}), ...(typeof g.e === "number" ? { e: g.e } : {}), ...(typeof g.u === "string" ? { u: g.u } : {}) } : null;
+}
+
+/** The permission to start runs on their account, stored inside the connection as `j`; null when it wasn't given. */
+export function readHfJobs(plain: string | null | undefined): HfGrant | null {
+  if (!plain?.startsWith("{")) return null;
+  try {
+    return toGrant((JSON.parse(plain) as { j?: unknown }).j);
   } catch {
     return null;
   }
 }
 
 /** Whether the token should be renewed before a run: it expires within the next 70 minutes (a run can last an hour). */
-export const needsRefresh = (g: HfGrant, now = Date.now()) => Boolean(g.r && g.e && g.e - now < 70 * 60_000);
+export const needsRefresh = (g: HfGrant, now = Date.now(), within = 70 * 60_000) => Boolean(g.r && g.e && g.e - now < within);

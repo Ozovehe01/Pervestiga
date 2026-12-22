@@ -5,7 +5,7 @@
 // (lib/server/app-connect.ts), the browser tab goes back to the app with the grant sealed to its user.
 import { NextResponse } from "next/server";
 import { appReturn, appReturnPage, type AppConnect } from "@/lib/server/app-connect";
-import { saveHfGrant } from "@/lib/server/hf-grant";
+import { saveHfGrant, saveHfJobs } from "@/lib/server/hf-grant";
 import { appOrigin, exchangeHfCode, HF_CONNECT_COOKIE, hfUsername } from "@/lib/server/huggingface";
 import { requireSession } from "@/lib/server/session";
 import { safeNext } from "@/lib/web/safe-next";
@@ -15,7 +15,7 @@ export const runtime = "nodejs";
 export async function GET(request: Request) {
   const url = new URL(request.url);
   const cookie = (request.headers.get("cookie") ?? "").split(/;\s*/).find((c) => c.startsWith(`${HF_CONNECT_COOKIE}=`));
-  let saved: { verifier?: string; state?: string; next?: string; app?: AppConnect } = {};
+  let saved: { verifier?: string; state?: string; next?: string; app?: AppConnect; jobs?: boolean } = {};
   try {
     saved = JSON.parse(decodeURIComponent(cookie?.slice(HF_CONNECT_COOKIE.length + 1) ?? "%7B%7D")) as typeof saved;
   } catch {
@@ -29,11 +29,12 @@ export async function GET(request: Request) {
   };
   // Each way this can end is logged (never a code or token), so a connect that doesn't finish can be traced.
   const app = saved.app;
+  const provider = saved.jobs === true ? "hf-jobs" : "hf";
   if (app && typeof app.uid === "string" && typeof app.nonce === "string") {
     // Started by the app: no Pervestiga session in this tab; the grant goes back sealed to the app's user.
     const toApp = (outcome: { value: string } | { error: string }) => {
       // A page with a button back to the app, not a redirect (app-connect.ts appReturnPage).
-      const res = appReturnPage("hf", appReturn("hf", app, outcome), "value" in outcome);
+      const res = appReturnPage(provider, appReturn(provider, app, outcome), "value" in outcome);
       res.headers.append("set-cookie", `${HF_CONNECT_COOKIE}=; Path=/api/hf; Max-Age=0; HttpOnly; Secure; SameSite=Lax`);
       return res;
     };
@@ -50,6 +51,7 @@ export async function GET(request: Request) {
     const grant = await exchangeHfCode(appOrigin(request), code, saved.verifier);
     if (!grant) return toApp({ error: "failed" });
     const u = await hfUsername(grant.a);
+    if (!u && provider === "hf-jobs") return toApp({ error: "failed" }); // the account the runs go to
     console.log("hf callback (app): connected");
     return toApp({ value: JSON.stringify(u ? { ...grant, u } : grant) });
   }
@@ -75,6 +77,12 @@ export async function GET(request: Request) {
   const grant = await exchangeHfCode(appOrigin(request), code, saved.verifier);
   if (!grant) return back("failed");
   const u = await hfUsername(grant.a);
+  if (saved.jobs === true) {
+    // Runs are started under this name, so without it the permission is of no use.
+    if (!u || !(await saveHfJobs(session, { ...grant, u }))) return back("failed");
+    console.log("hf callback: runs allowed");
+    return back("jobs");
+  }
   if (!(await saveHfGrant(session, u ? { ...grant, u } : grant))) return back("failed");
   console.log("hf callback: connected");
   return back("connected");

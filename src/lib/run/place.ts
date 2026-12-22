@@ -1,13 +1,13 @@
-// Where a cell runs, in plain words: automatic, the server, or a card of the server's; and the longest
-// it may take. The choice is kept in the cell itself, as the comment lines the server reads
-// (server-languages.ts parseDirectives) plus `# where: server`, which the apps read before they run it.
+// Where a cell runs, in plain words: automatic, the server, a card of the server's, or the user's own
+// Hugging Face account (which they pay for); and the longest it may take. The choice is kept in the cell itself, as the comment lines the server reads
+// (server-languages.ts parseDirectives) plus `# where: server`, which the apps read before they run it (`# where: huggingface` the server reads too).
 // Pure. The Android app's core/Place.kt is a port (shared cases: tests/fixtures/place.ts).
 import { languageConfig } from "../code/languages";
 
-export type PlaceKind = "auto" | "server" | "gpu";
+export type PlaceKind = "auto" | "server" | "gpu" | "own";
 export interface Place {
   kind: PlaceKind;
-  /** The card, when kind is "gpu". */
+  /** The card, when kind is "gpu"; for "own", the card or null for none. */
   gpu: string | null;
   /** The longest it may run, in minutes; null when the cell doesn't say (an hour). */
   minutes: number | null;
@@ -19,6 +19,14 @@ export const PLACE_GPUS: readonly { id: string; label: string; for: string }[] =
   { id: "A10G", label: "A10G · 24 GB", for: "Bigger models, about twice as fast" },
   { id: "A100", label: "A100 · 40 GB", for: "Large models" },
   { id: "H100", label: "H100 · 80 GB", for: "The largest models, and the fastest" },
+];
+/** What a person picks from on their own Hugging Face account ("none": no GPU). Its A100 has 80 GB, and it has no H100. */
+export const OWN_GPUS: readonly { id: string; label: string; for: string }[] = [
+  { id: "none", label: "No GPU", for: "Data work and scikit-learn, for a few cents an hour" },
+  { id: "T4", label: "T4 · 16 GB", for: "Most training and pretrained models" },
+  { id: "A10G", label: "A10G · 24 GB", for: "Bigger models, about twice as fast" },
+  { id: "L40S", label: "L40S · 48 GB", for: "Large models" },
+  { id: "A100", label: "A100 · 80 GB", for: "The largest models, and the fastest" },
 ];
 /** The time limits offered, in minutes. */
 export const PLACE_MINUTES = [60, 180, 360, 720] as const;
@@ -43,9 +51,10 @@ export function readPlace(language: string, code: string): Place {
     const k = key!.toLowerCase();
     if (k === "timeout") out.minutes = minutesOf(v);
     else if (k === "where") {
-      if (v.toLowerCase() === "server" && out.kind === "auto") out.kind = "server";
+      if (v.toLowerCase() === "huggingface" && language === "python") out.kind = "own";
+      else if (v.toLowerCase() === "server" && out.kind === "auto") out.kind = "server";
     } else if (language === "python" && v && !["none", "cpu", "off", "no", "auto"].includes(v.toLowerCase())) {
-      out.kind = "gpu";
+      if (out.kind !== "own") out.kind = "gpu";
       out.gpu = PLACE_GPUS.find((g) => g.id.toLowerCase() === v.toLowerCase())?.id ?? v;
     }
   }
@@ -63,12 +72,14 @@ export function writePlace(language: string, code: string, place: Place): string
     top.push(`${t} where: server`);
     if (language === "python") top.push(`${t} gpu: none`);
   }
+  if (place.kind === "own") top.push(`${t} where: huggingface`, `${t} gpu: ${place.gpu ?? "none"}`);
   if (place.minutes !== null) top.push(`${t} timeout: ${place.minutes % 60 ? `${place.minutes}m` : `${place.minutes / 60}h`}`);
   const at = /^(#!|<\?)/.test(rest[0] ?? "") ? 1 : 0; // a first line that must stay first
   return [...rest.slice(0, at), ...top, ...rest.slice(at)].join("\n");
 }
 
-/** What the cell's header says of a place someone chose: "T4 GPU", "Server"; "" when it's automatic. */
+/** What the cell's header says of a place someone chose: "T4 GPU", "Server", "Your Hugging Face · T4"; "" when it's automatic. */
 export function placeLabel(p: Place): string {
+  if (p.kind === "own") return `Your Hugging Face${p.gpu ? ` · ${p.gpu}` : ""}`;
   return p.kind === "gpu" ? `${p.gpu} GPU` : p.kind === "server" ? "Server" : "";
 }

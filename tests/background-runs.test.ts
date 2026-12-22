@@ -67,8 +67,12 @@ const startInBackground = vi.fn();
 const stopRun = vi.fn();
 const isRunning = vi.fn();
 const liveStatus = vi.fn();
+const endedOnOwnAccount = vi.fn();
+const startOnOwnAccount = vi.fn();
 vi.mock("@/lib/server/sandbox", () => ({
   liveStatus: (...a: unknown[]) => liveStatus(...a),
+  endedOnOwnAccount: (...a: unknown[]) => endedOnOwnAccount(...a),
+  startOnOwnAccount: (...a: unknown[]) => startOnOwnAccount(...a),
   startInBackground: (...a: unknown[]) => startInBackground(...a),
   stopRun: (...a: unknown[]) => stopRun(...a),
   isRunning: (...a: unknown[]) => isRunning(...a),
@@ -91,7 +95,9 @@ beforeEach(() => {
   ops = [];
   rpc.mockReset().mockResolvedValue({ data: 0, error: null });
   startInBackground.mockReset().mockResolvedValue({ sandboxId: "sb-1", note: "" });
-  stopRun.mockReset().mockResolvedValue(undefined);
+  stopRun.mockReset().mockResolvedValue(true);
+  endedOnOwnAccount.mockReset().mockResolvedValue(null);
+  startOnOwnAccount.mockReset().mockResolvedValue("hf:ada/job1");
   isRunning.mockReset().mockResolvedValue(true);
   liveStatus.mockReset().mockResolvedValue(null);
   anonRpc.mockReset();
@@ -263,7 +269,7 @@ describe("GET / DELETE /api/runs/[id]", () => {
     answer = (op) => (kind(op) === "select" ? { data: row(), error: null } : { data: null, error: null });
     const r = await json(await stop(new Request("http://x", { method: "DELETE" }), params()));
     expect(r.body!.status).toBe("stopped");
-    expect(stopRun).toHaveBeenCalledWith("sb-1");
+    expect(stopRun).toHaveBeenCalledWith("sb-1", expect.any(Function));
     const upd = ops.find((o) => kind(o) === "update")!;
     expect(arg(upd, "update")![0]).toMatchObject({ status: "stopped" });
   });
@@ -296,5 +302,72 @@ describe("POST /api/runs/[id]/complete", () => {
   it("a database failure answers 503 so the sandbox tries again", async () => {
     anonRpc.mockResolvedValue({ data: null, error: { message: "down" } });
     expect((await complete(body(), params())).status).toBe(503);
+  });
+});
+
+describe("a run on the user's own Hugging Face account", () => {
+  const CODE = "# where: huggingface\n# gpu: T4\nprint(1)";
+  const net = vi.fn<typeof fetch>();
+  let allowed = true;
+  const req = (over: Record<string, unknown> = {}, path = "runs") => new Request(`https://pervestiga.vercel.app/api/${path}`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ language: "python", code: CODE, cellId: CELL, ...over }) });
+  beforeEach(async () => {
+    allowed = true;
+    vi.stubEnv("KEY_ENCRYPTION_SECRET", "s".repeat(48));
+    const { seal } = await import("@/lib/server/secret-box");
+    (await import("@/lib/server/own-account")).forgetPrices();
+    rpc.mockImplementation(async (fn) => ({ data: fn === "data_tokens" ? { hf_token: allowed ? seal(JSON.stringify({ a: "main-token", j: { a: "jobs-token", u: "ada" } })) : null } : 0, error: null }) as never);
+    net.mockReset().mockImplementation(async () => new Response(JSON.stringify([{ name: "t4-small", accelerator: { model: "T4", vram: "16 GB" }, unitCostUSD: 0.006667, unitLabel: "minute" }])));
+    vi.stubGlobal("fetch", net);
+  });
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    vi.unstubAllEnvs();
+  });
+  const inserted = () => ops.some((o) => kind(o) === "insert");
+
+  it("starts only on a yes to all it can cost, then goes there and nowhere else, using none of the day's GPU runs", async () => {
+    const asked = await json(await start(req()));
+    expect(asked).toMatchObject({ status: 409, body: { code: "notice", offer: "spend", amount: 0.47 } });
+    expect(asked.body!.error).toContain("$0.47 at most");
+    expect((await json(await start(req({ spendOk: 0.46 })))).status).toBe(409);
+    expect([startOnOwnAccount.mock.calls.length, inserted()]).toEqual([0, false]);
+    expect((await json(await start(req({ spendOk: 0.47 })))).status).toBe(200);
+    expect(startOnOwnAccount).toHaveBeenCalledTimes(1);
+    expect(startOnOwnAccount.mock.calls[0]).toMatchObject([{ token: "jobs-token", user: "ada" }, CODE, { gpu: "T4", timeoutSec: 3600 }, { flavor: "t4-small" }, { HF_TOKEN: "main-token" }, { callback: `https://pervestiga.vercel.app/api/runs/${RUN_ID}/complete` }]);
+    expect(startInBackground).not.toHaveBeenCalled();
+    expect(rpc.mock.calls.some((c) => c[0] === "run_take")).toBe(false);
+    expect(arg(ops.find((o) => kind(o) === "insert")!, "insert")![0]).toMatchObject({ limit_sec: 4200, meta: { gpu: null } });
+    expect(ops.some((o) => kind(o) === "update" && (arg(o, "update")![0] as Record<string, unknown>).sandbox_id === "hf:ada/job1")).toBe(true);
+  });
+
+  it("never for the Assistant, whatever it says was agreed; never without the permission; never through a waiting run", async () => {
+    expect((await json(await start(req({ spendOk: 99, agent: { gpuOk: true } })))).body!.error).toMatch(/only they can start it/);
+    const { POST: wait } = await import("@/app/api/run/route");
+    expect((await wait(req({ spendOk: 99 }, "run"))).status).toBe(400);
+    allowed = false;
+    expect(await json(await start(req({ spendOk: 99 })))).toMatchObject({ status: 403, body: { offer: "hf-jobs" } });
+    expect([startOnOwnAccount.mock.calls.length, inserted()]).toEqual([0, false]);
+  });
+
+  it("a run that couldn't be written down is stopped, not left going at the user's cost", async () => {
+    answer = (op) => (kind(op) === "insert" ? { data: row(), error: null } : kind(op) === "select" ? { data: [], error: null } : { data: null, error: (arg(op, "update")![0] as Record<string, unknown>).sandbox_id ? { message: "down" } : null });
+    expect((await start(req({ spendOk: 1 }))).status).toBe(502);
+    expect(stopRun).toHaveBeenCalledWith("hf:ada/job1", expect.any(Function));
+  });
+
+  it("is failed as soon as it is over there without a result; a result that came in meanwhile stands", async () => {
+    let now = row({ sandbox_id: "hf:ada/job1" });
+    answer = (op) => (kind(op) === "select" ? { data: now, error: null } : ((now = { ...now, ...(arg(op, "update")![0] as object) }), { data: null, error: null }));
+    endedOnOwnAccount.mockResolvedValue("The run was stopped on Hugging Face.");
+    expect((await json(await status(new Request("https://x/api/runs/1"), params()))).body).toMatchObject({ status: "failed", error: "The run was stopped on Hugging Face." });
+    let reads = 0;
+    answer = (op) => ({ data: kind(op) === "select" ? row({ sandbox_id: "hf:ada/job1", ...(reads++ ? { status: "done", result: { outcome: "ok" } } : {}) }) : null, error: null });
+    expect((await json(await status(new Request("https://x/api/runs/1"), params()))).body).toMatchObject({ status: "done", result: { outcome: "ok" } });
+  });
+
+  it("says so when it couldn't be stopped there", async () => {
+    answer = (op) => ({ data: kind(op) === "select" ? row({ sandbox_id: "hf:ada/job1" }) : null, error: null });
+    stopRun.mockResolvedValue(false);
+    expect((await json(await stop(new Request("https://x/api/runs/1", { method: "DELETE" }), params()))).body).toMatchObject({ status: "failed", error: expect.stringContaining("huggingface.co/settings/jobs") });
   });
 });

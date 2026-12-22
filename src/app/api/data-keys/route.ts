@@ -1,11 +1,13 @@
-// GET /api/data-keys — whether Hugging Face is connected, and as whom (never the token).
+// GET /api/data-keys — whether Hugging Face is connected, and as whom (never the token), and whose
+// account runs may be started on (hfJobs).
+// DELETE /api/data-keys?what=jobs — forgets the permission to start runs on their account.
 // POST /api/data-keys — saves a Hugging Face token the user pasted, sealed (lib/server/secret-box.ts),
 // so the database never holds it in the clear. Removing it needs no secret, so the browser does that
 // itself (set_data_tokens with ''). The usual way in is one tap: /api/hf/connect.
 import { NextResponse } from "next/server";
 import { z } from "zod";
-import { hfStatus } from "@/lib/server/hf-grant";
-import { canSeal, seal } from "@/lib/server/secret-box";
+import { hfStatus, saveHfGrant, saveHfJobs } from "@/lib/server/hf-grant";
+import { canSeal } from "@/lib/server/secret-box";
 import { jsonError, readBody, requireSession } from "@/lib/server/session";
 
 export const runtime = "nodejs";
@@ -16,7 +18,7 @@ export async function GET(request: Request) {
   const session = await requireSession(request);
   if (session instanceof NextResponse) return session;
   const s = await hfStatus(session, new URL(request.url).origin);
-  return NextResponse.json({ hf: s.connected, hfUser: s.username, hfBy: s.connectedBy, hfRemoved: s.removed }, { headers: { "cache-control": "no-store" } });
+  return NextResponse.json({ hf: s.connected, hfUser: s.username, hfBy: s.connectedBy, hfRemoved: s.removed, hfJobs: s.jobs }, { headers: { "cache-control": "no-store" } });
 }
 
 export async function POST(request: Request) {
@@ -28,10 +30,14 @@ export async function POST(request: Request) {
     console.error("data-keys: KEY_ENCRYPTION_SECRET is not set");
     return jsonError(503, "Saving keys isn’t available right now. Try again later.");
   }
-  const { error } = await session.db.rpc("set_data_tokens", { hf_token: seal(input.hf_token) });
-  if (error) {
-    console.error("set_data_tokens failed", error);
-    return jsonError(500, "Couldn’t save it. Try again.");
-  }
+  if (!(await saveHfGrant(session, { a: input.hf_token }))) return jsonError(500, "Couldn’t save it. Try again.");
+  return NextResponse.json({});
+}
+
+export async function DELETE(request: Request) {
+  const session = await requireSession(request);
+  if (session instanceof NextResponse) return session;
+  if (new URL(request.url).searchParams.get("what") !== "jobs") return jsonError(400, "Bad request");
+  if (!(await saveHfJobs(session, null))) return jsonError(500, "Couldn’t save it. Try again.");
   return NextResponse.json({});
 }

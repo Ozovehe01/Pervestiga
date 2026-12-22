@@ -15,8 +15,9 @@
 // it names, and the app ignores a result it didn't ask for.
 import { isSealed, open, seal } from "./secret-box";
 
-type Provider = "hf";
-export const PROVIDERS: readonly Provider[] = ["hf"];
+/** "hf": the connection; "hf-jobs": the permission to start runs on their own account (hf-grant.ts). */
+type Provider = "hf" | "hf-jobs";
+export const PROVIDERS: readonly Provider[] = ["hf", "hf-jobs"];
 /** Where the browser tab returns to the app. */
 const APP_RETURN = "pervestiga://connected";
 const TICKET_MS = 10 * 60_000;
@@ -75,7 +76,7 @@ export function appReturn(provider: Provider, app: AppConnect, outcome: { value:
   return `${APP_RETURN}?${q}`;
 }
 
-const LABEL: Record<Provider, string> = { hf: "Hugging Face" };
+const DONE: Record<Provider, string> = { hf: "Hugging Face is connected", "hf-jobs": "Runs on your account are allowed" };
 const escape = (t: string) => t.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
 
 /**
@@ -87,8 +88,8 @@ const escape = (t: string) => t.replace(/&/g, "&amp;").replace(/</g, "&lt;").rep
  */
 export function appReturnPage(provider: Provider, back: string, ok: boolean): Response {
   const href = escape(back);
-  const title = ok ? `${LABEL[provider]} is connected` : "Nothing was connected";
-  const line = ok ? "Go back to the Pervestiga app to finish. It saves the connection there." : "Go back to the Pervestiga app and try again.";
+  const title = ok ? DONE[provider] : provider === "hf" ? "Nothing was connected" : "Nothing was allowed";
+  const line = ok ? "Go back to the Pervestiga app to finish. It is saved there." : "Go back to the Pervestiga app and try again.";
   const html = `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta http-equiv="refresh" content="0;url=${href}"><title>${title} · Pervestiga</title></head>
 <body style="margin:0;min-height:100vh;display:flex;align-items:center;justify-content:center;background:#161616;color:#e8e6e3;font-family:system-ui,sans-serif">
 <main style="max-width:420px;padding:32px 24px;text-align:center">

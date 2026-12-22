@@ -68,6 +68,11 @@ export function jsonError(status: number, error: string, retryAfter?: number): N
   return NextResponse.json({ error, code: "notice", ...(wait !== undefined ? { retryAfter: wait } : {}) }, { status, headers: wait !== undefined ? { "retry-after": String(wait) } : undefined });
 }
 
+/** As jsonError, with what the screen can suggest or ask next (`offer`): "hf" and "hf-jobs" (a permission on Hugging Face), "spend" (a yes to a cost, `amount` dollars at most). */
+export function offerError(status: number, error: string, offer: "hf" | "hf-jobs" | "spend", amount?: number): NextResponse {
+  return NextResponse.json({ error, code: "notice", offer, ...(amount !== undefined ? { amount } : {}) }, { status });
+}
+
 export function apiError(kind: ErrorKind, status: number, action?: ErrorAction, retryAfter?: number): NextResponse {
   const wait = retryAfter !== undefined && Number.isFinite(retryAfter) && retryAfter > 0 ? Math.ceil(retryAfter) : undefined;
   return NextResponse.json(
