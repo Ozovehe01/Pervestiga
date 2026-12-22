@@ -148,13 +148,12 @@ describe("editor cell notes", () => {
   it("only the user's typing and the Assistant's write_cell_note write them (and a copy of a note)", () => {
     const hits = execSync("grep -rlE 'note_(before|after)' src", { cwd: new URL("..", import.meta.url).pathname, encoding: "utf8" }).trim().split("\n").sort();
     // lib/ai/assistant.ts only reads them, into the note the Assistant is shown (assistant.test.ts checks it writes none).
-    // lib/sample-note.ts and sample-run.json are the landing's fixed example note, copied from a real one.
     // note-view.tsx reads them into Export note (readForExport) and saves what the Assistant writes (setCellNote); lib/server/agent-away.ts does the same with the page closed.
-    // api/share/copy copies the sample note's. lib/ai/agent.ts only names them in a type (the cells it reads). lib/notes/search-hit.ts searches them for the list.
+    // lib/ai/agent.ts only names them in a type (the cells it reads). lib/notes/search-hit.ts searches them for the list.
     // app/s/[token]/page.tsx and lib/share/share.ts only read them, into the shared page (shared_note() returns them).
     // lib/notes/outline.ts and note-outline.tsx only read their headings, for the note's Contents.
     // lib/ai/contract.ts and lib/server/contract.ts only read them, counting the words of the write-up (the finalize gate).
-    expect(hits).toEqual(["src/app/api/share/copy/route.ts", "src/app/s/[token]/page.tsx", "src/components/notes/cell-note.tsx", "src/components/notes/note-outline.tsx", "src/components/notes/note-preview.tsx", "src/components/notes/note-view.tsx", "src/lib/ai/agent.ts", "src/lib/ai/assistant.ts", "src/lib/ai/contract.ts", "src/lib/data/index.ts", "src/lib/notes/cell-notes.ts", "src/lib/notes/outline.ts", "src/lib/notes/schemas.ts", "src/lib/notes/search-hit.ts", "src/lib/sample-note.ts", "src/lib/sample-run.json", "src/lib/server/agent-away.ts", "src/lib/server/contract.ts", "src/lib/share/share.ts"]);
+    expect(hits).toEqual(["src/app/s/[token]/page.tsx", "src/components/notes/cell-note.tsx", "src/components/notes/note-outline.tsx", "src/components/notes/note-preview.tsx", "src/components/notes/note-view.tsx", "src/lib/ai/agent.ts", "src/lib/ai/assistant.ts", "src/lib/ai/contract.ts", "src/lib/data/index.ts", "src/lib/notes/cell-notes.ts", "src/lib/notes/outline.ts", "src/lib/notes/schemas.ts", "src/lib/notes/search-hit.ts", "src/lib/server/agent-away.ts", "src/lib/server/contract.ts", "src/lib/share/share.ts"]);
     // Set in one place only, after what is being typed is saved, and never the other side.
     const view = src("components/notes/note-view.tsx");
     expect(view.match(/note_(before|after)\s*:\s*(?!c\.)/g)).toHaveLength(2);

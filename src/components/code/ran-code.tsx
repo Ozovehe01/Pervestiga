@@ -6,7 +6,7 @@ import { listRanCode, readRanCode, type RanCode } from "@/lib/data/run-code";
 import { codeHash } from "@/lib/run/last-run";
 import { cn, listDate } from "@/lib/ui/format";
 import { userMessage } from "@/lib/ui/user-message";
-import { Button, Notice, Spinner, TextButton } from "../ui";
+import { Button, Notice, Arc, TextButton } from "../ui";
 import { DiffLines } from "./fix-diff";
 
 const when = (iso: string) => {
@@ -63,14 +63,14 @@ export function RanCodeDialog({ cellId, label, current, hash, onPutBack, onClose
       className="m-auto max-h-[85dvh] w-[min(46rem,calc(100vw-2rem))] flex-col overflow-hidden rounded-2xl border border-line bg-bg p-0 text-fg shadow-float backdrop:bg-black/60 open:flex"
     >
       <div className="px-5 pb-3 pt-5">
-        <h2 id="ran-code-title" className="font-display text-[22px] leading-tight">Code that ran</h2>
+        <h2 id="ran-code-title" className="mighty text-[22px] leading-tight">Code that ran</h2>
         <p className="mt-1 text-sm text-muted">{label}. Each code it ran is kept, exactly as it ran.</p>
       </div>
       <div className="min-h-0 flex-1 overflow-y-auto px-5 pb-4">
         {error ? (
           <Notice actions={[{ label: "Try again", onClick: () => (setError(null), setAttempt((n) => n + 1)) }]}>{error}</Notice>
         ) : !list ? (
-          <Spinner />
+          <Arc />
         ) : !list.length ? (
           <p className="text-sm text-muted">Nothing yet. The code of its next run is kept here.</p>
         ) : (
@@ -86,7 +86,7 @@ export function RanCodeDialog({ cellId, label, current, hash, onPutBack, onClose
               ))}
             </ul>
             {!shown ? (
-              <Spinner className="mt-3" />
+              <Arc className="mt-3" />
             ) : shown.text === null ? (
               <p className="mt-2 text-sm text-muted">The code of this run wasn’t kept: it ran before Pervestiga kept them.</p>
             ) : same ? (

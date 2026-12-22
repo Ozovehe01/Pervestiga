@@ -2,54 +2,75 @@
 
 @custom-variant dark (&:where(.dark, .dark *));
 
-/* The palette, in one place. Dark is the default: charcoal background, ash-white
-   text and primary buttons, muted ash greys for secondary text and hairlines.
-   Light inverts it. --charcoal and --ash come from src/lib/ui/brand.ts (set on <html>).
-   Syntax colours are greyscale; strings carry the one subtle tint. */
+/* The palette, in one place. Dark is the default: storm-dark iron, cold white text. Light is the same
+   storm by day. --iron and --frost come from src/lib/ui/brand.ts (set on <html>). There is no accent
+   for decoration: colour only means something. Green worked, red failed, and the cold blue of a
+   discharge is whatever is live right now. */
 :root,
 .dark {
-  --bg: var(--charcoal);
-  --fg: var(--ash);
+  --bg: var(--iron);
+  --fg: var(--frost);
   /* Three clear text steps (fg, muted, faint), each readable (≥4.5:1 on bg and raise). */
-  --muted: #a8a6a2;
-  --faint: #878582;
-  /* Hairlines are rare (structure is felt, not drawn) and soft where they stay. */
-  --line: #262523;
-  --tint: #1e1d1b;
-  /* Colour only means something: green worked, red failed, amber running. */
-  --ok: #6fb07f;
-  --run: #d4a44c;
-  --fail: #c4726a;
-  --hl-keyword: #d9d7d4;
-  --hl-string: #a3aeb1;
-  --hl-number: #c2c0bc;
-  --hl-comment: #878582;
-  --hl-type: #b3b1ad;
+  --muted: #a4aeb4;
+  --faint: #828d94;
+  --line: #20272b;
+  --tint: #171c20;
+  --ok: #5cc48c;
+  --run: #8fc1ff;
+  --fail: #ea7466;
+  --hl-keyword: #dfe5e8;
+  --hl-string: #9fb4c4;
+  --hl-number: #c3ccd1;
+  --hl-comment: #828d94;
+  --hl-type: #b2bdc3;
   /* Depth: a raised surface; only menus and dialogs cast a shadow. */
-  --raise: #1d1c1a;
-  --shell: #121211; /* the sidebar: a step below the work, so the note leads */
-  --shadow-float: 0 8px 24px rgb(0 0 0 / 0.4);
+  --raise: #12161a;
+  --shell: #080a0b; /* the sidebar: a step below the work, so the note leads */
+  --shadow-float: 0 12px 32px rgb(0 0 0 / 0.55);
   color-scheme: dark;
 }
 
+:root {
+  --cut-sm: 2px;
+  --cut-md: 3px;
+  --cut-lg: 3px;
+  --cut-xl: 4px;
+  --cut-2xl: 5px;
+  --cut-3xl: 8px;
+}
+/* Where the browser can cut a corner straight, every corner is; elsewhere they stay nearly square. */
+@supports (corner-shape: bevel) {
+  :root {
+    --cut-sm: 3px;
+    --cut-md: 5px;
+    --cut-lg: 7px;
+    --cut-xl: 10px;
+    --cut-2xl: 12px;
+    --cut-3xl: 16px;
+  }
+  *, ::before, ::after, ::backdrop { corner-shape: bevel; }
+  /* What was a circle is an even eight-sided stud. */
+  .rounded-full { border-radius: 29.3%; }
+}
+
 .light {
-  --bg: var(--ash);
-  --fg: var(--charcoal);
-  --muted: #4a4845;
-  --faint: #62605d;
-  --line: #d6d4d0;
-  --tint: #dedcd9;
-  --ok: #276a3c;
-  --run: #8a5a12;
-  --fail: #924840;
-  --hl-keyword: #161616;
-  --hl-string: #4b585c;
-  --hl-number: #3f3d3a;
-  --hl-comment: #62605d;
-  --hl-type: #34322f;
-  --raise: #efedea;
-  --shell: #e0deda;
-  --shadow-float: 0 8px 24px rgb(40 36 30 / 0.16);
+  --bg: var(--frost);
+  --fg: var(--iron);
+  --muted: #434d53;
+  --faint: #545f66;
+  --line: #ccd5d9;
+  --tint: #dde4e8;
+  --ok: #176a40;
+  --run: #1757b0;
+  --fail: #a5372a;
+  --hl-keyword: #0b0d0f;
+  --hl-string: #3a5468;
+  --hl-number: #333c42;
+  --hl-comment: #545f66;
+  --hl-type: #2c353a;
+  --raise: #f7f9fa;
+  --shell: #e3e9ec;
+  --shadow-float: 0 12px 32px rgb(20 32 40 / 0.18);
   color-scheme: light;
 }
 
@@ -66,18 +87,23 @@
   --color-shell: var(--shell);
   --color-raise: var(--raise);
   --shadow-float: var(--shadow-float);
-  --font-display: var(--font-newsreader), "Iowan Old Style", "Palatino Linotype", Georgia, serif;
-  --font-sans: var(--font-inter), ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  /* Struck, not moulded: corners are cut, as the hammer's head is (--cut-*, below). */
+  --radius-sm: var(--cut-sm);
+  --radius-md: var(--cut-md);
+  --radius-lg: var(--cut-lg);
+  --radius-xl: var(--cut-xl);
+  --radius-2xl: var(--cut-2xl);
+  --radius-3xl: var(--cut-3xl);
+  --font-sans: var(--font-archivo), ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
   --font-mono: var(--font-jetbrains), ui-monospace, "SFMono-Regular", "Roboto Mono", Menlo, Consolas, monospace;
 }
 
 @layer base {
-  /* Titles are set in the display serif; a class on the heading (font-mono, say) still wins. */
+  /* Titles are the same letters, wide and heavy (`mighty`); a class on the heading (font-mono, say) still wins. */
   h1 {
-    font-family: var(--font-display);
-    font-weight: 500;
-    letter-spacing: -0.012em;
-    font-optical-sizing: auto;
+    font-stretch: 125%;
+    font-weight: 780;
+    letter-spacing: -0.035em;
   }
   html {
     -webkit-tap-highlight-color: transparent;
@@ -173,12 +199,21 @@
 }
 
 /* ------------------------------------------------------------ surfaces and labels */
-/* A raised panel: the page's own colour lifted a step, with a hairline edge. */
-/* A surface, not a box: a raised fill and soft corners; no drawn border (Linear's refresh:
-   "structure should be felt not seen"). */
+/* A title: the interface's own letters at their widest and heaviest, set tight. */
+@utility mighty {
+  font-family: var(--font-sans);
+  font-stretch: 125%;
+  font-weight: 780;
+  letter-spacing: -0.035em;
+  text-wrap: balance;
+}
+/* A title cut from solid (ui/strike.tsx): once the light draws it, the page's own letters step back, still there to select and to read aloud. */
+[data-lit] [data-stands] {
+  color: transparent;
+}
+/* A part of the page of its own: a hairline above and below. Never a box. */
 @utility card {
-  border-radius: 1rem;
-  background: var(--raise);
+  border-block: 1px solid var(--line);
 }
 /* A small label above a section or a value: plain words, a step quieter than the text. */
 @utility eyebrow {
@@ -187,15 +222,50 @@
   color: var(--muted);
 }
 
-/* ------------------------------------------------------------ motion */
-/* Placeholders in the shape of what is loading: a soft band passes over them. */
-.skeleton {
-  background: linear-gradient(90deg, var(--tint) 0%, color-mix(in oklab, var(--tint) 60%, var(--line)) 50%, var(--tint) 100%) 0 0 / 200% 100%;
-  animation: skeleton 1.4s ease-in-out infinite;
-}
-@keyframes skeleton { from { background-position: 100% 0; } to { background-position: -100% 0; } }
-@media (prefers-reduced-motion: reduce) { .skeleton { animation: none; } }
+/* ------------------------------------------------------------ charge: motion and live parts */
+/* Everything answers the way lightning does: at once, and then it dies away. */
+:is(a, button, label, summary)[class*="transition"] { transition-duration: 420ms; transition-timing-function: cubic-bezier(0.2, 0.7, 0.2, 1); }
+:is(a, button, label, summary)[class*="transition"]:is(:hover, :active, :focus-visible) { transition-duration: 0ms; }
 
+/* An arc (ui/charge.tsx): three paths over the same gap, one after another, each at its brightest at once. */
+.arc path { opacity: 0; animation: arc 1.5s linear infinite; }
+.arc path:nth-child(2) { animation-delay: 0.5s; }
+.arc path:nth-child(3) { animation-delay: 1s; }
+@keyframes arc { 0% { opacity: 1; } 12% { opacity: 0.55; } 33% { opacity: 0.12; } 34%, 100% { opacity: 0; } }
+
+/* Where you are (ui/charge.tsx Struck): it comes in from the edge once, when the place opens. */
+.struck path { stroke-dasharray: 1; animation: struck 260ms cubic-bezier(0.2, 0.7, 0.2, 1) both; }
+@keyframes struck { from { stroke-dashoffset: 1; } to { stroke-dashoffset: 0; } }
+
+/* A channel: the colour of its text, as jagged as the real ones. Lit, it runs along a progress line. */
+.channel-x { background: currentColor; mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='360' height='12' fill='none' stroke='%23000' stroke-linejoin='bevel'%3E%3Cpath d='M0 6 5.6 5.5 11.2 5.3 16.9 5.3 22.5 5.7 28.1 6.4 33.8 6.7 39.4 6.9 45 6.9 50.6 6.7 56.2 7.1 61.9 7 67.5 6.9 73.1 7 78.8 6.4 84.4 6.2 90 6.7 95.6 6.6 101.2 6.7 106.9 6.3 112.5 6.1 118.1 6.3 123.8 7.1 129.4 6.9 135 7.3 140.6 7 146.2 7.3 151.9 7.7 157.5 7.4 163.1 6.9 168.8 7.1 174.4 6.4 180 5.8 185.6 5.6 191.2 5.1 196.9 4.9 202.5 5.3 208.1 5.1 213.8 4.4 219.4 4.3 225 4.3 230.6 4.2 236.2 4.2 241.9 4 247.5 4 253.1 3.9 258.8 3.4 264.4 4.1 270 4 275.6 4.2 281.2 4.6 286.9 5.2 292.5 5.6 298.1 5.6 303.8 6.3 309.4 6.2 315 6.5 320.6 6.6 326.2 6.3 331.9 6.1 337.5 6 343.1 6 348.8 5.4 354.4 5.7 360 6' stroke-width='1.8'/%3E%3Cpath d='M39.4 6.9 44.4 3.9 48.4 2.9M95.6 6.6 100.6 3.6 104.6 2.6M146.2 7.3 151.2 4.3 155.2 3.3M213.8 4.4 218.8 7.4 222.8 8.4M275.6 4.2 280.6 7.2 284.6 8.2' stroke-width='.7'/%3E%3C/svg%3E") 0 50% / 360px 12px repeat-x; }
+/* A slider on a channel: lit up to where it stands (--at). */
+.charge-range { appearance: none; height: 32px; background: transparent; cursor: ew-resize; }
+.charge-range::-webkit-slider-runnable-track { height: 2px; background: linear-gradient(90deg, var(--fg) var(--at), var(--line) var(--at)); }
+.charge-range::-moz-range-track { height: 2px; background: linear-gradient(90deg, var(--fg) var(--at), var(--line) var(--at)); }
+.charge-range::-webkit-slider-thumb { appearance: none; width: 14px; height: 26px; margin-top: -12px; border-radius: 5px; background: var(--fg); }
+.charge-range::-moz-range-thumb { width: 14px; height: 26px; border: 0; border-radius: 3px; background: var(--fg); }
+
+/* The conductor's charge (ui/conductor.tsx): down to what is pointed at, at once, and then away. */
+.conductor-hot { stroke-dasharray: 1; animation: conductor-hot 170ms cubic-bezier(0.5, 0, 0.9, 0.6) both; }
+@keyframes conductor-hot { from { stroke-dashoffset: 1; } to { stroke-dashoffset: 0; } }
+.conductor-away { opacity: 0; animation: conductor-away 520ms cubic-bezier(0.1, 0.7, 0.2, 1); }
+@keyframes conductor-away { from { opacity: 0.85; } }
+.conductor-live { stroke-dasharray: 0.16 1; animation: conductor-live 1.3s cubic-bezier(0.55, 0, 0.9, 0.7) infinite; }
+@keyframes conductor-live { from { stroke-dashoffset: 0.16; } to { stroke-dashoffset: -1; } }
+.conductor-struck { opacity: 0; animation: conductor-struck 1.5s cubic-bezier(0.05, 0.8, 0.2, 1); }
+@keyframes conductor-struck { 0%, 5% { opacity: 1; stroke: var(--fg); stroke-width: 6; } 100% { stroke-width: 2; } }
+
+/* Where something is still loading: its shape, with light far off behind it. */
+.skeleton { background: var(--tint); animation: skeleton 3.2s linear infinite; }
+@keyframes skeleton { 0%, 58%, 100% { background-color: var(--tint); } 60% { background-color: var(--line); } 70% { background-color: var(--tint); } 74% { background-color: color-mix(in srgb, var(--line) 80%, var(--fg) 6%); } }
+
+@media (prefers-reduced-motion: reduce) {
+  .arc path, .skeleton, .struck path { animation: none; }
+  .arc path:first-child { opacity: 1; }
+  .conductor-hot, .conductor-away, .conductor-struck { animation: none; }
+  .conductor-live { animation: none; stroke-dasharray: none; }
+}
 
 /* The assistant beside the note on a wide screen (assistant-panel.tsx): the page makes room for it
    once there is room for sidebar + note + panel without crushing the note; below xl it overlays. */
@@ -208,30 +278,7 @@
   .assistant-half [data-shell] { padding-bottom: 58dvh; }
 }
 
-/* The Assistant at work: its status line shimmers (a light sweeping across the words) instead of a
-   spinner, and the step in progress breathes. Still text when the reader asks for reduced motion. */
-.shimmer-text {
-  background: linear-gradient(90deg, var(--muted) 0%, var(--muted) 35%, var(--fg) 50%, var(--muted) 65%, var(--muted) 100%);
-  background-size: 250% 100%;
-  -webkit-background-clip: text;
-  background-clip: text;
-  color: transparent;
-  animation: shimmer-text 2s linear infinite;
-}
-@keyframes shimmer-text { from { background-position: 100% 0; } to { background-position: -150% 0; } }
-.breathe { animation: breathe 1.6s ease-in-out infinite; }
-@keyframes breathe { 0%, 100% { opacity: 0.35; transform: scale(0.85); } 50% { opacity: 1; transform: scale(1); } }
-@media (prefers-reduced-motion: reduce) {
-  .shimmer-text { animation: none; background: none; color: var(--muted); }
-  .breathe { animation: none; opacity: 1; }
-}
-
 /* The Assistant's question pop-out (assistant-parts.tsx AskPrompt). */
 @keyframes pop-in { from { opacity: 0; transform: translateY(10px) scale(0.98); } to { opacity: 1; transform: none; } }
 .pop-in { animation: pop-in 0.2s ease-out both; }
 @media (prefers-reduced-motion: reduce) { .pop-in { animation: none; } }
-
-/* The landing's product film (product-film.tsx). */
-@keyframes film-in { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: none; } }
-@keyframes film-caret { 50% { opacity: 0; } }
-@keyframes tour-bar { from { transform: scaleX(0); } to { transform: scaleX(1); } }

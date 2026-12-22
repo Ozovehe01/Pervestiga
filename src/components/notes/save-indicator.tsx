@@ -3,7 +3,7 @@
 // so in place and offers Save now (it is also retried by itself, and as soon as the connection is back).
 import { useSaveStatus } from "@/lib/ui/autosave";
 import { cn } from "@/lib/ui/format";
-import { Spinner } from "../ui";
+import { Arc } from "../ui";
 
 export function SaveIndicator() {
   const { state, error, flushAll } = useSaveStatus();
@@ -20,7 +20,7 @@ export function SaveIndicator() {
   return (
     // Quiet states stay out of the narrowest phones' toolbar (it has no room); "Not saved" above always shows.
     <span role="status" aria-label="Save status" className="inline-flex items-center gap-1.5 text-xs text-faint max-[359px]:sr-only">
-      {state === "saving" && <Spinner className="size-3" />}
+      {state === "saving" && <Arc className="size-3" />}
       <span className="max-sm:sr-only">{state === "saving" ? "Saving…" : state === "saved" ? "Saved" : ""}</span>
     </span>
   );

@@ -3,34 +3,28 @@
 import * as React from "react";
 import Link from "next/link";
 import { APP_NAME } from "@/config/app";
-import { MARK } from "@/lib/ui/brand";
+import { MARK, NAME } from "@/lib/ui/brand";
 import { cn } from "@/lib/ui/format";
+import { Arc } from "./charge";
 
 export function Column({ children, className }: { children: React.ReactNode; className?: string }) {
   return <div className={cn("mx-auto w-full max-w-[720px] px-5 sm:px-8 xl:max-w-[840px]", className)}>{children}</div>;
 }
 
-/** The mark from src/lib/ui/brand.ts, the same drawing the icons are made from, in the text colour (no tile). */
-function LogoMark({ size = 28, className }: { size?: number; className?: string }) {
-  const v = MARK.viewBox;
+/** The name (or, `compact`, just its hammer P), linking home. The same drawing the icons are made from, in the text colour. */
+export function Logo({ compact = false, tall = 15 }: { compact?: boolean; /** The capitals' height in px. */ tall?: number }) {
   return (
-    <svg viewBox={`0 0 ${v} ${v}`} width={size} height={size} aria-hidden className={cn("shrink-0 text-fg", className)}>
-      {MARK.paths.map((d) => (
-        <path key={d} d={d} fill="none" stroke="currentColor" strokeWidth={MARK.stroke} strokeLinecap="square" />
-      ))}
-      {MARK.fills.map((d) => (
-        <path key={d} d={d} fill="currentColor" />
-      ))}
-    </svg>
-  );
-}
-
-/** Mark plus wordmark, linking home. `compact` drops the wordmark (narrow headers). */
-export function Logo({ compact = false, size = 28 }: { compact?: boolean; size?: number }) {
-  return (
-    <Link href="/" aria-label={`${APP_NAME} home`} className="-ml-1 inline-flex min-h-12 min-w-12 items-center gap-2.5 px-1">
-      <LogoMark size={size} />
-      {!compact && <span className="font-mono text-[15px] font-semibold tracking-tight text-fg">{APP_NAME.toLowerCase()}</span>}
+    <Link href="/" aria-label={`${APP_NAME} home`} className="-ml-1 inline-flex min-h-12 min-w-12 items-center px-1 text-fg">
+      {compact ? (
+        <svg viewBox="9 9 46 46" width={tall * 1.7} height={tall * 1.7} aria-hidden>
+          <path d={MARK.path} fill="currentColor" />
+        </svg>
+      ) : (
+        // The grip and the g hang below, so the capitals sit on the middle of the row.
+        <svg viewBox={`0 0 ${NAME.width} ${NAME.height}`} width={(tall * NAME.width) / 100} height={(tall * NAME.height) / 100} aria-hidden style={{ marginTop: (tall * (NAME.height - 100)) / 100 }}>
+          <path d={NAME.path} fill="currentColor" />
+        </svg>
+      )}
     </Link>
   );
 }
@@ -75,22 +69,12 @@ export const FIELD =
 type Strong = { strong?: boolean };
 type Variant = { variant?: keyof typeof filledTone; size?: keyof typeof filledSize };
 
-/** A small ring that turns while something is under way; the text beside it says what. */
-export function Spinner({ className }: { className?: string }) {
-  return (
-    <svg aria-hidden viewBox="0 0 16 16" className={cn("size-4 shrink-0 animate-spin motion-reduce:animate-none", className)} fill="none">
-      <circle cx="8" cy="8" r="6.5" stroke="currentColor" strokeOpacity="0.22" strokeWidth="2" />
-      <path d="M14.5 8A6.5 6.5 0 0 0 8 1.5" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
-    </svg>
-  );
-}
-
-/** Work in progress, said in words: a spinner and a label ("Thinking…"), announced politely. */
+/** Work in progress, said in words: an arc and a label ("Thinking…"), announced politely. */
 export function Working({ label, detail, className }: { label: string; detail?: string; className?: string }) {
   return (
     <div role="status" aria-live="polite" className={cn("flex min-h-8 items-center gap-2.5 text-sm", className)}>
-      <Spinner className="text-muted" />
-      <span className="min-w-0 truncate text-muted">{label}</span>
+      <Arc />
+      <span className="min-w-0 truncate">{label}</span>
       {detail && <span className="shrink-0 font-mono text-xs text-faint">{detail}</span>}
     </div>
   );
@@ -106,20 +90,20 @@ export function TextLink({ className, strong, ...rest }: React.ComponentProps<ty
 }
 
 /**
- * The one primary action on a screen (filled ash on charcoal); `soft` for the action beside it,
- * `neutral` (outlined) for a stop-style toggle. `loading` shows a spinner and holds the button.
+ * The one primary action on a screen (filled frost on iron); `soft` for the action beside it,
+ * `neutral` (outlined) for a stop-style toggle. `loading` shows an arc and holds the button.
  */
 export function Button({ className, variant = "primary", size = "md", type = "button", loading, disabled, children, ...rest }: React.ComponentProps<"button"> & Variant & { loading?: boolean }) {
   return (
-    <button type={type} aria-busy={loading || undefined} disabled={disabled || loading} className={cn(filledBase, filledSize[size], filledTone[variant], loading && "disabled:opacity-80", className)} {...rest}>
-      {loading && <Spinner />}
+    <button data-charge type={type} aria-busy={loading || undefined} disabled={disabled || loading} className={cn(filledBase, filledSize[size], filledTone[variant], loading && "disabled:opacity-80", className)} {...rest}>
+      {loading && <Arc />}
       {children}
     </button>
   );
 }
 
 export function ButtonLink({ className, variant = "primary", size = "md", ...rest }: React.ComponentProps<typeof Link> & Variant) {
-  return <Link className={cn(filledBase, filledSize[size], filledTone[variant], className)} {...rest} />;
+  return <Link data-charge className={cn(filledBase, filledSize[size], filledTone[variant], className)} {...rest} />;
 }
 
 /** A segmented control (one choice of a few): a hairline track, the chosen one raised on a tint. */
@@ -161,17 +145,6 @@ export function Segmented<T>({
   );
 }
 
-/** An outcome as a small pill: Successful (a check) or Failed (a cross, in the failure colour). */
-export function OutcomeBadge({ outcome }: { outcome: "success" | "failed" }) {
-  const ok = outcome === "success";
-  return (
-    <span className={cn("inline-flex shrink-0 items-center gap-1.5 text-xs font-medium", ok ? "text-ok" : "text-fail")}>
-      <span aria-hidden className={cn("size-1.5 rounded-full", ok ? "bg-ok" : "bg-fail")} />
-      {ok ? "Successful" : "Failed"}
-    </span>
-  );
-}
-
 type MenuItem = { label: string; href?: string; onSelect?: () => void; disabled?: boolean };
 
 /** Overflow menu (⋮) for occasional actions. Closes on Escape, outside tap, or a choice; 48 px rows. */
@@ -206,5 +179,20 @@ export function MoreMenu({ items, label = "More" }: { items: MenuItem[]; label?:
     </div>
   );
 }
+
+/** A page's name, in the letters everything else is titled in, with a line under it and its actions beside it. */
+export function PageHead({ title, sub, actions, className }: { title: React.ReactNode; sub?: React.ReactNode; actions?: React.ReactNode; className?: string }) {
+  return (
+    <header className={cn("mt-2 flex flex-wrap items-end justify-between gap-x-6 gap-y-4 lg:mt-8", className)}>
+      <div className="min-w-0">
+        <h1 className={PAGE_TITLE}>{title}</h1>
+        {sub && <p className="mt-3 text-sm text-muted">{sub}</p>}
+      </div>
+      {actions}
+    </header>
+  );
+}
+export const PAGE_TITLE = "mighty text-[38px] leading-[0.95] lg:text-[56px]";
+export { Arc, Channel, Mark, Struck } from "./charge";
 export { Notice, type NoticeAction } from "./notice";
 export * from "./icons";

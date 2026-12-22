@@ -7,19 +7,20 @@ import { createNote, createProject, createCells, deleteProject, renameProject, u
 import { searchTerms } from "@/lib/data/search";
 import type { SearchHit } from "@/lib/notes/search-hit";
 import { cn, displayTitle, listDate, listGroup } from "@/lib/ui/format";
-import { OUTCOME_FILTER_LABEL, OUTCOME_FILTERS, type OutcomeFilter } from "@/lib/notes/outcome";
+import { OUTCOME_FILTER_LABEL, OUTCOME_LABEL, OUTCOME_FILTERS, type OutcomeFilter } from "@/lib/notes/outcome";
 import type { NoteListItem, Project } from "@/lib/notes/schemas";
 import { isMemoryNote } from "@/lib/ai/memory";
 import type { CodeFile } from "@/lib/code/upload";
 import { FilePicker } from "../code/file-picker";
 import { AccountLink } from "../app/account-link";
 import { BackLink } from "../app/back-link";
-import { Button, Column, IconChevron, IconCode, IconFolder, IconPlus, IconSearch, Notice, OutcomeBadge, Segmented, TextButton, TextLink, TopBar } from "../ui";
+import { Button, Column, IconChevron, IconCode, IconFolder, IconPlus, IconSearch, Notice, Segmented, TextButton, TextLink, TopBar, PAGE_TITLE } from "../ui";
+import { Conductor } from "../ui/conductor";
 import { errorFacts, userMessage, userText } from "@/lib/ui/user-message";
 
 /** Rows drawn at a time; more follow as the end of the list comes into view. */
 const ROWS_PAGE = 60;
-const row = "-mx-4 flex items-start justify-between gap-6 rounded-lg px-4 py-4 transition-colors hover:bg-tint/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-fg/40";
+const row = "-mr-4 flex items-start justify-between gap-6 rounded-lg py-4 pr-4 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-fg/40";
 
 /**
  * The list in sections, as Apple Notes has it: Pinned first, then by when each note was last
@@ -184,7 +185,6 @@ export function NoteList({ project }: { project?: Project }) {
         left={project && <BackLink href="/" label="All notes" />}
         right={<AccountLink />}
       />
-
       <header className="mt-2 flex flex-wrap items-end justify-between gap-x-6 gap-y-4 lg:mt-8">
         <div className="min-w-0">
           {project && <p className="eyebrow">Project</p>}
@@ -196,13 +196,13 @@ export function NoteList({ project }: { project?: Project }) {
                 onChange={(e) => setRenameValue(e.target.value)}
                 onKeyDown={(e) => e.key === "Escape" && setRenaming(false)}
                 aria-label="Rename project"
-                className="min-w-0 rounded-lg border border-faint bg-transparent px-2.5 py-1 font-display text-[28px] leading-tight text-fg outline-none lg:text-[34px]"
+                className="min-w-0 rounded-lg border border-faint bg-transparent px-2.5 py-1 mighty text-[28px] leading-tight text-fg outline-none lg:text-[34px]"
               />
               <Button type="submit" size="sm" variant="soft">Save</Button>
               <TextButton onClick={() => setRenaming(false)}>Cancel</TextButton>
             </form>
           ) : (
-            <h1 className="mt-2 truncate text-[34px] font-normal leading-none tracking-[-0.02em] lg:text-[40px]">{project ? project.name : "All notes"}</h1>
+            <h1 className={cn(PAGE_TITLE, "truncate pb-1")}>{project ? project.name : "All notes"}</h1>
           )}
           {count !== undefined && (
             <p className="mt-2.5 text-sm text-muted">
@@ -266,10 +266,10 @@ export function NoteList({ project }: { project?: Project }) {
       {showProjects && (
         <section aria-label="Projects" className="mt-10 lg:hidden">
           <h2 className="eyebrow">Projects</h2>
-          <ul className="mt-3 grid gap-3 sm:grid-cols-2">
+          <ul className="mt-3 divide-y divide-line border-y border-line">
             {projects?.map((p) => (
               <li key={p.id}>
-                <Link href={`/p/${p.id}`} className="group flex h-full items-center gap-3 rounded-xl bg-raise px-4 py-3.5 transition-colors hover:bg-tint focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-fg/40">
+                <Link href={`/p/${p.id}`} className="group flex min-h-14 items-center gap-3 py-2.5 transition-colors hover:text-fg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-fg/40">
                   <IconFolder className="shrink-0 text-muted" />
                   <span className="min-w-0 flex-1">
                     <span className="block truncate text-[15px] font-medium leading-tight text-fg">{p.name}</span>
@@ -294,7 +294,7 @@ export function NoteList({ project }: { project?: Project }) {
                   <Button type="submit" size="sm" variant="soft" disabled={!newProjectName.trim() || busy}>Add</Button>
                 </form>
               ) : (
-                <button type="button" onClick={() => setCreatingProject(true)} disabled={busy} className="flex h-full min-h-12 w-full items-center gap-3 rounded-lg px-4 text-sm text-muted transition-colors hover:bg-tint/50 hover:text-fg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-fg/40">
+                <button type="button" onClick={() => setCreatingProject(true)} disabled={busy} className="flex min-h-12 w-full items-center gap-3 text-sm text-muted transition-colors hover:text-fg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-fg/40">
                   <IconPlus />
                   New project
                 </button>
@@ -313,7 +313,7 @@ export function NoteList({ project }: { project?: Project }) {
             <p className="py-10 text-sm text-muted">Nothing matches.</p>
           ) : (
             <div className="my-6 py-6 text-sm leading-relaxed text-muted">
-              <p className="font-display text-[26px] leading-tight text-fg">{project ? "No notes in this project yet." : "Your first experiment starts here."}</p>
+              <p className="mighty text-[26px] leading-tight text-fg">{project ? "No notes in this project yet." : "Your first experiment starts here."}</p>
               <p className="mt-2 max-w-[34rem]">
                 A note is one experiment: what you expect, the code, its output, and what happened. Start with New note, or Import to begin from a script or
                 notebook you already have.
@@ -321,39 +321,42 @@ export function NoteList({ project }: { project?: Project }) {
             </div>
           ))}
         {!notes && !loadError && <ListSkeleton />}
-        {(searching ? [{ heading: null, rows: notes?.slice(0, shownRows) ?? [] }] : listSections(notes?.slice(0, shownRows) ?? [])).map((section) => (
-          <Fragment key={section.heading ?? "all"}>
-            {section.heading && <h2 className="eyebrow mt-10 first:mt-0">{section.heading}</h2>}
-            <ul className="mt-2 space-y-1">
-              {section.rows.map((e) => {
-                const d = details?.get(e.id);
-                const pid = projectOf.get(e.id);
-                const hit = hits?.get(e.id) ?? null;
-                return (
-                  <li key={e.id}>
-                    <Link href={hit?.cellId ? `/n/${e.id}#cell-${hit.cellId}` : `/n/${e.id}`} className={row}>
-                      <span className="min-w-0 flex-1">
-                        <span className={e.title.trim() ? "block truncate text-[16px] font-medium leading-snug text-fg" : "block truncate text-[16px] leading-snug text-faint"}>
-                          {e.parent_id && titleOf.has(e.parent_id) && <span className="text-faint">{titleOf.get(e.parent_id)} › </span>}
-                          {displayTitle(e.title)}
+        <Conductor className="pl-9 lg:pl-12" trunk={9}>
+          {(searching ? [{ heading: null, rows: notes?.slice(0, shownRows) ?? [] }] : listSections(notes?.slice(0, shownRows) ?? [])).map((section) => (
+            <Fragment key={section.heading ?? "all"}>
+              {section.heading && <h2 className="eyebrow mt-10 first:mt-0">{section.heading}</h2>}
+              <ul className="mt-2 space-y-1">
+                {section.rows.map((e) => {
+                  const d = details?.get(e.id);
+                  const pid = projectOf.get(e.id);
+                  const hit = hits?.get(e.id) ?? null;
+                  return (
+                    <li key={e.id} data-row>
+                      <Link href={hit?.cellId ? `/n/${e.id}#cell-${hit.cellId}` : `/n/${e.id}`} className={row}>
+                        <span className="min-w-0 flex-1">
+                          <span data-knot={e.outcome === "success" ? "ok" : (e.outcome ?? "none")} className={e.title.trim() ? "block truncate text-[16px] font-medium leading-snug text-fg" : "block truncate text-[16px] leading-snug text-faint"}>
+                            {e.parent_id && titleOf.has(e.parent_id) && <span className="text-faint">{titleOf.get(e.parent_id)} › </span>}
+                            {displayTitle(e.title)}
+                          </span>
+                          {hit ? <HitLine hit={hit} terms={searchTerms(deferredQuery)} /> : d?.excerpt && <span className="mt-1 block truncate text-sm text-muted">{d.excerpt}</span>}
+                          <span className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-faint">
+                            {(searching || project === undefined) && pid && projectName.get(pid) && (
+                              <span className="inline-flex items-center gap-1.5"><IconFolder className="size-3.5" />{projectName.get(pid)}</span>
+                            )}
+                            {d && d.cells > 0 && <span className="inline-flex items-center gap-1.5"><IconCode className="size-3.5" />{d.cells} {d.cells === 1 ? "cell" : "cells"}</span>}
+                            <span className="tabular-nums">{listDate(e.updated_at)}</span>
+                          </span>
                         </span>
-                        {hit ? <HitLine hit={hit} terms={searchTerms(deferredQuery)} /> : d?.excerpt && <span className="mt-1 block truncate text-sm text-muted">{d.excerpt}</span>}
-                        <span className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-faint">
-                          {(searching || project === undefined) && pid && projectName.get(pid) && (
-                            <span className="inline-flex items-center gap-1.5"><IconFolder className="size-3.5" />{projectName.get(pid)}</span>
-                          )}
-                          {d && d.cells > 0 && <span className="inline-flex items-center gap-1.5"><IconCode className="size-3.5" />{d.cells} {d.cells === 1 ? "cell" : "cells"}</span>}
-                          <span className="tabular-nums">{listDate(e.updated_at)}</span>
-                        </span>
-                      </span>
-                      {e.outcome && <span className="self-start pt-1"><OutcomeBadge outcome={e.outcome} /></span>}
-                    </Link>
-                  </li>
-                );
-                        })}
-            </ul>
-          </Fragment>
-        ))}
+                        {/* How it went is the branch that reaches it (Conductor); said in words for a screen reader. */}
+                        {e.outcome && <span className="sr-only">{OUTCOME_LABEL[e.outcome]}</span>}
+                      </Link>
+                    </li>
+                  );
+                          })}
+              </ul>
+            </Fragment>
+          ))}
+        </Conductor>
         <ul>
           {hasMore && (
             <li ref={more} className="py-6 text-center text-sm text-faint">

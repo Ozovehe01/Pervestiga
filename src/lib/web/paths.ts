@@ -9,6 +9,3 @@ export function afterDeletePath(projectId: string | null | undefined): string {
 
 /** One output of a code block's saved run, on its own page. */
 export const outputPagePath = (noteId: string, cellId: string, index: number) => `${notePath(noteId)}/out/${cellId}/${index}`;
-
-/** The landing's example note: a cell's outputs open here (read-only, no sign-in), and go back to the landing. */
-export const sampleOutputPath = (cell: number, index: number) => `/example/${cell}/out/${index}`;

@@ -40,7 +40,7 @@ function Restricted({ token, signedIn }: { token: string; signedIn: boolean }) {
     <Column>
       <TopBar />
       <main className="py-16">
-        <h1 className="text-2xl font-medium tracking-tight text-fg">{signedIn ? "You don’t have access to this note" : "Sign in to open this note"}</h1>
+        <h1 className="mighty text-[38px] leading-[0.95] text-fg lg:text-[56px]">{signedIn ? "You don’t have access to this note" : "Sign in to open this note"}</h1>
         <p className="mt-3 max-w-prose text-muted">
           {signedIn
             ? "It’s shared with specific people. Ask its owner to add your Pervestiga username; it then opens here and stays in your Shared with me list."
@@ -122,9 +122,9 @@ export default async function SharedNotePage({ params }: Props) {
             </p>
           </footer>
         ) : (
-          <aside aria-label={`About ${APP_NAME}`} className="card mt-16 flex flex-col gap-4 px-5 py-5 sm:flex-row sm:items-center sm:justify-between">
+          <aside aria-label={`About ${APP_NAME}`} className="card mt-16 flex flex-col gap-4 py-5 sm:flex-row sm:items-center sm:justify-between">
             <div>
-              <p className="font-display text-[19px] leading-snug text-fg">Your experiments, kept like this.</p>
+              <p className="mighty text-[19px] leading-snug text-fg">Your experiments, kept like this.</p>
               <p className="mt-1 text-[14px] leading-relaxed text-muted">The question, the code, the results and what worked, in one note. Free, no card.</p>
             </div>
             <ButtonLink href="/login?mode=signup" size="sm" className="shrink-0">

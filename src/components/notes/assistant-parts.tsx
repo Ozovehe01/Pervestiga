@@ -1,7 +1,7 @@
 "use client";
 // The Assistant's pieces as the panel draws them: the user's message, the plan, what it did in the note,
 // its narration and answer, the action buttons and the composer. Presentational only (no data access),
-// so the landing's showcase renders the very same components as the app (components/app/showcase.tsx).
+// so the landing's tour is made of the very same components (components/app/tour.tsx).
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import type { ActionDetail, AgentAction, AgentPlan, NoteProposal } from "@/lib/ai/agent";
@@ -11,7 +11,7 @@ import { ASSISTANT_LIMITS } from "@/lib/ai/assistant";
 import { copyText } from "@/lib/ui/copy";
 import { cn } from "@/lib/ui/format";
 import { StaticCode } from "../code/static-code";
-import { IconCheck, IconChevron, IconCopy, IconDatabase, IconMic, IconPen, IconSend, IconStop, IconTrash, IconUndo, IconX, Notice, Spinner } from "../ui";
+import { IconCheck, IconChevron, IconCopy, IconDatabase, IconMic, IconPen, IconSend, IconStop, IconTrash, IconUndo, IconX, Notice, Arc, Mark } from "../ui";
 import { Markdown } from "../ui/markdown";
 import { inOrder } from "@/lib/ai/agent-answer";
 import { WithReferee } from "./referee-card";
@@ -105,20 +105,20 @@ export function AskPrompt({ ask, onPick, onDismiss }: { ask: UserAsk; onPick: (o
     return () => window.removeEventListener("keydown", key);
   });
   return (
-    <section role="dialog" aria-label="The Assistant is asking you" className="pop-in mb-2 overflow-hidden rounded-2xl border border-line bg-raise shadow-float">
-      <header className="flex items-start gap-2 px-4 pt-3.5">
+    <section role="dialog" aria-label="The Assistant is asking you" className="pop-in mb-3 border-t border-line bg-bg">
+      <header className="flex items-start gap-2 pt-3.5">
         <p className="min-w-0 flex-1 text-[15px] font-medium leading-snug text-fg">{ask.question}</p>
         <button type="button" onClick={onDismiss} aria-label="Hide the question" className="-mr-1.5 -mt-1 grid size-8 shrink-0 place-items-center rounded-lg text-faint hover:bg-tint hover:text-fg">
           <IconX className="size-4" />
         </button>
       </header>
-      <div className="grid gap-1.5 p-2.5">
+      <div className="mt-2 divide-y divide-line border-y border-line">
         {ask.options.map((o, i) => (
           <button
             key={o.label}
             type="button"
             onClick={() => onPick(o)}
-            className="flex min-h-11 items-start gap-3 rounded-xl bg-bg px-3 py-2 text-left text-fg transition-colors hover:bg-tint focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-fg/40"
+            className="flex min-h-12 w-full items-start gap-3 py-2.5 text-left text-fg transition-colors hover:bg-tint focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-fg/40"
           >
             <span aria-hidden className="mt-0.5 w-4 shrink-0 text-center font-mono text-xs text-faint">{i + 1}</span>
             <span className="min-w-0 flex-1">
@@ -128,22 +128,22 @@ export function AskPrompt({ ask, onPick, onDismiss }: { ask: UserAsk; onPick: (o
           </button>
         ))}
       </div>
-      <p className="px-4 pb-3 text-xs text-faint">Or type your own answer below.</p>
+      <p className="pt-2 text-xs text-faint">Or type your own answer below.</p>
     </section>
   );
 }
 
-/** The frame the Assistant's asks share: a titled card, its body, and its buttons. */
+/** The frame the Assistant's asks share: a line down its side, its title, its body, and its buttons. */
 function AskCard({ label, icon, title, aside, children, actions }: { label: string; icon: React.ReactNode; title: React.ReactNode; aside?: React.ReactNode; children?: React.ReactNode; actions?: React.ReactNode }) {
   return (
-    <section aria-label={label} className="mb-2 ml-6 mt-1 overflow-hidden rounded-lg border border-line bg-raise">
-      <header className="flex min-w-0 items-center gap-2 px-3.5 pt-3 text-xs">
+    <section aria-label={label} className="mb-3 ml-6 mt-2 border-l-2 border-fg/70 pl-3.5">
+      <header className="flex min-w-0 items-center gap-2 text-xs">
         <span aria-hidden className="flex shrink-0 text-muted">{icon}</span>
         <span className="min-w-0 truncate text-muted">{title}</span>
         {aside && <span className="ml-auto shrink-0 text-faint">{aside}</span>}
       </header>
-      {children && <div className="px-3.5 pt-2.5">{children}</div>}
-      {actions && <div className="flex flex-wrap items-center gap-2 px-3.5 pb-3 pt-3">{actions}</div>}
+      {children && <div className="pt-2.5">{children}</div>}
+      {actions && <div className="flex flex-wrap items-center gap-2 pt-3">{actions}</div>}
     </section>
   );
 }
@@ -204,7 +204,7 @@ export function ProposalCard({ proposal }: { proposal: NoteProposal }) {
                 }}
                 className={cn(BUTTON, "bg-fg text-bg hover:bg-fg/85")}
               >
-                {state === "working" && <span className="breathe size-2 rounded-full bg-bg" />}
+                {state === "working" && <Arc className="size-3.5" />}
                 Apply to {proposal.title}
               </button>
             )}
@@ -256,7 +256,7 @@ export function DeleteDataCard({ name, size }: { name: string; size: number }) {
             }}
             className={cn(BUTTON, "border border-line text-fg hover:bg-tint")}
           >
-            {state === "working" ? <span className="breathe size-2 rounded-full bg-fg" /> : <IconTrash className="size-3.5" />}
+            {state === "working" ? <Arc className="size-3.5" /> : <IconTrash className="size-3.5" />}
             Delete {name}
           </button>
           <button type="button" disabled={state === "working"} onClick={() => setState("kept")} className={cn(BUTTON, "text-muted hover:bg-tint hover:text-fg")}>
@@ -278,7 +278,7 @@ export function DeleteDataCard({ name, size }: { name: string; size: number }) {
 
 /** A thing done, opened: the code it added, the change it made (a line diff), what a run gave, or the text it wrote. */
 export function DetailView({ detail }: { detail: Exclude<ActionDetail, { kind: "proposal" } | { kind: "delete_data" }> }) {
-  const box = "max-h-[300px] overflow-auto rounded-lg border border-line bg-raise";
+  const box = "max-h-[300px] overflow-auto border-l-2 border-line";
   if (detail.kind === "code") return <div className={cn(box, "px-3")}><StaticCode code={detail.code} language={detail.language} label="Code it added" /></div>;
   if (detail.kind === "text") return <div className={cn(box, "px-3 py-2 text-sm")}><Markdown>{detail.text}</Markdown></div>;
   if (detail.kind === "output") return <pre className={cn(box, "whitespace-pre-wrap break-words px-3 py-2 font-mono text-xs leading-relaxed text-fg")}>{detail.text}</pre>;
@@ -311,9 +311,9 @@ export function PlanList({ plan, working = false }: { plan: AgentPlan; working?:
         return (
           <li key={i} className="flex items-start gap-2.5 text-sm">
             <span aria-hidden className="mt-[3px] flex size-4 shrink-0 items-center justify-center">
-              {done ? <IconCheck className="size-3.5 text-ok" /> : now ? <span className="breathe size-2.5 rounded-full bg-fg" /> : <span className="size-3 rounded-full border border-faint" />}
+              {done ? <IconCheck className="size-3.5 text-ok" /> : now ? <Arc className="size-3.5" /> : <Mark worked={null} className="text-faint" />}
             </span>
-            <span className={cn("leading-relaxed", done ? "text-muted" : now ? "shimmer-text" : "text-muted")}>
+            <span className={cn("leading-relaxed", done ? "text-muted" : now ? "text-fg" : "text-muted")}>
               <span className="sr-only">{done ? "Done: " : now ? "Doing: " : "To do: "}</span>
               {step}
             </span>
@@ -404,7 +404,7 @@ export function Composer({ field, value, listening, onChange, onSend, working, o
   });
   const fine = typeof window !== "undefined" && window.matchMedia?.("(pointer: fine)").matches;
   return (
-    <div className="rounded-[22px] border border-line bg-raise transition-[border-color] focus-within:border-faint">
+    <div className="rounded-2xl border border-line bg-raise transition-[border-color] focus-within:border-faint">
       <textarea
         ref={field}
         value={value}
@@ -434,7 +434,7 @@ export function Composer({ field, value, listening, onChange, onSend, working, o
               <IconX className="size-4" />
             </IconAction>
             <span className="flex items-center gap-2 font-mono text-xs text-muted">
-              <span aria-hidden className="size-2 animate-pulse rounded-full bg-fail" />
+              <Arc className="size-3.5" />
               {Math.floor(listening / 60)}:{String(listening % 60).padStart(2, "0")}
             </span>
           </>
@@ -473,8 +473,8 @@ export function workedLine(secs: number, actions: readonly AgentAction[]): strin
 export function WorkingLine({ doing, secs }: { doing: string; secs: number }) {
   return (
     <div role="status" className="flex items-center gap-2.5 text-sm">
-      <span aria-hidden className="breathe size-2 shrink-0 rounded-full bg-fg" />
-      <span className="shimmer-text min-w-0 truncate">{doing}</span>
+      <Arc className="size-3.5" />
+      <span className="min-w-0 truncate">{doing}</span>
       <span className="ml-auto shrink-0 font-mono text-xs text-faint">{duration(secs)}</span>
     </div>
   );
@@ -518,8 +518,8 @@ export function WorkingThoughts({
           onClick={() => setOpen((o) => !o)}
           className="flex min-h-9 w-full items-center gap-2 rounded-lg px-1 text-left text-sm transition-colors hover:bg-tint/60"
         >
-          <span aria-hidden className="breathe size-2 shrink-0 rounded-full bg-fg" />
-          <span className="shimmer-text min-w-0 flex-1 truncate">{doing}</span>
+          <Arc className="size-3.5" />
+          <span className="min-w-0 flex-1 truncate">{doing}</span>
           <span className="shrink-0 font-mono text-xs text-faint">
             {duration(secs)}
             {stepBadge}
@@ -595,7 +595,7 @@ export function Finished({ secs, narration, actions, plan, answer, failed, stopp
         {answer && <CopyAction text={answer} />}
         {canUndo && undone !== "done" && (
           <IconAction label={undone === "failed" ? "Undo didn’t finish. Try again" : "Undo everything it changed"} onClick={onUndo} disabled={undone === "working"}>
-            {undone === "working" ? <Spinner /> : <IconUndo className="size-4" />}
+            {undone === "working" ? <Arc /> : <IconUndo className="size-4" />}
           </IconAction>
         )}
         {undone === "done" && <span className="px-2 text-xs text-faint">Undone</span>}

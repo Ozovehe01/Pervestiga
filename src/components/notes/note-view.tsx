@@ -48,7 +48,7 @@ import { ShareSheet, type ShareSheetHandle } from "../share/share-sheet";
 import { useShare } from "@/lib/data/shares";
 import type { ExportNote } from "@/lib/files/note-export";
 import { LiveTextBlock, type TextBlockHandle } from "./live-text-block";
-import { NOTE_TITLE_CLASS, RenderedBody } from "./note-parts";
+import { CELLS_CLASS, NOTE_TITLE_CLASS, RenderedBody } from "./note-parts";
 import { ParentPicker } from "./parent-picker";
 import { NoteOutline } from "./note-outline";
 import { SaveIndicator } from "./save-indicator";
@@ -59,11 +59,12 @@ import type { AgentNote } from "@/lib/ai/agent";
 import { toSee, withSeen } from "@/lib/run/outputs";
 import { ProposalProvider, type ApplyProposal } from "./proposal-context";
 import { placeNoteText } from "@/lib/ai/assistant";
-import { Column, TextButton, TextLink, TopBar, Notice, Button, IconBranch, IconDownload, IconEye, IconFolder, IconMap, IconPen, IconPin, IconChat, IconLink, IconPlay, IconStop, IconTrash, Working } from "../ui";
+import { Mark, Column, TextButton, TextLink, TopBar, Notice, Button, IconBranch, IconDownload, IconEye, IconFolder, IconMap, IconPen, IconPin, IconChat, IconLink, IconPlay, IconStop, IconTrash, Working } from "../ui";
 import { cellState, firstFailed } from "@/lib/notes/cell-status";
 import { runsInBrowser } from "@/lib/run/types";
 import { runsOnServer } from "@/lib/run/server-languages";
 import { userMessage } from "@/lib/ui/user-message";
+import { Conductor } from "../ui/conductor";
 
 const NO_NOTES: NoteIndexItem[] = [];
 
@@ -528,7 +529,7 @@ function Editor({ note, back, onLeaving }: { note: Note; back: React.ReactNode; 
       {/* The note's place and verdict, as one quiet row: its outcome, its project, and its parent note when it has one. */}
       <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-1">
         <label className={cn(META_CHIP, outcome === "success" && "text-ok", outcome === "failed" && "text-fail")} title="Outcome">
-          <span aria-hidden className={cn("size-2 shrink-0 rounded-full", outcome === "success" ? "bg-ok" : outcome === "failed" ? "bg-fail" : "border border-faint")} />
+          <Mark worked={outcome === null ? null : outcome === "success"} />
           <span className="sr-only">Outcome</span>
           <select value={outcome ?? ""} onChange={(e) => void mark(isOutcome(e.target.value) ? e.target.value : null)} className="cursor-pointer appearance-none bg-transparent outline-none">
             <option value="">Not marked</option>
@@ -593,8 +594,9 @@ function Editor({ note, back, onLeaving }: { note: Note; back: React.ReactNode; 
           />
         )}
         {cells && <NoteOutline body={notes} cells={cells} onGo={goToCell} />}
+        <Conductor className={CELLS_CLASS} trunk={9}>
         {cells?.map((s, i) => (
-          <div key={s.id} className={cn("relative")}>
+          <div key={s.id}>
             {agentAt?.id === s.id && (
               <p role="status" className="mb-1 text-xs text-muted">
                 Assistant is {agentAt.doing} this cell
@@ -603,6 +605,7 @@ function Editor({ note, back, onLeaving }: { note: Note; back: React.ReactNode; 
             <CodeCell key={afresh[s.id] ?? 0} cell={s} index={i} outcome={outcome} notes={notesIndex} selfId={note.id} preview={preview} onControls={onControls} />
           </div>
         ))}
+        </Conductor>
         <div className="mt-4 flex gap-6">
           <TextButton onClick={() => void createEmptyCell(note.id, endPosition(cells ?? []))}>Add code</TextButton>
           <FilePicker label="Upload file" onError={setUploadError} onFiles={async (files) => void (await createCells(note.id, endPosition(cells ?? []), files))} />

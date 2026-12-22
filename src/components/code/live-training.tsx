@@ -7,6 +7,7 @@ import { useState } from "react";
 import { formatLogged } from "@/lib/run/logged";
 import { firstSeries, progressOf, type LiveRun } from "@/lib/run/live";
 import { cn } from "@/lib/ui/format";
+import { Channel } from "../ui";
 
 export function LiveTraining({ live }: { live: LiveRun }) {
   const names = Object.keys(live.series ?? {});
@@ -17,7 +18,7 @@ export function LiveTraining({ live }: { live: LiveRun }) {
   if (!name && !progress && !gpu && !live.warning) return null;
 
   return (
-    <section aria-label="Training progress" className="card mt-3 px-4 pb-3 pt-3.5 sm:px-5">
+    <section aria-label="Training progress" className="card mt-3 pb-3 pt-3.5">
       {live.warning && (
         <p role="status" className={cn("text-[13px] leading-relaxed text-fg", (name || progress || gpu) && "mb-3")}>
           {live.warning}
@@ -27,9 +28,7 @@ export function LiveTraining({ live }: { live: LiveRun }) {
         <div className="flex flex-wrap items-center gap-x-5 gap-y-2 text-xs text-muted">
           {progress && (
             <div className="flex min-w-[12rem] flex-1 items-center gap-3">
-              <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-tint" role="progressbar" aria-valuemin={0} aria-valuemax={progress.total} aria-valuenow={progress.done} aria-label="Progress">
-                <div className="h-full rounded-full bg-fg transition-[width] duration-500" style={{ width: `${(100 * progress.done) / progress.total}%` }} />
-              </div>
+              <Channel part={progress.done / progress.total} tone="run" className="flex-1" role="progressbar" aria-valuemin={0} aria-valuemax={progress.total} aria-valuenow={progress.done} aria-label="Progress" />
               <span className="shrink-0 font-mono tabular-nums">
                 {progress.done}/{progress.total}
                 {progress.left ? ` · ${progress.left} left` : ""}
@@ -70,7 +69,7 @@ function SeriesChart({ name, points, names, onPick, className }: { name: string;
         {names.length > 1 && (
           <span role="group" aria-label="Logged value" className="flex flex-wrap gap-1">
             {names.map((n) => (
-              <button key={n} type="button" aria-pressed={n === name} onClick={() => onPick(n)} className={cn("rounded-full px-2.5 py-1 font-mono text-[11px] transition-colors", n === name ? "bg-fg text-bg" : "bg-tint text-muted hover:text-fg")}>
+              <button key={n} type="button" aria-pressed={n === name} onClick={() => onPick(n)} className={cn("rounded-md px-2.5 py-1 font-mono text-[11px] transition-colors", n === name ? "bg-fg text-bg" : "bg-tint text-muted hover:text-fg")}>
                 {n}
               </button>
             ))}

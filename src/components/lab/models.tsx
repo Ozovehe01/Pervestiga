@@ -8,20 +8,7 @@ import { AccountLink } from "../app/account-link";
 import { useCallback, useEffect, useState } from "react";
 import { canTry, folderOf, formatParams, labSize, hubLoad, KIND_LABEL, loadCode, MODEL_TASKS, nameOf, repoNameFor, taskName, validRepoName, type FoundModel, type LabEntry } from "@/lib/lab/models";
 import { listDate } from "@/lib/ui/format";
-import {
-  Button,
-  Column,
-  FIELD,
-  IconChevron,
-  IconCopy,
-  IconPlay,
-  IconSearch,
-  MoreMenu,
-  Notice,
-  TextButton,
-  TopBar,
-  Working,
-} from "../ui";
+import { Button, Column, FIELD, IconChevron, IconCopy, IconPlay, IconSearch, MoreMenu, Notice, TextButton, TopBar, Working, PAGE_TITLE } from "../ui";
 
 const size = labSize;
 
@@ -68,7 +55,7 @@ export function ModelsLibrary() {
         }
       />
       <header className="mt-2 lg:mt-8">
-        <h1 className="text-[34px] font-normal leading-none tracking-[-0.02em] lg:text-[40px]">Models</h1>
+        <h1 className={PAGE_TITLE}>Models</h1>
         <p className="mt-2.5 text-sm text-muted">Your lab, and every public model on Hugging Face.</p>
       </header>
 
@@ -90,7 +77,7 @@ export function ModelsLibrary() {
       )}
 
       {entries && models.length === 0 && (
-        <div className="card mt-3 min-w-0 px-5 py-5 text-sm text-muted">
+        <div className="card mt-3 min-w-0 py-5 text-sm text-muted">
           <p>No models yet.</p>
           <pre className="mt-3 overflow-x-auto rounded-lg bg-tint px-3 py-2.5 font-mono text-[12px] leading-relaxed text-fg">{`import os
 lab = os.environ["PV_LAB"]
@@ -120,7 +107,7 @@ model.save_pretrained(lab + "/my-model")`}</pre>
             {folders.map((f) => (
               <li
                 key={f.path}
-                className="flex items-center justify-between px-4 py-3 text-sm sm:px-5"
+                className="flex items-center justify-between py-3 text-sm"
               >
                 <span className="truncate font-mono">{f.path}</span>
                 <span className="shrink-0 text-xs tabular-nums text-faint">
@@ -173,7 +160,7 @@ function ModelCard({ entry: e }: { entry: LabEntry }) {
   };
 
   return (
-    <li className="px-4 py-3 sm:px-5">
+    <li className="py-3">
       <div className="flex items-center gap-3">
         <div className="min-w-0 flex-1">
           <p
@@ -494,7 +481,7 @@ function FoundRow({ model: m, onGot }: { model: FoundModel; onGot: () => void })
   };
   const meta = [m.task && taskName(m.task), formatParams(m.params), `${count(m.downloads)} downloads`].filter(Boolean).join(" · ");
   return (
-    <li className="px-4 py-3.5 sm:px-5">
+    <li className="py-3.5">
       <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
         <div className="min-w-0 flex-1">
           <a href={`https://huggingface.co/${m.id}`} target="_blank" rel="noreferrer" className="block truncate text-[15px] font-medium text-fg hover:underline">

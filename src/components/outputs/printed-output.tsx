@@ -51,7 +51,7 @@ function PrintedTable({ table }: { table: Extract<PrintedBlock, { kind: "table" 
           </tbody>
         </table>
       </div>
-      <div aria-hidden className="pointer-events-none absolute inset-y-0 right-0 w-6 bg-gradient-to-l from-raise to-transparent" />
+      <div aria-hidden className="pointer-events-none absolute inset-y-0 right-0 w-6 bg-gradient-to-l from-bg to-transparent" />
     </div>
   );
 }
@@ -106,7 +106,7 @@ export function TallOutput({ children }: { children: ReactNode }) {
     <>
       <div ref={box} className={`relative ${all ? "" : "max-h-[80vh] overflow-hidden"}`}>
         <div className="space-y-3 pb-1">{children}</div>
-        {tall && !all && <div aria-hidden className="pointer-events-none absolute inset-x-0 bottom-0 h-12 bg-gradient-to-t from-raise to-transparent" />}
+        {tall && !all && <div aria-hidden className="pointer-events-none absolute inset-x-0 bottom-0 h-12 bg-gradient-to-t from-bg to-transparent" />}
       </div>
       {tall && (
         <button type="button" onClick={() => setAll((v) => !v)} className="min-h-9 text-sm text-muted hover:text-fg">

@@ -1,7 +1,7 @@
 "use client";
 // The Research Map. Two lenses over one model (lib/notes/graph.ts, shared with Android):
 // Around a note (its neighbourhood, depth 1–3, the focus at the centre) and Everything.
-// Marks: hollow dot = unmarked, filled dot = successful, red dot = failed; size grows
+// Marks: hollow = unmarked, green = successful, red and split = failed; size grows
 // with connections. Edges are directed: links (solid), sub-notes (dashed), attempts (bold, always
 // arrowed). Drag to pan, pinch or wheel to zoom, tap a note to open it. Keyboard: Tab to a note,
 // Enter opens; on the map, arrows pan, + and - zoom, 0 shows all ("Show all"). "Map as list" shows the same map as rows.
@@ -36,7 +36,7 @@ import {
 } from "@/lib/notes/graph";
 import { dragStep, fitView, zoomAt, type View } from "@/lib/ui/pan-zoom";
 import { ERROR_TEXT, userMessage } from "@/lib/ui/user-message";
-import { EDGE_STYLE, NodeMark } from "./map-marks";
+import { EDGE_STYLE, edgePath, NodeMark } from "./map-marks";
 import { Button, Column, IconChevron, IconMap, IconNote, IconPlus, IconSearch, IconX, Notice, Segmented, TextButton, TextLink, TopBar, Working } from "../ui";
 
 const TAP_SLOP = 8; // px a pointer may move and still count as a tap
@@ -162,7 +162,7 @@ export function NoteMap({ focus, depth, lens, asList }: Props) {
             </TextButton>
           }
         />
-        <h1 className="mt-4 font-display text-[30px] leading-tight tracking-tight sm:text-[34px]">
+        <h1 className="mt-4 mighty text-[38px] leading-[0.95] lg:text-[56px]">
           {focusNode && lens === "around" ? (
             <>
               Around {displayTitle(focusNode.title)}
@@ -482,7 +482,7 @@ function MapCanvas({ shown, lens, focus, matches, selected, centerOn, onSelect, 
                 const lit = hot ? e.source === hot || e.target === hot : !matches || (matches.has(e.source) && matches.has(e.target));
                 return (
                   <g key={`${e.kind}:${e.source}:${e.target}`} opacity={lit ? 1 : 0.14} className="transition-opacity duration-200">
-                    <line x1={ends.from.x} y1={ends.from.y} x2={ends.to.x} y2={ends.to.y} stroke={s.stroke} strokeWidth={s.width} strokeDasharray={s.dash} />
+                    <path d={edgePath(ends.from, ends.to, `${e.source}${e.target}`)} fill="none" stroke={hot && lit ? "var(--fg)" : s.stroke} strokeWidth={s.width} strokeDasharray={s.dash} />
                     {arrow && <polygon points={tri(ends.from, ends.to)} fill={s.stroke} />}
                     {arrow && e.mutual && <polygon points={tri(ends.to, ends.from)} fill={s.stroke} />}
                   </g>
@@ -585,7 +585,7 @@ function NoteCard({ node, project, isFocus, onOpen, onAround, onClose }: { node:
         <svg width={16} height={16} viewBox="-8 -8 16 16" aria-hidden className="mt-1.5 shrink-0">
           <NodeMark mark={node.mark} r={5} />
         </svg>
-        <h2 className={cn("min-w-0 flex-1 font-display text-[19px] leading-snug", !node.title.trim() && "text-muted")}>{displayTitle(node.title)}</h2>
+        <h2 className={cn("min-w-0 flex-1 mighty text-[19px] leading-snug", !node.title.trim() && "text-muted")}>{displayTitle(node.title)}</h2>
         <button type="button" onClick={onClose} aria-label="Close" className="-mt-1 -mr-1 flex size-8 shrink-0 items-center justify-center rounded-full text-muted hover:bg-tint hover:text-fg">
           <IconX className="size-4" />
         </button>

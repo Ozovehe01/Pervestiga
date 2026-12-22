@@ -2,7 +2,7 @@
 // Settings → Usage: this account's own numbers, each against its limit: AI requests today, AI
 // credits this month (one credit is one cent of what the AI request cost), GPU runs today. Read from
 // the server for the signed-in account, so another account shows its own. Counts only.
-import { Notice, Working } from "../ui";
+import { Notice, Working, Channel } from "../ui";
 import { useEffect, useState } from "react";
 import { AI, GPU_RUNS } from "@/config/app";
 
@@ -34,9 +34,7 @@ function Meter({ label, used, limit, note }: { label: string; used: number; limi
           {used >= limit ? `Limit reached · ${num(limit)}` : `${num(used)} / ${num(limit)}`}
         </span>
       </div>
-      <div role="meter" aria-label={label} aria-valuemin={0} aria-valuemax={limit} aria-valuenow={Math.min(used, limit)} className="mt-1.5 h-1.5 overflow-hidden rounded-full bg-tint">
-        <div className={`h-full rounded-full ${pct >= 100 ? "bg-fail" : "bg-fg/70"}`} style={{ width: `${pct}%` }} />
-      </div>
+      <Channel part={pct / 100} tone={pct >= 100 ? "fail" : "fg"} role="meter" aria-label={label} aria-valuemin={0} aria-valuemax={limit} aria-valuenow={Math.min(used, limit)} className="mt-1.5" />
       {note && <p className="mt-1 text-xs text-faint">{note}</p>}
     </div>
   );

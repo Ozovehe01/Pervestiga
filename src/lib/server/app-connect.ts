@@ -91,11 +91,11 @@ export function appReturnPage(provider: Provider, back: string, ok: boolean): Re
   const title = ok ? DONE[provider] : provider === "hf" ? "Nothing was connected" : "Nothing was allowed";
   const line = ok ? "Go back to the Pervestiga app to finish. It is saved there." : "Go back to the Pervestiga app and try again.";
   const html = `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta http-equiv="refresh" content="0;url=${href}"><title>${title} · Pervestiga</title></head>
-<body style="margin:0;min-height:100vh;display:flex;align-items:center;justify-content:center;background:#161616;color:#e8e6e3;font-family:system-ui,sans-serif">
+<body style="margin:0;min-height:100vh;display:flex;align-items:center;justify-content:center;background:#0b0d0f;color:#eef2f4;font-family:system-ui,sans-serif">
 <main style="max-width:420px;padding:32px 24px;text-align:center">
 <h1 style="font-size:22px;font-weight:600;margin:0 0 12px">${title}</h1>
 <p style="font-size:15px;line-height:1.5;color:#b9b7b3;margin:0 0 28px">${line}</p>
-<a href="${href}" style="display:inline-block;padding:14px 28px;border-radius:12px;background:#e8e6e3;color:#161616;font-weight:600;font-size:16px;text-decoration:none">Open Pervestiga</a>
+<a href="${href}" style="display:inline-block;padding:14px 28px;border-radius:7px;corner-shape:bevel;background:#eef2f4;color:#0b0d0f;font-weight:600;font-size:16px;text-decoration:none">Open Pervestiga</a>
 </main></body></html>`;
   return new Response(html, { status: 200, headers: { "content-type": "text/html; charset=utf-8", "cache-control": "no-store" } });
 }

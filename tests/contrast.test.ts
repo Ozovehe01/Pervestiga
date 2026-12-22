@@ -9,7 +9,7 @@ const css = readFileSync(new URL("../src/app/globals.css", import.meta.url), "ut
 function theme(sel: string): Record<string, string> {
   const b = new RegExp(`${sel}\\s*\\{([^}]*)\\}`).exec(css)?.[1] ?? "";
   const vars = Object.fromEntries([...b.matchAll(/--([\w-]+):\s*([^;]+);/g)].map(([, k, v]) => [k!, v!.trim()]));
-  for (const k of Object.keys(vars)) vars[k] = vars[k]!.replace("var(--charcoal)", BRAND.charcoal).replace("var(--ash)", BRAND.ash);
+  for (const k of Object.keys(vars)) vars[k] = vars[k]!.replace("var(--iron)", BRAND.iron).replace("var(--frost)", BRAND.frost);
   return vars;
 }
 function lum(hex: string): number {

@@ -1,4 +1,4 @@
-// The app's icons: one family, drawn on a 20-unit grid with a 1.6 stroke and round ends, in the
+// The app's icons: one family, drawn on a 20-unit grid with a 1.6 stroke and square ends, in the
 // text colour. Decorative by default (the words beside them carry the meaning); pass a `title`
 // when an icon stands alone.
 import { cn } from "@/lib/ui/format";
@@ -12,8 +12,8 @@ function Icon({ className, title, children }: IconProps & { children: React.Reac
       fill="none"
       stroke="currentColor"
       strokeWidth="1.6"
-      strokeLinecap="round"
-      strokeLinejoin="round"
+      strokeLinecap="square"
+      strokeLinejoin="miter"
       className={cn("size-[18px] shrink-0", className)}
       aria-hidden={title ? undefined : true}
       role={title ? "img" : undefined}

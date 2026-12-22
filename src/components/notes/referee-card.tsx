@@ -19,7 +19,7 @@ export function WithReferee({ text }: { text: string }) {
   );
 }
 
-function RefereeReview({ view }: { view: RefereeView }) {
+export function RefereeReview({ view }: { view: RefereeView }) {
   if (view.kind === "research") return <Standard view={view} />;
   if (view.kind === "grade") return <Review view={view} />;
   return <p className="text-sm text-muted">{view.text}</p>;
@@ -27,7 +27,7 @@ function RefereeReview({ view }: { view: RefereeView }) {
 
 /** A part of the page of its own: a hairline above and below, no box. */
 const SECTION = "space-y-2 border-y border-line py-3.5 [&+section]:mt-0 [&+section]:border-t-0";
-const TITLE = "font-display text-[17px] leading-snug text-fg";
+const TITLE = "mighty text-[17px] leading-snug text-fg";
 
 const URL_IN_TEXT = /\(?(https?:\/\/[^\s)]+[^\s).,;:])\)?/g;
 

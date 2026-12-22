@@ -5,7 +5,7 @@ import { SUPABASE_ANON_KEY, SUPABASE_URL } from "@/lib/web/env";
 // Signed-out visitors may see these; signed-in users are sent home from /login.
 const AUTH_PATHS = ["/login"];
 // Reachable signed in or out (the email confirmation link; the landing example note and its outputs; shared notes).
-const OPEN_PATHS = ["/.well-known/", "/auth/", "/privacy", "/terms", "/security", "/guide", "/android", "/free", "/example", "/s/"];
+const OPEN_PATHS = ["/.well-known/", "/auth/", "/privacy", "/terms", "/security", "/guide", "/android", "/free", "/s/"];
 // The signed-in app: a signed-out visit goes to sign in, then back. Any other unknown address answers
 // "Page not found" (as it should) instead of asking a visitor to sign in for a page that doesn't exist.
 const APP_PATHS = ["/connections", "/data", "/deleted", "/figures", "/map", "/models", "/n/", "/p/", "/settings", "/welcome"];
@@ -48,5 +48,5 @@ export async function middleware(request: NextRequest) {
 }
 
 export const config = {
-  matcher: ["/((?!api/csp-report|api/runs/[^/]+/complete|_next/static|_next/image|favicon.ico|icon.svg|manifest.webmanifest|workers/|vendor/|icons/|sample-outputs/|.*\\.(?:svg|png|jpg|webp|wasm|html|txt)$).*)"],
+  matcher: ["/((?!api/csp-report|api/runs/[^/]+/complete|_next/static|_next/image|favicon.ico|icon.svg|manifest.webmanifest|workers/|vendor/|icons/|.*\\.(?:svg|png|jpg|webp|wasm|html|txt)$).*)"],
 };

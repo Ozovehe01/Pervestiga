@@ -1,7 +1,7 @@
 "use client";
 // Experiment tracking in the note, as drawn: the chart of one logged number across runs, and the table
 // of every run with what it logged (sort by a column, tick two to compare). Draws only: RunsTable
-// loads a note's runs; the landing's showcase draws the same view.
+// loads a note's runs.
 import { useMemo, useState } from "react";
 import type { ExperimentRun } from "@/lib/data/experiments";
 import { chartDefault, differences, formatLogged, loggedColumns, numericColumn, series, sortRuns } from "@/lib/run/logged";
@@ -16,7 +16,7 @@ const clock = (iso: string) => new Date(iso).toLocaleTimeString([], { hour: "2-d
 const day = (iso: string) => (new Date(iso).toDateString() === new Date().toDateString() ? "Today" : listDate(iso));
 const when = (iso: string) => `${day(iso)} ${clock(iso)}`;
 
-/** The note's runs as the note shows them: the chart and the table, sortable, two runs comparable. Draws only (RunsTable loads them); the landing's showcase draws the same. */
+/** The note's runs as the note shows them: the chart and the table, sortable, two runs comparable. Draws only (RunsTable loads them). */
 export function RunsView({ runs, cells, onGoToCell, onCode, onRemove, className = "mt-12" }: { runs: readonly ExperimentRun[]; cells: readonly CellRef[]; onGoToCell?: (id: string) => void; /** Opens the code a run ran. */ onCode?: (run: ExperimentRun) => void; onRemove?: (id: string) => void; className?: string }) {
   const [sortBy, setSortBy] = useState<string | null>(null);
   const [desc, setDesc] = useState(true);
@@ -156,7 +156,7 @@ function MetricChart({ runs, metric, options, onMetric, cellNo }: { runs: readon
   const axisLabel = (iso: string) => (sameDay ? clock(iso) : listDate(iso));
 
   return (
-    <figure className="card px-4 pb-3 pt-3.5 sm:px-5">
+    <figure className="card pb-3 pt-3.5">
       <figcaption className="flex flex-wrap items-center justify-between gap-2">
         <span className="text-[13px] text-muted">
           <span className="font-mono text-fg">{metric}</span> over {points.length} runs
@@ -184,7 +184,7 @@ function MetricChart({ runs, metric, options, onMetric, cellNo }: { runs: readon
         </svg>
         {/* Markers in HTML over the chart, so they stay round however wide the chart is. */}
         {points.map((p, i) => (
-          <span key={p.at} aria-hidden className={cn("pointer-events-none absolute size-2 -translate-x-1/2 -translate-y-1/2 rounded-full bg-fg ring-2 ring-[var(--raise)]", hover === i && "size-2.5")} style={{ left: `${(x(i) / W) * 100}%`, top: `${(y(p.value) / H) * 150}px` }} />
+          <span key={p.at} aria-hidden className={cn("pointer-events-none absolute size-2 -translate-x-1/2 -translate-y-1/2 rounded-full bg-fg ring-2 ring-bg", hover === i && "size-2.5")} style={{ left: `${(x(i) / W) * 100}%`, top: `${(y(p.value) / H) * 150}px` }} />
         ))}
         <span className="absolute right-0 top-0 font-mono text-[11px] tabular-nums text-faint">{formatLogged(hi)}</span>
         <span className="absolute bottom-[22px] right-0 font-mono text-[11px] tabular-nums text-faint">{formatLogged(lo)}</span>

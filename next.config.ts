@@ -43,9 +43,15 @@ const nextConfig: NextConfig = {
   poweredByHeader: false,
   // Server runs send the browser's capture module along with the code (and the import names for installing what's missing).
   outputFileTracingIncludes: {
+    // The landing shows part of the file its experiment ran.
+    "/": ["./scripts/tour/train.py"],
     "/api/machine": ["./src/lib/server/pv_machine.py"],
     "/api/run": ["./public/workers/pv_capture.py", "./public/workers/pypi-names.json"],
     "/api/runs": ["./public/workers/pv_capture.py", "./public/workers/pypi-names.json", "./src/lib/server/pv_job.py", "./src/lib/server/pv_own.py"],
+  },
+  // The examples were taken down; a link someone kept goes to the front page.
+  async redirects() {
+    return ["/examples", "/example", "/example/:path*"].map((source) => ({ source, destination: "/", permanent: false }));
   },
   async headers() {
     return [

@@ -13,8 +13,8 @@ export function ErrorScreen({ kind, onRetry }: { kind: keyof typeof SCREEN_TEXT;
     <Column>
       <TopBar />
       <main className="py-16">
-        <h1 className="text-2xl font-medium tracking-tight text-fg">{t.title}</h1>
-        <p className="mt-3 text-muted">{t.body}</p>
+        <h1 className="mighty text-[38px] leading-[0.95] text-fg lg:text-[56px]">{t.title}</h1>
+        <p className="mt-4 text-muted">{t.body}</p>
         <div className="mt-8 flex flex-wrap gap-3">
           {onRetry && <Button onClick={onRetry}>Try again</Button>}
           <ButtonLink href="/" variant={onRetry ? "neutral" : "primary"}>

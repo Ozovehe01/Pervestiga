@@ -116,8 +116,8 @@ export function SharedActions({
   );
 }
 
-/** Asks for a copy in the user's own account: a shared note by its link, or the sample note. */
-async function copyNote(what: { token: string } | { example: true }): Promise<{ id: string } | { error: string; signedOut: boolean }> {
+/** Asks for a copy in the user's own account: a shared note by its link. */
+async function copyNote(what: { token: string }): Promise<{ id: string } | { error: string; signedOut: boolean }> {
   try {
     const res = await fetch("/api/share/copy", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(what) });
     const data = (await res.json().catch(() => ({}))) as { id?: string; error?: string };
@@ -126,30 +126,6 @@ async function copyNote(what: { token: string } | { example: true }): Promise<{ 
   } catch (e) {
     return { error: userMessage(e, "copy_note"), signedOut: false };
   }
-}
-
-/** The sample note's copy (/example): signed out, it goes through sign-in and comes back. */
-export function CopyExample() {
-  const router = useRouter();
-  const [copying, setCopying] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  async function copy() {
-    setCopying(true);
-    setError(null);
-    const made = await copyNote({ example: true });
-    if ("id" in made) return router.push(notePath(made.id));
-    if (made.signedOut) return router.push(`/login?next=${encodeURIComponent("/example")}`);
-    setError(made.error);
-    setCopying(false);
-  }
-  return (
-    <div>
-      <Button variant="soft" size="sm" onClick={() => void copy()} loading={copying} className="h-10 px-3.5">
-        {copying ? "Copying…" : "Copy to my Pervestiga"}
-      </Button>
-      {error && <Notice compact className="mt-2" onDismiss={() => setError(null)}>{error}</Notice>}
-    </div>
-  );
 }
 
 /** Counts this view once per browser per day (after the page shows; previews and crawlers don't run it). */

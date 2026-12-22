@@ -97,18 +97,18 @@ function indentLevels(lines: string[], unit: number): number[] {
   return raw;
 }
 
-export function StaticCode({ code, language, label }: { code: string; language: string; label: string }) {
+export function StaticCode({ code, language, label, first = 1 }: { code: string; language: string; label: string; /** The number of its first line, for part of a file. */ first?: number }) {
   const lines = toLines(highlightSpans(code, language));
   const text = code.split("\n");
   const unit = Math.max(1, languageConfig(language).indent === "\t" ? 4 : languageConfig(language).indent.length);
   const levels = indentLevels(text.slice(0, lines.length), unit);
-  const gutter = `${Math.max(2, String(lines.length).length)}ch`;
+  const gutter = `${Math.max(2, String(lines.length + first - 1).length)}ch`;
   return (
     <pre aria-label={label} className="min-h-[72px] overflow-x-auto whitespace-pre py-3 font-mono text-[13.5px] leading-[1.65] text-fg">
       {lines.map((spans, n) => (
         <div key={n} className="flex">
           <span aria-hidden className="shrink-0 select-none pr-3 text-right text-[12px] tabular-nums text-faint" style={{ width: `calc(${gutter} + 0.75rem)` }}>
-            {n + 1}
+            {n + first}
           </span>
           <code
             className="min-w-0 pl-1"

@@ -63,7 +63,7 @@ const TINT = { dark: "#1d1d1d", light: "#dedcd9" } as const;
 
 describe("map colours (WCAG AA)", () => {
   const css = readFileSync(new URL("../src/app/globals.css", import.meta.url), "utf8");
-  const palette: Record<string, string> = { charcoal: BRAND.charcoal, ash: BRAND.ash };
+  const palette: Record<string, string> = { iron: BRAND.iron, frost: BRAND.frost };
   const at = css.indexOf(".light {");
   const block = { dark: css.slice(css.indexOf(":root"), at), light: css.slice(at, css.indexOf("}", at)) };
   const tokenIn = (theme: "dark" | "light", name: string) => {

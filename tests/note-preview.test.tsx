@@ -6,20 +6,19 @@ import { describe, expect, it } from "vitest";
 import { NotePreview } from "@/components/notes/note-preview";
 import { highlightSpans } from "@/components/code/static-code";
 import { FOLD_LINES, lineCount } from "@/lib/code/code-fold";
-import { sampleOutputPath } from "@/lib/web/paths";
 import { codeHash } from "@/lib/run/last-run";
 import { outputLabel } from "@/lib/run/outputs";
-import { SAMPLE_CELL_IDS, SAMPLE_NOTE, SAMPLE_OUTPUT_URLS, SAMPLE_OUTPUTS_BASE, SAMPLE_CELLS, SAMPLE_USED_GPU } from "@/lib/sample-note";
+import { SAMPLE_CELL_IDS, SAMPLE_NOTE, SAMPLE_OUTPUT_URLS, SAMPLE_OUTPUTS_BASE, SAMPLE_CELLS, SAMPLE_USED_GPU } from "./fixtures/sample-note";
+import recorded from "@/lib/tour/spirals.json";
 import { lastRun } from "@/lib/notes/schemas";
 
-const outputs = SAMPLE_CELLS.map((s, cell) => ({ urls: SAMPLE_OUTPUT_URLS[cell]!, hrefs: s.last_run!.outputs!.items.map((_, i) => sampleOutputPath(cell, i)) }));
+const outputs = SAMPLE_CELLS.map((s, cell) => ({ urls: SAMPLE_OUTPUT_URLS[cell]!, hrefs: s.last_run!.outputs!.items.map((_, i) => `/out/${cell}/${i}`) }));
 const html = renderToStaticMarkup(<NotePreview note={SAMPLE_NOTE} cells={SAMPLE_CELLS} outputs={outputs} />);
 const page = readFileSync(new URL("../src/app/page.tsx", import.meta.url), "utf8");
-const showcase = readFileSync(new URL("../src/components/app/showcase.tsx", import.meta.url), "utf8");
-const example = readFileSync(new URL("../src/app/example/page.tsx", import.meta.url), "utf8");
+const tour = readFileSync(new URL("../src/components/app/tour.tsx", import.meta.url), "utf8");
 const [balls, digits] = SAMPLE_CELLS;
 
-describe("landing note preview", () => {
+describe("a note shown read-only", () => {
   it("renders the title, outcome, body as markdown, both cells' code, notes and saved runs", () => {
     expect(html).toContain(SAMPLE_NOTE.title);
     expect(html).toContain(">Outcome<");
@@ -56,28 +55,22 @@ describe("landing note preview", () => {
     expect(html).toContain('data-part="outcome"');
   });
 
-  it("is marked as an example of the app, on the example page and its output pages", () => {
-    expect(example).toContain("<SampleNoteTag />");
-    expect(readFileSync(new URL("../src/components/notes/note-parts.tsx", import.meta.url), "utf8")).toContain(">Sample note</span>");
-    expect(page).not.toMatch(/read-only|preview of the app/i);
-    expect(page).toMatch(/<header[^>]*justify-between">\s*<Logo \/>\s*<nav aria-label="Site"[\s\S]*?<TextLink href="\/login" strong>Sign in/); // header: logo left; links, Sign in right
-    expect(readFileSync(new URL("../src/components/outputs/sample-output-viewer.tsx", import.meta.url), "utf8")).toContain("badge={<SampleNoteTag />}");
-  });
-
-  it("the landing shows the app itself: real screens captured from it, a tour of its parts", () => {
-    expect(page).not.toContain("/showcase/note-hero.webp"); // no app screenshot under the hero (user-asked 2026-12-12); the tour shows the app
-    expect(page.indexOf('id: "assistant"')).toBeLessThan(page.indexOf('id: "notes"')); // the tour starts with the Assistant, ends with the list
-    expect(page).toContain("<ScreenTour screens={SCREENS} />");
-    expect(existsSync(new URL("../public/showcase/note-hero.webp", import.meta.url))).toBe(true);
-    expect(existsSync(new URL("../public/showcase/note-hero-phone.webp", import.meta.url))).toBe(true);
-    expect(page).toContain("Screens from the app, with a sample account.");
-    for (const name of ["note", "note-assistant", "note-cell", "note-runs", "data", "figures", "map", "notes"])
-      for (const f of [name, `${name}-phone`]) expect(existsSync(new URL(`../public/showcase/${f}.webp`, import.meta.url)), f).toBe(true);
-    expect(readFileSync(new URL("../scripts/capture-showcase.mjs", import.meta.url), "utf8")).toContain("public/showcase/");
-    expect(showcase).toContain("setTimeout(() => setAt((i) => (i + 1) % screens.length), STEP_MS)"); // moves on by itself
-    expect(showcase).not.toMatch(/onMouseEnter|onFocus/); // and hovering or tapping doesn't stop it
-    expect(showcase).toContain("prefers-reduced-motion: reduce");
-    expect(page).not.toContain("bg-ok"); // no "New" badge with a dot
+  it("the landing's tour is the app's own parts and a real experiment: no pictures", () => {
+    expect(page).not.toMatch(/\.(webp|png|jpe?g)|next\/image/);
+    expect(page).toContain("<Tour code={");
+    expect(existsSync(new URL("../public/showcase", import.meta.url))).toBe(false);
+    for (const part of ["PlanList", "TerminalBlock", "AttemptRow", "RefereeReview"]) expect(tour).toContain(`<${part}`);
+    expect(tour).toContain("prefers-reduced-motion: reduce");
+    // The scores in the text are the recorded ones, and each is what the file printed.
+    const said = [...tour.matchAll(/score: (0\.\d+)/g)].map((m) => Number(m[1]));
+    expect(said).toEqual(recorded.attempts.map((a) => a.accuracy));
+    for (const a of recorded.attempts) {
+      expect(a.said).toBe(`right on ${(a.accuracy * 100).toFixed(1)}% of 1,000 new points`);
+      for (const f of a.fields) expect(f).toMatch(new RegExp(`^[0-9a-f]{${recorded.grid ** 2}}$`));
+    }
+    expect(recorded.attempts.at(-1)!.fields).toHaveLength(recorded.snaps.length);
+    expect(tour).toContain(recorded.attempts[0]!.said);
+    expect(readFileSync(new URL("../scripts/tour/train.py", import.meta.url), "utf8")).toContain("\nsizes, lr = [32, 32, 32], 0.01");
     expect(SAMPLE_USED_GPU).toEqual([false, true]);
   });
 
@@ -114,12 +107,11 @@ describe("landing note preview", () => {
     for (const piece of ["<CellHeader", "<RunOutputs", "<FoldedCode"]) expect(read("code/cell-block.tsx")).toContain(piece);
     expect(read("notes/note-preview.tsx")).toContain("<FoldedCode");
     expect(read("outputs/output-viewer.tsx")).toContain("<OutputView");
-    expect(read("outputs/sample-output-viewer.tsx")).toContain("<OutputView");
   });
 
   it("imports nothing that talks to the network", () => {
-    const files = ["notes/note-preview.tsx", "code/static-code.tsx", "notes/note-parts.tsx", "outputs/run-outputs.tsx", "outputs/output-view.tsx", "outputs/sample-output-viewer.tsx", "code/folded-code.tsx", "app/showcase.tsx"].map((f) => `../src/components/${f}`);
-    for (const f of [...files, "../src/lib/sample-note.ts", "../src/app/example/page.tsx", "../src/app/example/[cell]/out/[index]/page.tsx"])
+    const files = ["notes/note-preview.tsx", "code/static-code.tsx", "notes/note-parts.tsx", "outputs/run-outputs.tsx", "outputs/output-view.tsx", "code/folded-code.tsx", "app/tour.tsx", "app/net-figure.tsx"].map((f) => `../src/components/${f}`);
+    for (const f of files)
       expect(readFileSync(new URL(f, import.meta.url), "utf8"), f).not.toMatch(/supabase|lib\/data|output-store|server-client|runner/);
   });
 
@@ -130,29 +122,22 @@ describe("landing note preview", () => {
       expect(s.last_run!.where).toBe("server");
       expect(s.last_run!.outputs!.dir).toMatch(/^0{8}-0{4}-0{4}-0{4}-0{12}\//); // a placeholder, not the account's folder
     }
-    expect(readFileSync(new URL("../src/lib/sample-run.json", import.meta.url), "utf8")).not.toMatch(/53c7818c|(^|[\s"'(<])[\w.+-]+@[\w-]+(\.[\w-]+)*\.[a-z]{2,}(?![\w(])/i); // no account id, no email (decorators aren't)
+    expect(readFileSync(new URL("./fixtures/sample-run.json", import.meta.url), "utf8")).not.toMatch(/53c7818c|(^|[\s"'(<])[\w.+-]+@[\w-]+(\.[\w-]+)*\.[a-z]{2,}(?![\w(])/i); // no account id, no email (decorators aren't)
   });
 
-  it("bundles every output file, unchanged since it was copied (SHA256SUMS)", () => {
-    const sums = readFileSync(new URL("../public/sample-outputs/SHA256SUMS", import.meta.url), "utf8").trim().split("\n");
+  it("has every output file, unchanged since it was copied (SHA256SUMS)", () => {
+    const sums = readFileSync(new URL("./fixtures/sample-outputs/SHA256SUMS", import.meta.url), "utf8").trim().split("\n");
     const listed = new Map(sums.map((l) => l.split("  ").reverse() as [string, string]));
     const served: string[] = [];
     for (const [cell, urls] of SAMPLE_OUTPUT_URLS.entries())
       for (const [name, url] of Object.entries(urls)) {
         expect(url).toBe(`${SAMPLE_OUTPUTS_BASE}/${SAMPLE_CELL_IDS[cell]}/${name}`);
-        const path = new URL(`../public${url}`, import.meta.url);
+        const path = new URL(`./fixtures${url}`, import.meta.url);
         expect(existsSync(path), url).toBe(true);
         served.push(`${SAMPLE_CELL_IDS[cell]}/${name}`);
         expect(createHash("sha256").update(readFileSync(path)).digest("hex"), url).toBe(listed.get(`${SAMPLE_CELL_IDS[cell]}/${name}`));
       }
     expect(served.sort()).toEqual([...listed.keys()].sort());
-  });
-
-  it("its output pages and files are reachable signed out (middleware)", () => {
-    const mw = readFileSync(new URL("../src/middleware.ts", import.meta.url), "utf8");
-    expect(mw).toMatch(/OPEN_PATHS = \[[^\]]*"\/example"/); // the whole note and its outputs
-    expect(mw).toContain("|sample-outputs/|");
-    expect(sampleOutputPath(1, 0)).toBe("/example/1/out/0");
   });
 });
 

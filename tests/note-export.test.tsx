@@ -1,5 +1,5 @@
 // Exporting a whole note (lib/files/note-export.ts) for use anywhere: a Jupyter notebook, a web page
-// and Markdown with its files. Built here from the landing's real two-cell note and its real files;
+// and Markdown with its files. Built here from a real two-cell note and its real files;
 // scripts check the notebook with Jupyter's own validator (see the it-block's comment).
 import { readFileSync } from "node:fs";
 import { renderToStaticMarkup } from "react-dom/server";
@@ -7,11 +7,11 @@ import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
 import { describe, expect, it } from "vitest";
 import { cleanStream, runSummary, EXPORT_FORMATS, exportBaseName, notebookLanguage, plainLinks, toMarkdownZip, toNotebook, toWebPage, type ExportNote } from "@/lib/files/note-export";
-import { SAMPLE_CELL_IDS, SAMPLE_NOTE, SAMPLE_OUTPUT_URLS, SAMPLE_CELLS } from "@/lib/sample-note";
-import raw from "@/lib/sample-run.json" with { type: "json" };
+import { SAMPLE_CELL_IDS, SAMPLE_NOTE, SAMPLE_OUTPUT_URLS, SAMPLE_CELLS } from "./fixtures/sample-note";
+import raw from "./fixtures/sample-run.json" with { type: "json" };
 import type { LastRun } from "@/lib/notes/schemas";
 
-const files = (cell: number) => Object.fromEntries(Object.entries(SAMPLE_OUTPUT_URLS[cell]!).map(([name, url]) => [name, new Uint8Array(readFileSync(new URL(`../public${url}`, import.meta.url)))]));
+const files = (cell: number) => Object.fromEntries(Object.entries(SAMPLE_OUTPUT_URLS[cell]!).map(([name, url]) => [name, new Uint8Array(readFileSync(new URL(`./fixtures${url}`, import.meta.url)))]));
 export const SAMPLE_EXPORT: ExportNote = {
   title: SAMPLE_NOTE.title,
   body: SAMPLE_NOTE.notes + "\n\nSee [[Baseline run|9f000000-0000-4000-8000-0000000000e2]] and $a^2 + b^2$.",
@@ -114,6 +114,6 @@ describe("Export note in the app", () => {
   });
   it("the landing tells visitors a note can leave in standard formats", () => {
     const page = src("app/page.tsx");
-    expect(page).toContain("export it as a Jupyter notebook, web page or Markdown");
+    expect(page).toContain("Export as a Jupyter notebook, a web page or Markdown");
   });
 });

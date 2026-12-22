@@ -37,7 +37,7 @@ import { askIn, pickText, type UserAsk } from "@/lib/ai/ask";
 import { isLanguageId } from "@/lib/code/languages";
 import { StaticCode } from "../code/static-code";
 import { Actions, Composer, CopyAction, Finished, IconAction, ModelTrigger, AskPrompt, Reply, RoundButton, UserMessage, WorkingThoughts } from "./assistant-parts";
-import { IconCheck, IconChevron, IconStop, IconTrash, IconX, MoreMenu, Notice, Segmented } from "../ui";
+import { IconCheck, IconChevron, IconStop, IconTrash, IconX, MoreMenu, Notice, Segmented, Arc } from "../ui";
 import { machineHere } from "@/lib/machine-client";
 import { Terminal } from "./terminal";
 
@@ -571,10 +571,10 @@ export function AssistantPanel({ noteId, memoryHref = null, open, onClose, lates
   return (
     <>
       {!open && working && (
-        <div className="fixed inset-x-3 bottom-[max(env(safe-area-inset-bottom),12px)] z-30 mx-auto flex max-w-xl items-center gap-3 rounded-full border border-line bg-raise/95 py-1.5 pl-4 pr-1.5 shadow-float">
-          <span aria-hidden className="breathe size-2 shrink-0 rounded-full bg-fg" />
+        <div className="fixed inset-x-3 bottom-[max(env(safe-area-inset-bottom),12px)] z-30 mx-auto flex max-w-xl items-center gap-3 rounded-xl border border-line bg-raise/95 py-1.5 pl-4 pr-1.5 shadow-float">
+          <Arc className="size-3.5" />
           <button type="button" onClick={onOpen} className="min-w-0 flex-1 truncate text-left text-sm">
-            <span className="shimmer-text">{working.state.status === "working" ? working.state.doing : ""}</span>
+            <span>{working.state.status === "working" ? working.state.doing : ""}</span>
           </button>
           <RoundButton label="Stop" onClick={stop} tone="neutral">
             <IconStop className="size-4" />
@@ -605,7 +605,7 @@ export function AssistantPanel({ noteId, memoryHref = null, open, onClose, lates
             {...sheet.drag}
             className="flex h-6 w-full shrink-0 touch-none items-center justify-center rounded-t-3xl outline-none focus-visible:ring-2 focus-visible:ring-fg/40 sm:hidden"
           >
-            <span aria-hidden className="h-1 w-10 rounded-full bg-line" />
+            <span aria-hidden className="h-1 w-10 bg-line" />
           </button>
           <header {...sheet.drag} className="flex min-h-12 shrink-0 touch-none items-center gap-1 px-4 sm:min-h-14 sm:touch-auto">
             <h2 id="assistant-title" className="sr-only">

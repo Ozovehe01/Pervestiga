@@ -5,7 +5,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { plainOutput, shortFolder, type Machine, type TerminalJob } from "@/lib/ai/machine";
 import { cn } from "@/lib/ui/format";
-import { IconSend, IconStop, Notice, Spinner, TextButton } from "../ui";
+import { IconSend, IconStop, Notice, Arc, TextButton } from "../ui";
 import { CopyAction } from "./assistant-parts";
 
 /** How a command ended, in a word or two; nothing when it simply worked. */
@@ -25,7 +25,7 @@ export function TerminalBlock({ command, output, exit, status, live, cut, onStop
           <span aria-hidden className="select-none text-faint">$ </span>
           {command}
         </pre>
-        {live && <Spinner className="mt-0.5 size-3.5 shrink-0" />}
+        {live && <Arc className="mt-0.5 size-3.5 shrink-0" />}
         {said && <span className={cn("shrink-0", exit || said.startsWith("failed") ? "text-fail" : "text-faint")}>{said}</span>}
         {onStop && (
           <button type="button" onClick={onStop} className="-my-1 inline-flex min-h-8 shrink-0 items-center gap-1.5 rounded-md px-2 text-muted transition-colors hover:bg-tint hover:text-fg">
@@ -140,7 +140,7 @@ export function Terminal({ machine, busy }: { machine: Machine; busy: boolean })
   return (
     <>
       <div className="min-h-0 flex-1 space-y-4 overflow-y-auto px-4 py-4 [overscroll-behavior:contain]" role="log" aria-label="Terminal">
-        {jobs === null && !problem && <Spinner className="size-4" />}
+        {jobs === null && !problem && <Arc className="size-4" />}
         {jobs?.length === 0 && !sending && (
           <section aria-label="Start">
             <p className="text-[17px] font-medium leading-snug text-fg">A Linux computer for this note</p>

@@ -8,9 +8,11 @@ import { Markdown } from "../ui/markdown";
 /** A code cell's frame, in the note and in its read-only preview: a raised card. */
 // Generous inner padding and a steady gap between its parts (note, header, code, output), so a
 // cell reads as one calm block rather than a stack of controls.
-export const CELL_FRAME = "card mt-10 space-y-3 px-5 pb-5 pt-3 sm:px-7 sm:pb-6 sm:pt-4";
+export const CELL_FRAME = "mt-14 space-y-3 first:mt-4";
+/** The cells together, with room at the left for the line that joins them (ui/conductor.tsx). */
+export const CELLS_CLASS = "-ml-5 pl-8 lg:-ml-12 lg:pl-12";
 
-export const NOTE_TITLE_CLASS = "mt-10 block w-full font-display text-[30px] font-medium leading-tight tracking-[-0.012em] sm:text-[36px]";
+export const NOTE_TITLE_CLASS = "mt-10 block w-full mighty text-[30px] leading-tight sm:text-[36px]";
 
 /** The note's metadata rows (project, parent, outcome): small muted type. */
 export const NOTE_META_ROW_CLASS = "flex items-center gap-4 text-xs text-muted";
@@ -38,9 +40,4 @@ export function CellNoteText({ side, value, filename, index, notes }: { side: Ce
       <Markdown notes={notes}>{value}</Markdown>
     </section>
   );
-}
-
-/** Marks the landing's sample as an example (not site information, not the visitor's data). */
-export function SampleNoteTag() {
-  return <span className="font-mono text-[11px] leading-4 text-muted">Sample note</span>;
 }

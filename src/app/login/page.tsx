@@ -8,6 +8,7 @@ import { isValidUsername, looksLikeEmail, normalizeUsername, USERNAME_HINT } fro
 import { Button, Logo, Notice, TextButton, FIELD } from "@/components/ui";
 import { GoogleButton } from "@/components/account/google-button";
 import { userMessage, type ErrorAction } from "@/lib/ui/user-message";
+import { Strike } from "@/components/ui/strike";
 
 const email = z.email("Enter a valid email.");
 const password = z.string().min(8, "Password needs at least 8 characters.");
@@ -119,7 +120,7 @@ function LoginForm() {
           <Notice tone="info">Your account and everything in it were deleted.</Notice>
         </div>
       )}
-      <h1 className="mb-6 text-[28px] font-medium leading-tight tracking-tight">{signin ? "Sign in" : "Create account"}</h1>
+      <h1 data-stands className="mb-7 mighty text-[38px] leading-none">{signin ? "Sign in" : "Create account"}</h1>
       <GoogleButton
         disabled={loading}
         onFallback={google}
@@ -198,11 +199,12 @@ function LoginForm() {
 
 export default function LoginPage() {
   return (
-    <div className="mx-auto w-full max-w-[440px] px-5">
-      <header className="flex h-16 items-center">
-        <Logo />
+    <div className="relative isolate min-h-dvh overflow-x-clip px-5">
+      <Strike at={0.9} seed={4} spread={0.42} />
+      <header className="mx-auto flex h-16 w-full max-w-[1400px] items-center lg:px-5">
+        <span data-insulator><Logo /></span>
       </header>
-      <main className="pt-[8vh]">
+      <main data-insulator className="mx-auto w-full max-w-[400px] pt-[8vh]">
         <Suspense>
           <LoginForm />
         </Suspense>

@@ -26,7 +26,7 @@ function Invitation({ n }: { n: Shared }) {
     }
   }
   return (
-    <li className="card px-4 py-3.5">
+    <li className="card py-3.5">
       <p className="text-[14px] leading-snug text-muted">
         <span className="text-fg">{n.author ? `@${n.author}` : "Someone"}</span> shared{" "}
         <Link href={sharePath(n.token)} className="text-fg underline decoration-line underline-offset-4 hover:decoration-fg">{displayTitle(n.title)}</Link> with you

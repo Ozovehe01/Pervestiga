@@ -1,5 +1,4 @@
-// One visual on Figures: the picture on white, its title, and where it came from. Presentational, so
-// the landing's showcase draws the very same card.
+// One visual on Figures: the picture on white, its title, and where it came from. Presentational.
 import Link from "next/link";
 
 export function FigureCard({ href, src, alt, title, sub, meta }: { href: string; src?: string; alt: string; title: string; sub: string; meta?: string }) {

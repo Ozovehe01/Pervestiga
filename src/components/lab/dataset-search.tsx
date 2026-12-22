@@ -6,7 +6,7 @@ import { useEffect, useState } from "react";
 import { DATA_FILE_MAX } from "@/lib/data/datasets";
 import { addFoundFile, datasetFiles, searchDatasets, SOURCE_NAMES, type FoundDataset, type FoundFile, type SourceId } from "@/lib/data/dataset-search";
 import { DatasetRow, PlatformChip } from "./dataset-results";
-import { Button, FIELD, IconSearch, Notice, Spinner } from "../ui";
+import { Button, FIELD, IconSearch, Notice, Arc } from "../ui";
 
 const mb = (b: number) => (b >= 1048576 ? `${(b / 1048576).toFixed(b >= 10 * 1048576 ? 0 : 1)} MB` : b >= 1024 ? `${Math.round(b / 1024)} KB` : `${b} B`);
 const PLATFORMS = Object.values(SOURCE_NAMES);
@@ -67,7 +67,7 @@ export function DatasetSearch({ onAdded }: { onAdded?: () => void }) {
 
       {state.phase === "searching" && (
         <p className="mt-5 flex items-center gap-2 text-sm text-muted">
-          <Spinner className="size-4" /> Searching {PLATFORMS.length} platforms…
+          <Arc className="size-4" /> Searching {PLATFORMS.length} platforms…
         </p>
       )}
       {state.phase === "error" && <Notice className="mt-4">{state.error}</Notice>}
@@ -150,7 +150,7 @@ function DatasetFiles({ dataset, onAdded }: { dataset: FoundDataset; onAdded?: (
     <div className="border-t border-line bg-tint/30 px-4 py-3 sm:px-5">
       {files === null && error === null && (
         <p className="flex items-center gap-2 text-xs text-muted">
-          <Spinner className="size-3.5" /> Reading its files…
+          <Arc className="size-3.5" /> Reading its files…
         </p>
       )}
       {error && <p className="text-xs text-muted">{error}</p>}

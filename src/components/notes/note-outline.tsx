@@ -58,12 +58,12 @@ export function NoteOutline({ body, cells, onGo }: { body: string; cells: readon
         <Items items={items} onCell={onGo} />
       </nav>
       {/* Narrower: folded, above the cells. */}
-      <details className="group mb-4 rounded-xl bg-raise min-[1600px]:hidden">
-        <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between px-4 text-sm text-muted [&::-webkit-details-marker]:hidden">
+      <details className="group mb-4 min-[1600px]:hidden">
+        <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between text-sm text-muted [&::-webkit-details-marker]:hidden">
           Contents
           <IconChevron className="size-4 rotate-90 text-faint transition-transform group-open:-rotate-90" />
         </summary>
-        <nav aria-label="Contents" className="px-2 pb-2">
+        <nav aria-label="Contents" className="-mx-2 pb-2">
           <Items items={items} onCell={onGo} />
         </nav>
       </details>

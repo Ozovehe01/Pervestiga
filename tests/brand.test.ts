@@ -2,17 +2,16 @@ import { describe, expect, it } from "vitest";
 import { BRAND, MARK, logoSvg } from "@/lib/ui/brand";
 
 describe("logoSvg", () => {
-  it("draws ash glyphs on a rounded charcoal square, nothing else", () => {
+  it("draws the mark in frost on an iron square, nothing else", () => {
     const svg = logoSvg();
     expect(svg.startsWith("<svg")).toBe(true);
-    expect(svg).toContain(`rx="${MARK.radius}" fill="${BRAND.charcoal}"`);
-    for (const d of [...MARK.paths, ...MARK.fills]) expect(svg).toContain(`d="${d}"`);
-    expect(svg.match(new RegExp(`stroke="${BRAND.ash}"`, "g"))).toHaveLength(MARK.paths.length);
+    expect(svg).toContain(`rx="${MARK.radius}" fill="${BRAND.iron}"`);
+    expect(svg).toContain(`<path d="${MARK.path}" fill="${BRAND.frost}"/>`);
     const colours = new Set(svg.match(/#[0-9a-f]{6}/gi));
-    expect(colours).toEqual(new Set([BRAND.charcoal, BRAND.ash])); // monochrome
+    expect(colours).toEqual(new Set([BRAND.iron, BRAND.frost])); // monochrome
   });
 
-  it("uses a full-bleed square and shrinks the glyphs for maskable icons", () => {
+  it("uses a full-bleed square and shrinks the mark for maskable icons", () => {
     const svg = logoSvg({ padding: 0.12 });
     expect(svg).not.toContain("rx=");
     expect(svg).toContain("scale(0.76)");

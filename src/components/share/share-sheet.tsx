@@ -10,7 +10,7 @@ import { copyText } from "@/lib/ui/copy";
 import { userMessage } from "@/lib/ui/user-message";
 import { endOfDay, expiryText, localDay, sharePath } from "@/lib/share/share";
 import { inviteToShare, removeFromShare, resetShare, startSharing, stopSharing, updateShare, useShare, useSharePeople, type ShareOptions } from "@/lib/data/shares";
-import { Button, IconCheck, IconChevron, IconGlobe, IconLink, IconLock, IconX, Notice, Spinner } from "../ui";
+import { Button, IconCheck, IconChevron, IconGlobe, IconLink, IconLock, IconX, Notice, Arc } from "../ui";
 
 export type ShareSheetHandle = { open: () => void };
 
@@ -53,7 +53,7 @@ function Toggle({ label, on, disabled, onChange, hint }: { label: string; on: bo
         {label}
         {hint && <span className="block text-xs text-faint">{hint}</span>}
       </span>
-      <span aria-hidden className={cn("inline-flex h-5 w-9 shrink-0 items-center rounded-full p-0.5 transition-colors", on ? "bg-fg" : "bg-line")}>
+      <span aria-hidden className={cn("inline-flex h-5 w-9 shrink-0 items-center rounded-lg p-0.5 transition-colors", on ? "bg-fg" : "bg-line")}>
         <span className={cn("size-4 rounded-full bg-bg transition-transform", on && "translate-x-4")} />
       </span>
     </button>
@@ -157,7 +157,7 @@ export const ShareSheet = forwardRef<ShareSheetHandle, { noteId: string; title: 
 
       <div className="max-h-[72dvh] overflow-y-auto px-5 pb-4">
         {isLoading ? (
-          <p className="flex items-center gap-2 py-6 text-sm text-muted"><Spinner className="size-4" /> Loading…</p>
+          <p className="flex items-center gap-2 py-6 text-sm text-muted"><Arc className="size-4" /> Loading…</p>
         ) : loadError && !row ? (
           <Notice className="mt-3" actions={[{ label: "Try again", onClick: () => void mutate() }]}>{userMessage(loadError, "share")}</Notice>
         ) : (
@@ -206,7 +206,7 @@ export const ShareSheet = forwardRef<ShareSheetHandle, { noteId: string; title: 
                     aria-label={`Remove @${p.username ?? "them"}`}
                     className="-mr-2 flex size-9 items-center justify-center rounded-lg text-faint hover:bg-tint hover:text-fg disabled:opacity-40"
                   >
-                    {busy === `remove-${p.user_id}` ? <Spinner className="size-3.5" /> : <IconX className="size-3.5" />}
+                    {busy === `remove-${p.user_id}` ? <Arc className="size-3.5" /> : <IconX className="size-3.5" />}
                   </button>
                 </li>
               ))}

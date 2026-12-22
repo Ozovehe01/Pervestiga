@@ -24,7 +24,7 @@ export default async function Image({ params }: { params: Promise<{ token: strin
   const logo = `data:image/svg+xml;base64,${Buffer.from(logoSvg({ padding: 0.18 })).toString("base64")}`;
   return new ImageResponse(
     (
-      <div style={{ width: "100%", height: "100%", display: "flex", flexDirection: "column", justifyContent: "space-between", background: BRAND.charcoal, color: BRAND.ash, padding: 72, fontFamily: "sans-serif" }}>
+      <div style={{ width: "100%", height: "100%", display: "flex", flexDirection: "column", justifyContent: "space-between", background: BRAND.iron, color: BRAND.frost, padding: 72, fontFamily: "sans-serif" }}>
         <div style={{ display: "flex", alignItems: "center", gap: 18, fontSize: 30, opacity: 0.85 }}>
           <img src={logo} width={56} height={56} alt="" style={{ borderRadius: 12 }} />
           <span>{APP_NAME}</span>
@@ -35,7 +35,7 @@ export default async function Image({ params }: { params: Promise<{ token: strin
           {line && <div style={{ fontSize: 30, lineHeight: 1.35, opacity: 0.7, display: "flex" }}>{line}</div>}
         </div>
         <div style={{ display: "flex", gap: 24, fontSize: 28, opacity: 0.8 }}>
-          {outcome && <span style={{ border: `2px solid ${BRAND.ash}55`, borderRadius: 999, padding: "6px 20px" }}>{outcome}</span>}
+          {outcome && <span style={{ border: `2px solid ${BRAND.frost}55`, borderRadius: 999, padding: "6px 20px" }}>{outcome}</span>}
           {by && <span style={{ padding: "8px 0" }}>{by}</span>}
         </div>
       </div>

@@ -8,7 +8,7 @@ import { useFigures } from "@/lib/data/figures";
 import { useNoteIndex, useProjects } from "@/lib/data";
 import type { FigureKind } from "@/lib/run/figures";
 import { displayTitle, listDate } from "@/lib/ui/format";
-import { Column, IconSearch, Notice, Segmented, TopBar, Working } from "../ui";
+import { Column, IconSearch, Notice, Segmented, TopBar, Working, PAGE_TITLE } from "../ui";
 
 const KINDS: { value: FigureKind | "all"; label: string }[] = [
   { value: "all", label: "All" },
@@ -34,7 +34,7 @@ export function Figures() {
     <Column className="pb-20 xl:max-w-[1120px]">
       <TopBar right={<AccountLink />} />
       <header className="mt-2 lg:mt-8">
-        <h1 className="text-[34px] font-normal leading-none tracking-[-0.02em] lg:text-[40px]">Figures</h1>
+        <h1 className={PAGE_TITLE}>Figures</h1>
         <p className="mt-2.5 text-sm text-muted">
           {data ? `${shown.length} ${shown.length === 1 ? "visual" : "visuals"} from your experiments' latest runs` : "Every plot, chart and animation your runs made"}
         </p>

@@ -8,7 +8,7 @@ import "./globals.css";
 export default function GlobalError({ error, reset }: { error: Error & { digest?: string }; reset: () => void }) {
   useEffect(() => console.error("[pervestiga] app crashed", error), [error]);
   return (
-    <html lang="en" style={{ "--charcoal": BRAND.charcoal, "--ash": BRAND.ash } as React.CSSProperties}>
+    <html lang="en" style={{ "--iron": BRAND.iron, "--frost": BRAND.frost } as React.CSSProperties}>
       <body className="min-h-dvh font-sans text-[15px] leading-normal antialiased">
         <ErrorScreen kind="crash" onRetry={reset} />
       </body>

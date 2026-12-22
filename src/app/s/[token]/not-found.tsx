@@ -10,7 +10,7 @@ export default function SharedLinkNotFound() {
     <Column>
       <TopBar />
       <main className="py-16">
-        <h1 className="text-2xl font-medium tracking-tight text-fg">This link isn’t active</h1>
+        <h1 className="mighty text-[38px] leading-[0.95] text-fg lg:text-[56px]">This link isn’t active</h1>
         <p className="mt-3 max-w-prose text-muted">The note’s owner may have stopped sharing it, made a new link, or set this one to end. Ask them for a new link.</p>
         <div className="mt-8">
           <ButtonLink href="/">Go to Pervestiga</ButtonLink>

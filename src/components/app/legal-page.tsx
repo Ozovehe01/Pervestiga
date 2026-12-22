@@ -18,16 +18,15 @@ export function LegalPage({ title, updated, lead, path, children }: { title: str
     <div className="mx-auto w-full max-w-[680px] px-5">
       <header className="flex h-16 items-center justify-between">
         <Logo />
-        {/* The same way around as the front page: the examples, the guide, sign in. */}
+        {/* The same way around as the front page: the guide, sign in. */}
         <nav aria-label="Site" className="flex items-center gap-5">
-          <TextLink href="/examples">Examples</TextLink>
-          {path !== "/guide" && <TextLink href="/guide" className="max-sm:hidden">Guide</TextLink>}
+          {path !== "/guide" && <TextLink href="/guide">Guide</TextLink>}
           <TextLink href="/login" strong>Sign in</TextLink>
         </nav>
       </header>
       <OpenFromHash />
       <main>
-        <h1 className="mt-6 text-[40px] font-normal leading-tight tracking-[-0.02em]">{title}</h1>
+        <h1 className="mt-6 mighty text-[38px] leading-[0.95] lg:text-[56px]">{title}</h1>
         {lead && <p className="mt-4 text-[17px] leading-relaxed text-fg/90">{lead}</p>}
         {updated && <p className="mt-3 text-xs text-faint">Updated {updated}</p>}
         <ReadingTools />
@@ -92,7 +91,7 @@ function Heading({ level, title }: { level: 2 | 3; title: string }) {
   const id = slug(title);
   const Tag = level === 2 ? "h2" : "h3";
   return (
-    <Tag id={id} className={`group relative scroll-mt-6 ${level === 2 ? "font-display text-[26px] font-normal leading-tight tracking-[-0.01em]" : "text-[17px] font-medium leading-snug text-fg"}`}>
+    <Tag id={id} className={`group relative scroll-mt-6 ${level === 2 ? "mighty text-[26px] leading-tight" : "text-[17px] leading-snug text-fg"}`}>
       <a href={`#${id}`} aria-label={`Link to ${title}`} className="absolute -left-5 top-0 hidden text-faint no-underline opacity-0 transition-opacity hover:text-fg group-hover:opacity-100 focus-visible:opacity-100 sm:block">
         #
       </a>

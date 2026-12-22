@@ -1,23 +1,24 @@
 // The app's sidebar contents: the logo, New note, the main places, the projects and the account card.
-// Presentational (AppShell supplies the data), so the landing's showcase draws the very same sidebar.
+// Presentational (AppShell supplies the data).
 import { useState } from "react";
 import Link from "next/link";
 import { cn } from "@/lib/ui/format";
-import { Button, IconCube, IconDatabase, IconFolder, IconImage, IconMap, IconNote, IconPlus, Logo, Notice } from "../ui";
+import { Button, IconCube, IconDatabase, IconFolder, IconImage, IconMap, IconNote, IconPlus, Logo, Notice, Struck } from "../ui";
 
-const item = "flex min-h-10 items-center gap-3 rounded-md px-3 text-sm transition-colors";
+const item = "relative flex min-h-10 items-center gap-3 rounded-md px-3 text-sm transition-colors";
 // The sidebar recedes: dim until hovered or current, so the note leads (Linear's refresh).
-const tone = (on: boolean) => (on ? "bg-raise font-medium text-fg" : "text-faint hover:bg-tint/60 hover:text-fg");
+const tone = (on: boolean) => (on ? "font-medium text-fg" : "text-faint hover:bg-tint/60 hover:text-fg");
 
 function NavLink({ href, on, children }: { href: string; on: boolean; children: React.ReactNode }) {
   return (
     <Link href={href} aria-current={on ? "page" : undefined} className={cn(item, tone(on))}>
+      {on && <Struck from="left" />}
       {children}
     </Link>
   );
 }
 
-/** What the sidebar holds: the logo, New note, the main places, the projects and the account card. Drawn here and by the landing's showcase. */
+/** What the sidebar holds: the logo, New note, the main places, the projects and the account card. */
 export function SidebarBody({ path, projects, projectId, username, onNewNote, onCreateProject, busy = false, error = null, onDismissError }: {
   path: string;
   projects: readonly { id: string; name: string }[];
@@ -112,8 +113,9 @@ export function SidebarBody({ path, projects, projectId, username, onNewNote, on
           )}
         </nav>
         <div className="mb-2 border-t border-line pt-2">
-          <Link href="/settings" aria-current={path.startsWith("/settings") ? "page" : undefined} className={cn("flex items-center gap-3 rounded-lg px-2.5 py-2 text-xs leading-relaxed transition-colors hover:bg-tint/60", path.startsWith("/settings") && "bg-tint")}>
-            <span aria-hidden className="flex size-8 shrink-0 items-center justify-center rounded-full border border-line bg-raise font-display text-[15px] text-fg">{username.slice(0, 1).toUpperCase()}</span>
+          <Link href="/settings" aria-current={path.startsWith("/settings") ? "page" : undefined} className={cn("relative flex items-center gap-3 rounded-lg px-2.5 py-2 text-xs leading-relaxed transition-colors hover:bg-tint/60")}>
+            {path.startsWith("/settings") && <Struck from="left" />}
+            <span aria-hidden className="flex size-8 shrink-0 items-center justify-center rounded-full border border-line bg-raise mighty text-[15px] text-fg">{username.slice(0, 1).toUpperCase()}</span>
             <span className="min-w-0">
               <span className="block truncate text-[13px] text-fg">@{username}</span>
               <span className="block text-muted">Settings and usage</span>

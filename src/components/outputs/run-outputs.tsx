@@ -38,7 +38,7 @@ export function TablePreview({ table, rows = INLINE_ROWS }: { table: TableOutput
           </tbody>
         </table>
       </div>
-      <div aria-hidden className="pointer-events-none absolute inset-y-0 right-0 w-6 bg-gradient-to-l from-raise to-transparent" />
+      <div aria-hidden className="pointer-events-none absolute inset-y-0 right-0 w-6 bg-gradient-to-l from-bg to-transparent" />
       {table.total_rows > shown.length && (
         <p className="py-1 font-mono text-xs text-faint">
           {shown.length} of {table.total_rows} rows

@@ -41,7 +41,7 @@ export function RunPlaceDialog({ language, code, onDevice, onChange, onClose, on
   return (
     <dialog ref={dialog} aria-labelledby="run-place-title" onClose={onClose} onClick={(e) => e.target === dialog.current && dialog.current.close()} className="m-auto max-h-[85dvh] w-[min(30rem,calc(100vw-2rem))] flex-col overflow-hidden rounded-2xl border border-line bg-bg p-0 text-fg shadow-float backdrop:bg-black/60 open:flex">
       <div className="min-h-0 flex-1 overflow-y-auto p-5">
-        <h2 id="run-place-title" className="font-display text-[22px] leading-tight">Where it runs</h2>
+        <h2 id="run-place-title" className="mighty text-[22px] leading-tight">Where it runs</h2>
         {came && <p role="status" className="mt-2 text-sm text-muted">{came}</p>}
         <div role="radiogroup" aria-labelledby="run-place-title" className="mt-3 space-y-2">
           {choices.map((c) => (

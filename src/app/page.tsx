@@ -1,34 +1,35 @@
-import Image from "next/image";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import Link from "next/link";
 import { NoteList } from "@/components/notes/note-list";
 import { SiteFooter } from "@/components/app/site-footer";
-import { ScreenTour, type TourScreen } from "@/components/app/showcase";
+import { Strike } from "@/components/ui/strike";
+import { Tour } from "@/components/app/tour";
+import { StaticCode } from "@/components/code/static-code";
 import { ButtonLink, IconDownload, Logo, TextLink } from "@/components/ui";
-import { AI, AI_MODEL_NAMES, ANDROID_APK_URL, GPU_RUNS } from "@/config/app";
-import { EXAMPLES } from "@/lib/examples";
+import { AI, ANDROID_APK_URL, GPU_RUNS } from "@/config/app";
 import { redirect } from "next/navigation";
 import { AppShell } from "@/components/app/app-shell";
 import { currentAccount, isSignedIn } from "@/lib/server/account";
 
-// Three examples whose pictures are figures, for the landing; the rest are on /examples.
-const FEATURED = ["t07", "t03", "t09"].flatMap((id) => EXAMPLES.filter((e) => e.id === id && e.image));
-
-const shot = (name: string): Pick<TourScreen, "desktop" | "phone"> => ({ desktop: `/showcase/${name}.webp`, phone: `/showcase/${name}-phone.webp` });
-
-/** The tour: the app's real screens (public/showcase/, scripts/capture-showcase.mjs), one per part of it. */
-const SCREENS: readonly TourScreen[] = [
-  { id: "assistant", label: "Assistant", title: "An assistant in every note", text: `Ask in words. It writes cells, runs them, reads the error when one fails and fixes the cause, finds real data and papers, and writes up the result. It keeps going if you leave the page, and Undo takes all of it back. ${Object.values(AI_MODEL_NAMES).join(" or ")}, chosen under the chat box.`, ...shot("note-assistant") },
-  { id: "run", label: "Run", title: "Code, run and result together", text: "Python and R run in your browser. C, C++, Fortran, Julia, MATLAB and anything heavier go to a server, with a GPU when Python needs one, and keep going after you close the tab. Every table and figure is kept with the run, and so is the exact code.", ...shot("note-cell") },
-  { id: "runs", label: "Experiment tracking", title: "Every run, side by side", text: "End a cell with log(accuracy=acc, lr=lr) and each run joins the note's Runs table and chart. Tick two to see what changed, or follow a whole line of attempts as a tree.", ...shot("note-runs") },
-  { id: "models", label: "Models", title: "Find a model, train it, ship it", text: "Search Hugging Face and get a model into your lab. Train it in a cell and watch the loss fall as it runs. Try it with a prompt, then download it or push it to your Hugging Face.", ...shot("models") },
-  { id: "data", label: "Data", title: "Real data from five platforms", text: "Search Hugging Face, Zenodo, OpenML, Harvard Dataverse and figshare at once, upload a file, or add one by its address. Any cell opens it by name; save_data() keeps what a cell downloads.", ...shot("data") },
-  { id: "figures", label: "Figures", title: "Every figure in one place", text: "Plots, charts and animations from all your notes, searchable. Each opens at its cell and downloads as PNG, JPG, WebP, SVG or PDF.", ...shot("figures") },
-  { id: "map", label: "Research map", title: "See how your work connects", text: "Links, sub-notes and new attempts, drawn as a map. Green dots worked, red ones failed, hollow ones aren't marked yet.", ...shot("map") },
-  { id: "notes", label: "Notes", title: "One note per experiment", text: "Projects, pinned notes and search across titles, notes and code. Share a note by username or link, export it as a Jupyter notebook, web page or Markdown, and open the same notes on Android, offline too.", ...shot("notes") },
+/** What else is in the app, after the tour's one experiment. */
+const REST: readonly { name: string; text: string }[] = [
+  { name: "Runs", text: "End a cell with log(accuracy=acc) and every run joins a table and a chart. Tick two to see what changed." },
+  { name: "Research map", text: "Notes, sub-notes and attempts drawn as one map, by what led to what." },
+  { name: "Figures", text: "Every plot from every note, searchable. Save one as PNG, JPG, WebP, SVG or PDF." },
+  { name: "Data", text: "Search Hugging Face, Zenodo, OpenML, Harvard Dataverse and figshare at once. A cell opens what you keep by its name." },
+  { name: "Models", text: "Find a model on Hugging Face, train it, try it with a prompt, and push it back." },
+  { name: "Languages", text: "Python and R in the browser. C, C++, Fortran, Julia and MATLAB on a server." },
+  { name: "Sharing", text: "Share by username or link, with or without the code. Export as a Jupyter notebook, a web page or Markdown." },
+  { name: "Android", text: "The same notes in a real Android app, offline too. It can work in a folder on your phone." },
 ];
 
-// Home: the list for signed-in users; for everyone else, the product: a promise, the app itself (real
-// screens, not mock-ups), a tour of its parts, and one way to start.
+const TRAIN = readFileSync(join(process.cwd(), "scripts/tour/train.py"), "utf8").trimEnd().split("\n");
+/** The file from where the attempt is set: what each one changes, and what it prints. */
+const FIRST = TRAIN.findIndex((l) => l.startsWith("sizes, lr"));
+
+// Home: the list for signed-in users; for everyone else, the product: a promise, one experiment followed
+// through the app's own parts (components/app/tour.tsx), what else there is, and one way to start.
 export default async function Home() {
   if (await isSignedIn()) {
     // The signed-in home is the app: in its frame (the sidebar, the phone's tab bar, the account), as
@@ -44,80 +45,70 @@ export default async function Home() {
   }
   return (
     <div className="overflow-x-clip">
-      <div className="mx-auto w-full max-w-[1240px] px-5 lg:px-10">
-        <header className="flex h-16 items-center justify-between">
-          <Logo />
-          <nav aria-label="Site" className="flex items-center gap-5">
-            <TextLink href="#tour" className="max-sm:hidden">Tour</TextLink>
-            <TextLink href="/examples">Examples</TextLink>
-            <TextLink href="/guide" className="max-sm:hidden">Guide</TextLink>
-            <TextLink href="/android" className="max-sm:hidden">Android</TextLink>
-            <TextLink href="/login" strong>Sign in</TextLink>
-          </nav>
-        </header>
-
-        <main>
-          <section className="mx-auto max-w-[820px] pt-10 text-center lg:pt-16">
-            <h1 className="font-display text-[40px] font-normal leading-[1.04] tracking-[-0.022em] sm:text-[52px] lg:text-[64px]">
-              Run the experiment.
+      {/* The first screen is one strike: it comes down past the words and leaves its mark around them. */}
+      <div className="relative isolate">
+        <Strike />
+        <div className="mx-auto w-full max-w-[1400px] px-5 lg:px-10">
+          <header className="flex h-16 items-center justify-between">
+            <span data-insulator>
+              <Logo />
+            </span>
+            <nav aria-label="Site" data-insulator className="flex items-center gap-5">
+              <TextLink href="#tour" className="max-sm:hidden">Tour</TextLink>
+              <TextLink href="/guide">Guide</TextLink>
+              <TextLink href="/android" className="max-sm:hidden">Android</TextLink>
+              <TextLink href="/login" strong>Sign in</TextLink>
+            </nav>
+          </header>
+          <section className="pb-20 pt-[clamp(3rem,8vh,7rem)] lg:pb-28">
+            <h1 data-insulator data-stands className="mighty text-[clamp(3rem,min(10.2vw,14.6vh),9.25rem)] leading-[0.9] tracking-[-0.05em]">
+              Run the
               <br />
-              <span className="text-muted">Keep what happened.</span>
+              experiment.
+              <br />
+              Keep what
+              <br />
+              happened.
             </h1>
-            <p className="mx-auto mt-5 max-w-[38rem] text-[16px] leading-relaxed text-muted lg:text-[18px]">
+            <p data-insulator className="mt-10 max-w-[33rem] text-[17px] leading-relaxed text-muted lg:text-[19px]">
               Write what you expect, run your code in the browser or on a GPU, and keep every run, figure and result in one note. Ask the Assistant to do the work, and the Referee reviews it.
             </p>
-            <nav aria-label="Account" className="mt-8 flex flex-col items-stretch justify-center gap-3 sm:flex-row sm:items-center">
-              <ButtonLink href="/login?mode=signup" className="sm:w-auto">Start free</ButtonLink>
+            <nav aria-label="Account" data-insulator className="mt-9 flex flex-col items-stretch gap-3 sm:w-fit sm:flex-row sm:items-center">
+              <ButtonLink href="/login?mode=signup">Start free</ButtonLink>
               {/* Always the newest build (ANDROID_APK_URL). */}
-              <ButtonLink href={ANDROID_APK_URL} download variant="soft" className="sm:w-auto">
+              <ButtonLink href={ANDROID_APK_URL} download variant="soft">
                 <IconDownload className="size-[18px]" />
                 Download for Android
               </ButtonLink>
             </nav>
-            <p className="mt-4 text-[13px] text-faint">No card. {AI.perDay} AI requests and {GPU_RUNS.perDay} GPU runs a day. <Link href="/android" className="underline underline-offset-4 hover:text-muted">How to install on Android</Link></p>
+            <p data-insulator className="mt-5 text-[13px] text-faint sm:w-fit">No card. {AI.perDay} AI requests and {GPU_RUNS.perDay} GPU runs a day. <Link href="/android" className="underline underline-offset-4 hover:text-muted">How to install on Android</Link></p>
+          </section>
+        </div>
+      </div>
+
+      <div className="mx-auto w-full max-w-[1400px] px-5 lg:px-10">
+        <main>
+          <section id="tour" aria-labelledby="tour-title" className="scroll-mt-8 pt-16 lg:pt-24">
+            <h2 id="tour-title" className="sr-only">One experiment, from the question to the result</h2>
+            <Tour code={<StaticCode code={TRAIN.slice(FIRST).join("\n")} first={FIRST + 1} language="python" label="train.py, from where the attempt is set" />} />
+            <p className="mt-2 pl-9 text-[13px] leading-relaxed text-faint lg:pl-20">The code, the scores and the training are from a real run. The conversation was written for this page.</p>
           </section>
 
-          <section id="tour" aria-labelledby="tour-title" className="scroll-mt-8 pt-24 lg:pt-32">
-            <div className="max-w-[44rem]">
-              <p className="eyebrow">Tour</p>
-              <h2 id="tour-title" className="mt-3 font-display text-[32px] font-normal leading-[1.08] tracking-[-0.02em] lg:text-[44px]">Everything an experiment needs, in one note.</h2>
-            </div>
-            <div className="mt-10">
-              <ScreenTour screens={SCREENS} />
-            </div>
-            <p className="mt-8 text-[12.5px] text-faint">Screens from the app, with a sample account.</p>
-          </section>
-
-          <section id="examples" aria-labelledby="examples-title" className="scroll-mt-8 pt-24 lg:pt-32">
-            <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
-              <div className="max-w-[44rem]">
-                <p className="eyebrow">Examples</p>
-                <h2 id="examples-title" className="mt-3 font-display text-[32px] font-normal leading-[1.08] tracking-[-0.02em] lg:text-[44px]">Real experiments, open to read.</h2>
-                <p className="mt-4 text-[15px] leading-relaxed text-muted lg:text-[16px]">Worked through by the Assistant, checked by the Referee against published results.</p>
-              </div>
-              <TextLink href="/examples" strong className="shrink-0">All {EXAMPLES.length} examples →</TextLink>
-            </div>
-            <ul className="mt-10 grid gap-6 sm:grid-cols-3">
-              {FEATURED.map((e) => (
-                <li key={e.id}>
-                  <Link href={`/s/${e.token}`} className="group block overflow-hidden rounded-2xl border border-line transition-shadow hover:shadow-float focus-visible:shadow-float">
-                    <div className="aspect-[16/9] overflow-hidden border-b border-line">
-                      <Image src={e.image!} alt={e.alt!} width={1200} height={675} sizes="(min-width: 640px) 31vw, 92vw" className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-[1.02]" />
-                    </div>
-                    <div className="p-5">
-                      <h3 className="text-[16px] font-medium text-fg">{e.title}</h3>
-                      <p className="mt-1.5 text-[14px] leading-relaxed text-muted">{e.result}</p>
-                    </div>
-                  </Link>
-                </li>
+          <section aria-labelledby="rest" className="mt-28 lg:mt-44">
+            <h2 id="rest" className="mighty max-w-[14ch] text-[38px] leading-[0.98] lg:text-[64px]">Everything around the experiment.</h2>
+            <dl className="mt-10 lg:mt-14">
+              {REST.map((r) => (
+                <div key={r.name} className="grid gap-x-16 gap-y-1.5 border-t border-line py-5 lg:grid-cols-[minmax(0,5fr)_minmax(0,6fr)] lg:py-6">
+                  <dt className="mighty text-[22px] leading-tight lg:text-[28px]">{r.name}</dt>
+                  <dd className="text-[15px] leading-relaxed text-muted lg:text-[16px]">{r.text}</dd>
+                </div>
               ))}
-            </ul>
+            </dl>
           </section>
 
-          <section aria-labelledby="start" className="mt-24 border-t border-line py-16 text-center lg:mt-28 lg:py-20">
-            <h2 id="start" className="font-display text-[32px] font-normal leading-tight tracking-[-0.02em] lg:text-[42px]">Run your next experiment here.</h2>
-            <p className="mt-3 text-[15px] text-muted">Free. No card. Web and Android.</p>
-            <ButtonLink href="/login?mode=signup" className="mt-8 w-full sm:w-auto">Start free</ButtonLink>
+          <section aria-labelledby="start" className="mt-28 border-t border-line pb-24 pt-16 lg:mt-40 lg:pb-32 lg:pt-24">
+            <h2 id="start" className="mighty max-w-[12ch] text-[clamp(2.75rem,8vw,7rem)] leading-[0.92] tracking-[-0.045em]">What will you find out?</h2>
+            <ButtonLink href="/login?mode=signup" className="mt-10 w-full sm:w-auto">Start free</ButtonLink>
           </section>
         </main>
 

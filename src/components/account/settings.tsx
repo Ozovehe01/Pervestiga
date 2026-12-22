@@ -47,7 +47,7 @@ function Section({
         {title}
       </h2>
       {hint && <p className="mt-1.5 text-sm text-muted">{hint}</p>}
-      <div className="card mt-3 px-5 [&>*:last-child]:border-b-0">
+      <div className="card mt-3 [&>*:last-child]:border-b-0">
         {children}
       </div>
     </section>
@@ -78,15 +78,15 @@ export function Settings({
   return (
     <Column>
       <TopBar left={<BackLink href="/" label="All notes" />} />
-      <h1 className="mt-4 font-display text-[34px] leading-tight tracking-tight">
+      <h1 className="mt-4 mighty text-[38px] leading-[0.95] lg:text-[56px]">
         Settings
       </h1>
 
       <Section title="Account">
-        <div className="-mx-5 flex items-center gap-4 rounded-[inherit] px-5 py-5">
+        <div className="flex items-center gap-4 py-5">
           <span
             aria-hidden
-            className="grid size-12 shrink-0 place-items-center rounded-full border border-line bg-bg font-display text-xl"
+            className="grid size-12 shrink-0 place-items-center rounded-full border border-line bg-bg mighty text-xl"
           >
             {username.slice(0, 1).toUpperCase()}
           </span>
@@ -137,7 +137,7 @@ export function Settings({
         <button
           type="button"
           onClick={signOut}
-          className="inline-flex min-h-11 items-center rounded-full border border-line px-4 text-sm text-fail transition-[background-color,border-color] hover:border-fail/40 hover:bg-fail/5"
+          className="inline-flex min-h-11 items-center rounded-lg border border-line px-4 text-sm text-fail transition-[background-color,border-color] hover:border-fail/40 hover:bg-fail/5"
         >
           Sign out
         </button>

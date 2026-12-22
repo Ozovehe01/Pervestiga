@@ -1,5 +1,5 @@
 // How Find datasets shows its results: a platform chip (name and count) and a dataset's row (title,
-// platform, detail, Files). Presentational only, so the landing's showcase draws the very same.
+// platform, detail, Files). Presentational only.
 import { cn } from "@/lib/ui/format";
 
 export function PlatformChip({ label, count, on, onClick }: { label: string; count: number; on: boolean; onClick?: () => void }) {

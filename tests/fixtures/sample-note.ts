@@ -1,13 +1,12 @@
-// The example note on the signed-out home page: a real note with two Python cells and their saved
-// runs, copied as they ran (2026-11-18, on a CPU and a GPU; scripts/sample-note/README.md). sample-run.json holds
-// each cell's code, note before the run and run record; the run's files are in
-// public/sample-outputs/<cell>/ (checked against public/sample-outputs/SHA256SUMS), served as they
-// are (no Storage). tests/note-preview.test.tsx checks it.
+// A whole note to test the read-only note and the exports with: a real note with two Python cells and their saved
+// runs, copied as they ran (2026-11-18, on a CPU and a GPU; sample-outputs/README.md). sample-run.json holds
+// each cell's code, note before the run and run record; the run's files are in sample-outputs/<cell>/
+// (checked against its SHA256SUMS by tests/note-preview.test.tsx).
 // Type-only imports, so the file also loads with plain Node.
-import type { Note, LastRun, Cell } from "./notes/schemas";
+import type { Note, LastRun, Cell } from "../../src/lib/notes/schemas";
 import run from "./sample-run.json" with { type: "json" };
 
-/** Where the sample's output files are served from (public/sample-outputs/<cell>/). */
+/** Where the sample's output files would be served from (sample-outputs/<cell>/ here). */
 export const SAMPLE_OUTPUTS_BASE = "/sample-outputs";
 
 export const SAMPLE_NOTE: Pick<Note, "title" | "notes" | "outcome"> = {
@@ -49,7 +48,7 @@ export const SAMPLE_CELLS: Pick<Cell, "id" | "filename" | "language" | "content"
 /** Each cell's output folder name, in the same order as SAMPLE_CELLS. */
 export const SAMPLE_CELL_IDS: readonly string[] = run.cells.map((c: SampleCell) => c.id);
 
-/** Each cell's output files by name, as served from public/sample-outputs/<cell>/. */
+/** Each cell's output files by name. */
 export const SAMPLE_OUTPUT_URLS: readonly Readonly<Record<string, string>>[] = run.cells.map((c: SampleCell) =>
   Object.fromEntries(
     c.last_run.outputs.items

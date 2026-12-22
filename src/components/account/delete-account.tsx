@@ -49,7 +49,7 @@ export function DeleteAccount({ username }: { username: string }) {
         <button
           type="button"
           onClick={open}
-          className="inline-flex min-h-10 items-center rounded-full border border-fail/40 px-4 text-sm text-fail transition-colors hover:bg-fail/10"
+          className="inline-flex min-h-10 items-center rounded-lg border border-fail/40 px-4 text-sm text-fail transition-colors hover:bg-fail/10"
         >
           Delete account
         </button>
@@ -69,7 +69,7 @@ export function DeleteAccount({ username }: { username: string }) {
             if (matches && !busy) void remove();
           }}
         >
-          <h2 id="delete-title" className="font-display text-2xl font-medium tracking-[-0.01em]">Delete your account?</h2>
+          <h2 id="delete-title" className="mighty text-2xl">Delete your account?</h2>
           <p className="mt-2 text-[14px] leading-relaxed text-muted">
             This deletes, for good and right away: every note and project, their code and outputs, your Data library, your lab models and files, Assistant history and memory, shared links, and your sign-in. It can&apos;t be undone. To keep a copy, use Export on your notes first.
           </p>
@@ -99,7 +99,7 @@ export function DeleteAccount({ username }: { username: string }) {
               type="submit"
               disabled={!matches || busy}
               aria-busy={busy || undefined}
-              className="inline-flex min-h-11 items-center rounded-full bg-fail px-5 text-sm font-medium text-white transition-opacity disabled:opacity-40"
+              className="inline-flex min-h-11 items-center rounded-lg bg-fail px-5 text-sm font-medium text-white transition-opacity disabled:opacity-40"
             >
               {busy ? "Deleting…" : "Delete account"}
             </button>

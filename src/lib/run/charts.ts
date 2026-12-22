@@ -40,7 +40,7 @@ interface Theme {
 export function readTheme(el: Element): Theme {
   const css = getComputedStyle(el);
   const v = (name: string, fallback: string) => css.getPropertyValue(name).trim() || fallback;
-  return { fg: v("--fg", "#e8e6e3"), muted: v("--muted", "#8a8885"), line: v("--line", "#2a2a2a") };
+  return { fg: v("--fg", "#eef2f4"), muted: v("--muted", "#a4aeb4"), line: v("--line", "#20272b") };
 }
 
 /** A drawn chart: export it as an image, then dispose of it. */

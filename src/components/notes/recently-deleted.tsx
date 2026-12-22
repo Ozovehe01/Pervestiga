@@ -6,7 +6,7 @@ import { useState } from "react";
 import { deleteNotesForever, restoreNote, useRecentlyDeleted } from "@/lib/data";
 import { RECENTLY_DELETED_DAYS, daysLeftText, displayTitle } from "@/lib/ui/format";
 import { errorFacts, userMessage, userText } from "@/lib/ui/user-message";
-import { Column, Notice, TextButton, TopBar } from "../ui";
+import { Column, Notice, TextButton, TopBar, PAGE_TITLE } from "../ui";
 
 export function RecentlyDeleted() {
   const { data: notes, error: loadError, mutate } = useRecentlyDeleted();
@@ -37,7 +37,7 @@ export function RecentlyDeleted() {
       <TopBar left={<BackLink href="/" label="All notes" />} />
       <header className="mt-2 flex flex-wrap items-end justify-between gap-4 lg:mt-8">
         <div>
-          <h1 className="text-[34px] font-normal leading-none tracking-[-0.02em] lg:text-[40px]">Recently deleted</h1>
+          <h1 className={PAGE_TITLE}>Recently deleted</h1>
           <p className="mt-2.5 text-sm text-muted">Notes stay here for {RECENTLY_DELETED_DAYS} days, then they’re deleted for good.</p>
         </div>
         {!!notes?.length && (
@@ -58,7 +58,7 @@ export function RecentlyDeleted() {
         {notes?.map((n) => (
           <li key={n.id} className="flex flex-wrap items-center gap-x-6 gap-y-1 py-3">
             <span className="min-w-0 flex-1">
-              <span className={n.title.trim() ? "block truncate font-display text-[18px] text-fg" : "block truncate font-display text-[18px] italic text-muted"}>{displayTitle(n.title)}</span>
+              <span className={n.title.trim() ? "block truncate mighty text-[18px] text-fg" : "block truncate mighty text-[18px] italic text-muted"}>{displayTitle(n.title)}</span>
               <span className="mt-0.5 block text-xs text-faint">{daysLeftText(n.deleted_at!)}</span>
             </span>
             <span className="flex items-center gap-4">

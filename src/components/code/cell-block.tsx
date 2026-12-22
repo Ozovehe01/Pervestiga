@@ -35,7 +35,7 @@ import { FoldedCode } from "./folded-code";
 import { RunOutput } from "../outputs/run-output";
 import { RunOutputs } from "../outputs/run-outputs";
 import { CellHeader } from "./cell-header";
-import { Button, IconPlay, IconServer, IconStop, MoreMenu, Notice, Spinner, TextButton } from "../ui";
+import { Button, IconPlay, IconServer, IconStop, MoreMenu, Notice, Arc, TextButton } from "../ui";
 import { userMessage } from "@/lib/ui/user-message";
 
 const CodeEditor = dynamic(() => import("./code-editor").then((m) => m.CodeEditor), {
@@ -532,28 +532,17 @@ export function CellBlock({ cell, index, outcome = null, before, after, onBefore
     if (previous) void outputStore().then((m) => m.deleteOutputs(previous)).catch(() => {});
   }
 
-  // At a glance, on the cell's edge: running, how its last run ended, or that the code changed since.
+  // At a glance, on the line that joins the cells: running, how its last run ended, or that the code changed since.
   const place = serverable ? placeLabel(readPlace(language, content)) : "";
   const ended = result?.outcome ?? (hideSaved ? null : cell.last_run?.outcome) ?? null;
   const edge = running ? "running" : stale ? "stale" : ended === "ok" ? "ok" : ended === "error" || ended === "timeout" ? "failed" : null;
 
   return (
-    <div id={`cell-${cell.id}`} className={cn(CELL_FRAME, "relative scroll-mt-24")}>
-      {edge && (
-        <span
-          aria-hidden
-          className={cn(
-            "absolute top-5 bottom-5 left-0 w-[3px] rounded-r-full",
-            edge === "ok" && "bg-ok/70",
-            edge === "failed" && "bg-fail",
-            edge === "running" && "animate-pulse bg-run",
-            edge === "stale" && "border-l-[3px] border-dashed border-faint bg-transparent",
-          )}
-        />
-      )}
+    <div id={`cell-${cell.id}`} data-row className={cn(CELL_FRAME, "relative scroll-mt-24")}>
       <div data-cell-note="before" className="scroll-mt-24 [&_.cm-line]:scroll-mt-24 [&_h1]:scroll-mt-24 [&_h2]:scroll-mt-24 [&_h3]:scroll-mt-24">{before}</div>
       <CellHeader
         filename={cell.filename}
+        knot={edge ?? "none"}
         language={
           <>
           <select
@@ -667,7 +656,7 @@ export function CellBlock({ cell, index, outcome = null, before, after, onBefore
       {lastError && !running && !fix && !fixError && (
         <div className="flex pb-1">
           <TextButton onClick={proposeFix} disabled={fixing} aria-busy={fixing || undefined}>
-            {fixing && <Spinner className="size-3.5" />}
+            {fixing && <Arc className="size-3.5" />}
             {fixing ? "Suggesting a fix…" : "Suggest a fix"}
           </TextButton>
         </div>

@@ -33,7 +33,7 @@ export function ChooseUsername({ suggestion }: { suggestion: string }) {
       </header>
       <main className="pt-[8vh]">
         <form onSubmit={save} noValidate className="mt-8">
-          <h1 className="mb-2 text-[28px] font-medium leading-tight tracking-tight">Choose a username</h1>
+          <h1 className="mb-2 mighty text-[38px] leading-none">Choose a username</h1>
           <p className="mb-6 text-sm text-muted">{USERNAME_HINT} You can sign in with it.</p>
           <input
             aria-label="Username"

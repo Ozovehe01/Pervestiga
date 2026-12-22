@@ -9,7 +9,7 @@ import { addDataset, addDatasetFromUrl, DATA_FILE_MAX, DATA_QUOTA, removeDataset
 import { listDate } from "@/lib/ui/format";
 import { DatasetSearch } from "./dataset-search";
 import { DatasetKeys } from "../account/dataset-keys";
-import { Button, Column, FIELD, IconCopy, IconDatabase, IconTrash, IconUpload, Notice, TopBar, Working } from "../ui";
+import { Button, Column, FIELD, IconCopy, IconDatabase, IconTrash, IconUpload, Notice, TopBar, Working, Channel, PAGE_TITLE } from "../ui";
 
 const mb = (b: number) => (b >= 1048576 ? `${(b / 1048576).toFixed(b >= 10 * 1048576 ? 0 : 1)} MB` : b >= 1024 ? `${Math.round(b / 1024)} KB` : `${b} B`);
 
@@ -66,7 +66,7 @@ export function DataLibrary() {
     <Column className="pb-20">
       <TopBar right={<AccountLink />} />
       <header className="mt-2 lg:mt-8">
-        <h1 className="text-[34px] font-normal leading-none tracking-[-0.02em] lg:text-[40px]">Data</h1>
+        <h1 className={PAGE_TITLE}>Data</h1>
         <p className="mt-2.5 text-sm text-muted">Datasets you or the Assistant added. Any cell opens one by its name, in the browser, on the phone or on the server.</p>
       </header>
 
@@ -102,10 +102,10 @@ export function DataLibrary() {
             </span>
           )}
         </div>
-        {data && <div aria-hidden className="mb-4 h-1 overflow-hidden rounded-full bg-tint"><div className="h-full bg-muted" style={{ width: `${Math.min(100, (used / DATA_QUOTA) * 100)}%` }} /></div>}
+        {data && <Channel aria-hidden part={used / DATA_QUOTA} className="mb-4" />}
         {!data && !error && <Working label="Loading…" />}
         {data && data.length === 0 && (
-          <div className="card flex items-start gap-4 px-5 py-5">
+          <div className="card flex items-start gap-4 py-5">
             <IconDatabase className="mt-0.5 size-5 shrink-0 text-faint" />
             <p className="text-sm text-muted">No datasets yet. Upload a CSV, Excel, Parquet or any file, paste an address, or search the platforms below, or ask the Assistant to find one: it saves what it downloads here.</p>
           </div>
@@ -113,7 +113,7 @@ export function DataLibrary() {
         {data && data.length > 0 && (
           <ul className="card divide-y divide-line overflow-hidden">
             {data.map((f) => (
-              <li key={f.name} className="flex items-center gap-3 px-4 py-3 sm:px-5">
+              <li key={f.name} className="flex items-center gap-3 py-3">
                 <span className="min-w-0 flex-1">
                   <span className="block truncate font-mono text-[14px] text-fg">{f.name}</span>
                   <span className="mt-0.5 block text-xs tabular-nums text-faint">
@@ -170,7 +170,7 @@ export function DataLibrary() {
       <section aria-label="Sources" className="mt-12">
         <h2 className="eyebrow mb-1">Sources</h2>
         <p className="mb-3 text-sm text-muted">Data platforms your runs read from directly, with your own account. Public data needs none.</p>
-        <div className="card px-5">
+        <div className="card">
           <DatasetKeys next="/data" />
         </div>
       </section>

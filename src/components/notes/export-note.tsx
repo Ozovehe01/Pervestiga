@@ -58,7 +58,7 @@ export const ExportNoteDialog = forwardRef<ExportNoteHandle, { read: () => Promi
       className="m-auto w-[min(28rem,calc(100vw-2rem))] rounded-2xl border border-line bg-bg p-0 text-fg shadow-float backdrop:bg-black/60"
     >
       <div className="p-6">
-        <h2 id="export-title" className="font-display text-2xl font-medium tracking-[-0.01em]">Export note</h2>
+        <h2 id="export-title" className="mighty text-2xl">Export note</h2>
         <p className="mt-1.5 text-[14px] leading-relaxed text-muted">The whole note: its text, every code cell with its notes, and the saved outputs.</p>
         <ul className="mt-4 space-y-2">
           {EXPORT_FORMATS.map((f) => (
