@@ -77,7 +77,7 @@ describe("connecting from the app", () => {
     user = "u1";
     expect((await link(post("/api/connect/app", { provider: "hf", nonce: "short" }))).status).toBe(400);
     expect((await link(post("/api/connect/app", { provider: "ai", nonce: NONCE }))).status).toBe(400); // AI needs no connection now
-    expect((await link(post("/api/connect/app", { provider: "github", nonce: NONCE }))).status).toBe(400);
+    expect((await link(post("/api/connect/app", { provider: "gitlab", nonce: NONCE }))).status).toBe(400);
     const old = appTicket("u1", "hf", NONCE, Date.now() - 11 * 60_000);
     expect((await start(new Request(`${SITE}/api/connect/start?t=${encodeURIComponent(old)}`))).status).toBe(400);
     expect((await start(new Request(`${SITE}/api/connect/start?t=enc%3Av1%3Aforged.x`))).status).toBe(400);

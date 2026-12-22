@@ -4,9 +4,11 @@
 // variables carry over from one to the next.
 import { useCallback, useEffect, useRef, useState } from "react";
 import { plainOutput, shortFolder, type Machine, type TerminalJob } from "@/lib/ai/machine";
+import { commandShown } from "@/lib/ai/github";
 import { cn } from "@/lib/ui/format";
 import { IconSend, IconStop, Notice, Arc, TextButton } from "../ui";
 import { CopyAction } from "./assistant-parts";
+import { GitHubPart } from "./github";
 
 /** How a command ended, in a word or two; nothing when it simply worked. */
 function ended(done: TerminalJob["done"]): string {
@@ -23,7 +25,7 @@ export function TerminalBlock({ command, output, exit, status, live, cut, onStop
       <div className="flex items-start gap-2">
         <pre className="min-w-0 flex-1 whitespace-pre-wrap break-words text-fg">
           <span aria-hidden className="select-none text-faint">$ </span>
-          {command}
+          {commandShown(command)}
         </pre>
         {live && <Arc className="mt-0.5 size-3.5 shrink-0" />}
         {said && <span className={cn("shrink-0", exit || said.startsWith("failed") ? "text-fail" : "text-faint")}>{said}</span>}
@@ -46,7 +48,9 @@ const TRY = [
 ];
 
 /** The user's own terminal, on the note's machine. `busy`: the Assistant is working, so it may be typing here too. */
-export function Terminal({ machine, busy }: { machine: Machine; busy: boolean }) {
+export function Terminal({ machine, busy, title }: { machine: Machine; busy: boolean; /** The note's, to name a repository made from it. */ title: () => Promise<string> }) {
+  /** The GitHub part is open: the name a repository made from this folder starts with. */
+  const [github, setGithub] = useState<string | null>(null);
   const [jobs, setJobs] = useState<TerminalJob[] | null>(null);
   const [cwd, setCwd] = useState("");
   const [asleep, setAsleep] = useState(false);
@@ -164,6 +168,11 @@ export function Terminal({ machine, busy }: { machine: Machine; busy: boolean })
       </div>
       <div className="shrink-0 px-4 pb-[max(env(safe-area-inset-bottom),12px)] pt-2">
         {problem && <Notice className="mb-2" onDismiss={() => setProblem(null)}>{problem}</Notice>}
+        {github !== null ? (
+          <GitHubPart machine={machine} folder={cwd} name={github} onDone={() => void look()} onClose={() => setGithub(null)} />
+        ) : (
+          <TextButton onClick={async () => setGithub(!cwd || shortFolder(cwd) === "~" ? await title().catch(() => "") : cwd.split("/").pop()!)}>GitHub</TextButton>
+        )}
         <form
           onSubmit={(e) => {
             e.preventDefault();

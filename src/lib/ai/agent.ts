@@ -89,6 +89,7 @@ const shellCalls = [
   z.object({ tool: z.literal("shell"), where: z.enum(["phone", "cloud"]).optional().catch(undefined), command: z.string().trim().min(1).max(AGENT_LIMITS.maxCodeChars), about: z.string().trim().max(200).default(""), background: z.boolean().optional().catch(undefined), minutes: z.number().positive().max(240).optional().catch(undefined) }),
   z.object({ tool: z.literal("shell_more"), job: machineJob }),
   z.object({ tool: z.literal("shell_stop"), job: machineJob }),
+  z.object({ tool: z.literal("save_to_github"), where: z.enum(["phone", "cloud"]).optional().catch(undefined), folder: z.string().trim().max(1_000).default(""), repo: z.string().trim().min(1).max(210), message: z.string().trim().max(300).default("") }),
 ] as const;
 /** Paper search (PAPER_TOOLS): made by an app that says it can (agentRequest.papers), so an older one isn't asked to. */
 const paperCall = z.object({ tool: z.literal("find_papers"), query: z.string().trim().min(1).max(200), since: z.number().int().min(1800).max(2100).optional().catch(undefined) });
@@ -1124,7 +1125,9 @@ export type ActionDetail =
   | { kind: "text"; text: string }
   | ({ kind: "proposal"; applied?: boolean } & NoteProposal)
   /** A Data library file the agent asks to delete: removed only when the user taps Delete. */
-  | { kind: "delete_data"; name: string; size: number; deleted?: boolean };
+  | { kind: "delete_data"; name: string; size: number; deleted?: boolean }
+  /** A folder of the workspace to save to GitHub: only the user's tap saves it. */
+  | { kind: "github"; folder: string; repo: string; message: string; where?: "phone" | "cloud" };
 
 /** One thing done in the note, as the panel shows it: a line, whether it went well, the cell it is about, and what it looks like opened. */
 export interface AgentAction {
@@ -1488,6 +1491,7 @@ function doingText(call: AgentCall): string {
   if (call.tool === "read_file") return `Reading ${fileName(call.path)}…`;
   if (call.tool === "write_file") return `Writing ${fileName(call.path)}…`;
   if (call.tool === "edit_file") return `Changing ${fileName(call.path)}…`;
+  if (call.tool === "save_to_github") return "Asking to save to GitHub…";
   if (call.tool === "find_notes") return "Looking through your notes…";
   if (call.tool === "read_note") return "Reading another note…";
   if (call.tool === "ask_note") return "Asking another note…";

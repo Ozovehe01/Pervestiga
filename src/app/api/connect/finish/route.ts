@@ -4,6 +4,7 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { openResult } from "@/lib/server/app-connect";
+import { readGrant, saveGrant } from "@/lib/server/github";
 import { saveHfGrant, saveHfJobs } from "@/lib/server/hf-grant";
 import { readHfGrant } from "@/lib/server/huggingface";
 import { jsonError, readBody, requireSession } from "@/lib/server/session";
@@ -19,6 +20,11 @@ export async function POST(request: Request) {
   if (input instanceof NextResponse) return input;
   const result = openResult(input.r, session.userId);
   if (!result) return jsonError(400, "That connect expired or isn’t yours. Tap Connect again.");
+  if (result.provider === "github") {
+    const github = readGrant(result.value);
+    if (!github || !(await saveGrant(session, github).then(() => true, () => false))) return jsonError(500, "Couldn’t save the connection. Try again.");
+    return NextResponse.json({ provider: result.provider });
+  }
   const grant = readHfGrant(result.value);
   if (!grant || !(await (result.provider === "hf-jobs" ? saveHfJobs : saveHfGrant)(session, grant))) return jsonError(500, "Couldn’t save the connection. Try again.");
   return NextResponse.json({ provider: result.provider });

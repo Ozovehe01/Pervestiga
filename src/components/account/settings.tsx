@@ -7,6 +7,7 @@ import { signOut as endSession } from "@/lib/account/auth";
 import { Column, Segmented, TopBar } from "../ui";
 import Link from "next/link";
 import { AiModelPicker } from "./ai-model";
+import { GitHubRow } from "./github-row";
 import { Usage } from "./usage";
 import { DeleteAccount } from "./delete-account";
 
@@ -99,6 +100,10 @@ export function Settings({
 
       <Section title="AI">
         <AiModelPicker />
+      </Section>
+
+      <Section title="Connections">
+        <GitHubRow />
       </Section>
 
       <Section title="Usage">

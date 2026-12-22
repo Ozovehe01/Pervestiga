@@ -1,4 +1,4 @@
-// Server-side only: connecting Hugging Face from the Pervestiga apps (Android, desktop).
+// Server-side only: connecting Hugging Face or GitHub from the Pervestiga apps (Android, desktop).
 // The app's browser tab isn't signed in to Pervestiga, so the connect is handed off in sealed steps
 // (AES-256-GCM with the server's secret, lib/server/secret-box.ts; only this server can open them):
 //
@@ -15,9 +15,9 @@
 // it names, and the app ignores a result it didn't ask for.
 import { isSealed, open, seal } from "./secret-box";
 
-/** "hf": the connection; "hf-jobs": the permission to start runs on their own account (hf-grant.ts). */
-type Provider = "hf" | "hf-jobs";
-export const PROVIDERS: readonly Provider[] = ["hf", "hf-jobs"];
+/** "hf": the connection; "hf-jobs": the permission to start runs on their own account (hf-grant.ts); "github": theirs there (github.ts). */
+type Provider = "hf" | "hf-jobs" | "github";
+export const PROVIDERS: readonly Provider[] = ["hf", "hf-jobs", "github"];
 /** Where the browser tab returns to the app. */
 const APP_RETURN = "pervestiga://connected";
 const TICKET_MS = 10 * 60_000;
@@ -64,7 +64,7 @@ interface Result {
   p: Provider;
   n: string;
   x: number;
-  /** The provider's answer: the Hugging Face grant as JSON. */
+  /** The provider's answer: the grant as JSON. */
   v: string;
 }
 
@@ -76,7 +76,7 @@ export function appReturn(provider: Provider, app: AppConnect, outcome: { value:
   return `${APP_RETURN}?${q}`;
 }
 
-const DONE: Record<Provider, string> = { hf: "Hugging Face is connected", "hf-jobs": "Runs on your account are allowed" };
+const DONE: Record<Provider, string> = { hf: "Hugging Face is connected", "hf-jobs": "Runs on your account are allowed", github: "GitHub is connected" };
 const escape = (t: string) => t.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
 
 /**
@@ -88,7 +88,7 @@ const escape = (t: string) => t.replace(/&/g, "&amp;").replace(/</g, "&lt;").rep
  */
 export function appReturnPage(provider: Provider, back: string, ok: boolean): Response {
   const href = escape(back);
-  const title = ok ? DONE[provider] : provider === "hf" ? "Nothing was connected" : "Nothing was allowed";
+  const title = ok ? DONE[provider] : provider === "hf-jobs" ? "Nothing was allowed" : "Nothing was connected";
   const line = ok ? "Go back to the Pervestiga app to finish. It is saved there." : "Go back to the Pervestiga app and try again.";
   const html = `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta http-equiv="refresh" content="0;url=${href}"><title>${title} · Pervestiga</title></head>
 <body style="margin:0;min-height:100vh;display:flex;align-items:center;justify-content:center;background:#0b0d0f;color:#eef2f4;font-family:system-ui,sans-serif">

@@ -48,5 +48,5 @@ export async function middleware(request: NextRequest) {
 }
 
 export const config = {
-  matcher: ["/((?!api/csp-report|api/runs/[^/]+/complete|_next/static|_next/image|favicon.ico|icon.svg|manifest.webmanifest|workers/|vendor/|icons/|.*\\.(?:svg|png|jpg|webp|wasm|html|txt)$).*)"],
+  matcher: ["/((?!api/csp-report|api/runs/[^/]+/complete|api/git/|_next/static|_next/image|favicon.ico|icon.svg|manifest.webmanifest|workers/|vendor/|icons/|.*\\.(?:svg|png|jpg|webp|wasm|html|txt)$).*)"],
 };

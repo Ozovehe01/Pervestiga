@@ -15,9 +15,14 @@ import { IconCheck, IconChevron, IconCopy, IconDatabase, IconMic, IconPen, IconS
 import { Markdown } from "../ui/markdown";
 import { inOrder } from "@/lib/ai/agent-answer";
 import { WithReferee } from "./referee-card";
+import { AskedToSave } from "./github";
 import { TerminalBlock } from "./terminal";
 import { useApplyProposal } from "./proposal-context";
 import { removeDataset } from "@/lib/data/datasets";
+
+/** What waits for the user's tap, shown in the open; every other detail opens from its line. */
+type Ask = Extract<ActionDetail, { kind: "proposal" | "delete_data" | "github" }>;
+const isAsk = (d: ActionDetail | undefined): d is Ask => d?.kind === "proposal" || d?.kind === "delete_data" || d?.kind === "github";
 
 /** 41 s, or 7 min 16 s. */
 export const duration = (s: number) => (s < 60 ? `${s} s` : `${Math.floor(s / 60)} min ${s % 60} s`);
@@ -60,13 +65,13 @@ export function ActivityRow({ action: a, onGoToCell }: { action: AgentAction; on
         {a.text}
       </span>
       {a.tone === "fail" && <Mark worked={false} className="text-fail" />}
-      {a.detail && a.detail.kind !== "proposal" && a.detail.kind !== "delete_data" && <IconChevron aria-hidden className={cn("ml-auto size-3 shrink-0 text-faint transition-transform", open && "rotate-90")} />}
+      {a.detail && !isAsk(a.detail) && <IconChevron aria-hidden className={cn("ml-auto size-3 shrink-0 text-faint transition-transform", open && "rotate-90")} />}
     </>
   );
   const rowClass = "flex min-h-8 w-full items-center gap-2 text-left font-mono text-xs text-muted";
   return (
     <div>
-      {(a.detail && a.detail.kind !== "proposal" && a.detail.kind !== "delete_data") || a.cellId ? (
+      {(a.detail && !isAsk(a.detail)) || a.cellId ? (
         <button type="button" aria-expanded={a.detail ? open : undefined} onClick={() => (a.detail ? setOpen((o) => !o) : onGoToCell(a.cellId!))} className={cn(rowClass, "transition-colors hover:text-fg")}>
           {line}
         </button>
@@ -75,7 +80,12 @@ export function ActivityRow({ action: a, onGoToCell }: { action: AgentAction; on
       )}
       {a.detail?.kind === "proposal" && <ProposalCard proposal={a.detail} />}
       {a.detail?.kind === "delete_data" && <DeleteDataCard name={a.detail.name} size={a.detail.size} />}
-      {open && a.detail && a.detail.kind !== "proposal" && a.detail.kind !== "delete_data" && (
+      {a.detail?.kind === "github" && (
+        <AskCard label="Save to GitHub" icon={<IconSend className="size-3.5" />} title="The Assistant asks to save to GitHub">
+          <AskedToSave folder={a.detail.folder} repo={a.detail.repo} message={a.detail.message} onPhone={a.detail.where === "phone"} />
+        </AskCard>
+      )}
+      {open && a.detail && !isAsk(a.detail) && (
         <div className="mb-2 mt-1 space-y-1.5">
           <DetailView detail={a.detail} />
           {a.cellId && (
@@ -280,7 +290,7 @@ export function DeleteDataCard({ name, size }: { name: string; size: number }) {
 }
 
 /** A thing done, opened: the code it added, the change it made (a line diff), what a run gave, or the text it wrote. */
-export function DetailView({ detail }: { detail: Exclude<ActionDetail, { kind: "proposal" } | { kind: "delete_data" }> }) {
+export function DetailView({ detail }: { detail: Exclude<ActionDetail, Ask> }) {
   const box = "max-h-[300px] overflow-auto border-l-2 border-line";
   if (detail.kind === "code") return <div className={cn(box, "px-3")}><StaticCode code={detail.code} language={detail.language} label="Code it added" /></div>;
   if (detail.kind === "text") return <div className={cn(box, "px-3 py-2 text-sm")}><Markdown>{detail.text}</Markdown></div>;
@@ -512,8 +522,8 @@ export function WorkingThoughts({
   onGoToCell: (id: string) => void;
 }) {
   const [open, setOpen] = useState(false);
-  const cards = actions.filter((a) => a.detail?.kind === "proposal" || a.detail?.kind === "delete_data");
-  const steps = actions.filter((a) => a.detail?.kind !== "proposal" && a.detail?.kind !== "delete_data");
+  const cards = actions.filter((a) => isAsk(a.detail));
+  const steps = actions.filter((a) => !isAsk(a.detail));
   const hasDetails = Boolean(plan || narration.length || steps.length > 0);
   const stepBadge = steps.length > 0 ? ` · ${steps.length} ${steps.length === 1 ? "step" : "steps"}` : "";
 

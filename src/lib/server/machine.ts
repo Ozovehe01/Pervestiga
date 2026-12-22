@@ -13,7 +13,7 @@ import { findMachine, startMachine, type CloudMachine } from "./sandbox";
 
 const PROGRAM = "/opt/pv/machine.py";
 /** What the program is told: where the storage is. */
-const MACHINE_ENV = { PV_LAB: LAB_DIR, PV_WORK: `${LAB_DIR}/work`, PV_KEPT: `${LAB_DIR}/.kept`, PV_VOLUME: LAB_DIR };
+const MACHINE_ENV = { PV_LAB: LAB_DIR, PV_WORK: `${LAB_DIR}/work`, PV_KEPT: `${LAB_DIR}/.kept`, PV_VOLUME: LAB_DIR, PV_GITCONFIG: "/etc/gitconfig" };
 let source: string | undefined;
 const program = () => (source ??= readFileSync(join(process.cwd(), "src/lib/server/pv_machine.py"), "utf8"));
 
@@ -34,6 +34,8 @@ interface Deps {
   find?: typeof findMachine;
   start?: typeof startMachine;
   env: () => Promise<Record<string, string>>;
+  /** git's settings there: the way to the user's GitHub (github.ts). */
+  git?: () => Promise<string>;
   /** Asked before one more is started: null, or the refusal to send. */
   allow: () => Promise<Response | null>;
 }
@@ -84,7 +86,7 @@ export async function askMachine(userId: string, { note, fresh, ...ask }: z.outp
   const m = await theMachine(userId, deps);
   // What cells wrote since shows after the storage is read again, which it can't be while a file in it is open.
   if ((fresh || ask.op === "mark") && (await askIn(m, { op: "settle", space: note }, {})).free) await m.readAgain().catch((e: unknown) => console.warn("machine: storage not read again", e));
-  const { ok, said, ...answer } = await askIn(m, { ...ask, space: note }, ask.op === "run" ? await deps.env() : {});
+  const { ok, said, ...answer } = await askIn(m, { ...ask, space: note, ...(ask.op === "run" ? { git: await deps.git?.() } : {}) }, ask.op === "run" ? await deps.env() : {});
   if (!ok) throw new MachineSaid(typeof said === "string" ? said : "The machine couldn't do that.");
   return answer;
 }

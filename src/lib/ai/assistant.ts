@@ -369,6 +369,8 @@ export const actionDetail = z.discriminatedUnion("kind", [
   z.object({ kind: z.literal("proposal"), noteId: z.uuid(), title: z.string().max(300), after: z.string().max(400), text: z.string().max(4_000), applied: z.boolean().optional() }),
   // A Data library file the agent asked to delete: removed only when the user taps Delete (`deleted` then).
   z.object({ kind: z.literal("delete_data"), name: z.string().max(120), size: z.number().int().min(0), deleted: z.boolean().optional() }),
+  // A folder the agent asked to save to GitHub: only the user's tap saves it.
+  z.object({ kind: z.literal("github"), folder: z.string().max(1_000), repo: z.string().max(210), message: z.string().max(300), where: z.enum(["phone", "cloud"]).optional() }),
 ]);
 
 /** How a request went, kept with its turn so the thread reads the same after a reload. */

@@ -39,6 +39,7 @@ import { StaticCode } from "../code/static-code";
 import { Actions, Composer, CopyAction, Finished, IconAction, ModelTrigger, AskPrompt, Reply, RoundButton, UserMessage, WorkingThoughts } from "./assistant-parts";
 import { IconCheck, IconChevron, IconStop, IconTrash, IconX, MoreMenu, Notice, Segmented, Arc } from "../ui";
 import { machineHere } from "@/lib/machine-client";
+import { MachineProvider } from "./github";
 import { Terminal } from "./terminal";
 
 interface Props {
@@ -631,7 +632,7 @@ export function AssistantPanel({ noteId, memoryHref = null, open, onClose, lates
             </span>
           </header>
 
-          {view === "terminal" && open && <Terminal machine={machine} busy={!!working} />}
+          {view === "terminal" && open && <Terminal machine={machine} busy={!!working} title={async () => (await note.current.read()).title} />}
           <div aria-live="polite" hidden={view !== "chat"} className={cn("min-h-0 flex-1 overflow-y-auto px-4 [overscroll-behavior:contain]", view !== "chat" && "hidden")}>
             {empty && (
               <section aria-label="Start" className="flex min-h-full flex-col justify-center py-8">
@@ -655,6 +656,7 @@ export function AssistantPanel({ noteId, memoryHref = null, open, onClose, lates
                 <p className="mt-2 whitespace-pre-wrap break-words text-muted">{summary}</p>
               </details>
             )}
+            <MachineProvider value={machine}>
             <div className="space-y-6 py-4">
               {thread.map((e) => (
                 <div key={e.key} className="space-y-3">
@@ -664,6 +666,7 @@ export function AssistantPanel({ noteId, memoryHref = null, open, onClose, lates
                 </div>
               ))}
             </div>
+            </MachineProvider>
             {working && (working.away || working.leavable) && (
               <p className="pb-4 text-[13px] leading-relaxed text-muted">{working.away ? "It kept going while you were away, and is still at it." : "You can leave this page. It keeps going."}</p>
             )}

@@ -21,7 +21,7 @@ describe("connections", () => {
 });
 
 describe("Settings layout", () => {
-  it("is grouped like a settings page: Account, AI, Usage, Appearance; connections have their own section", async () => {
+  it("is grouped like a settings page: Account, AI, Connections, Usage, Appearance", async () => {
     vi.doMock("next/navigation", () => ({ useRouter: () => ({ replace() {}, refresh() {} }), usePathname: () => "/settings" }));
     vi.doMock("next-themes", () => ({ useTheme: () => ({ theme: "system", setTheme() {} }) }));
     const { Settings } = await import("@/components/account/settings");
@@ -32,7 +32,7 @@ describe("Settings layout", () => {
     expect(html).not.toContain("/api/ai-key");
     expect(html).toContain(">Sonnet<");
     expect(html).toContain(">Haiku<");
-    expect(html).not.toContain(">Connections</h2>");
+    expect(html).toMatch(/>Connections<\/h2>.*>GitHub</s);
     expect(html).not.toMatch(/With it|Android/);
   });
 });

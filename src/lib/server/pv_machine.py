@@ -29,6 +29,8 @@ WORKS = os.environ.get("PV_WORK", "/lab/work")
 ROOT = os.environ.get("PV_MACHINE", "/tmp/pv-machine")
 KEEPS = os.environ.get("PV_KEPT", "/lab/.kept")
 VOLUME = os.environ.get("PV_VOLUME", "")
+# git's settings for every command here, sent with each (lib/server/github.ts); "" keeps the machine's own.
+GITCONFIG = os.environ.get("PV_GITCONFIG", "")
 WORK, HOME, KEPT, JOBS = WORKS, ROOT, KEEPS, os.path.join(ROOT, "jobs")
 ALIVE = os.path.join(ROOT, "alive")
 IDLE = int(os.environ.get("PV_IDLE", "600"))
@@ -168,9 +170,14 @@ def end_group(p):
             time.sleep(0.05)
 
 
-def run(command, wait=20, limit=0, mark=None, **_):
+def run(command, wait=20, limit=0, mark=None, git=None, **_):
     if not isinstance(command, str) or not command.strip():
         raise Said("Give a command to run.")
+    if GITCONFIG and isinstance(git, str):
+        try:
+            put(GITCONFIG, git)
+        except OSError:
+            pass  # git then works as it would without a GitHub connection
     os.makedirs(JOBS, exist_ok=True)
     forget()
     job = str(max((int(j) for j in os.listdir(JOBS) if j.isdigit()), default=0) + 1)
