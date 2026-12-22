@@ -52,7 +52,7 @@ export default function GuidePage() {
           </ul>
         </Topic>
         <Topic title="GitHub">
-          <p>Tap <strong>GitHub</strong> under the message box (on Android, in the Assistant&apos;s menu or the terminal). Pick a repository and say what to do in it, or save what the Assistant made. Connect once, there or in Settings.</p>
+          <p>Tap <strong>GitHub</strong> in the message box (on Android, in the Assistant&apos;s menu or the terminal). Pick a repository and say what to do in it, or save what the Assistant made. Connect once, there or in Settings.</p>
           <ul>
             <li><strong>Saving again</strong> adds to what is there. If the same lines changed on GitHub and here, nothing is sent and you&apos;re told.</li>
             <li><strong>Left out:</strong> password and key files such as <code>.env</code>, and files over 100 MB. From the cloud, one save can send about 4 MB.</li>

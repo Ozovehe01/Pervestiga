@@ -30,6 +30,17 @@ export default function AndroidPage() {
           <p>Tap Install, then sign in with the same account. Your notes are there.</p>
         </Topic>
       </Section>
+      <Section title="Work on your phone's files">
+        <Topic title="1. Choose a folder">
+          <p>In a note, open the <strong>Assistant</strong> and tap <strong>Phone files</strong>. It can open only the folders you choose.</p>
+        </Topic>
+        <Topic title="2. Say what to do">
+          <p>The Assistant edits the files there, runs them and fixes what breaks. Undo puts back what a request changed. To type commands yourself, tap <strong>Terminal</strong>: it opens in your folder.</p>
+        </Topic>
+        <Topic title="3. Save it to GitHub">
+          <p>Tap <strong>GitHub</strong> in the terminal or the Assistant&apos;s menu. Connect once, then save the folder to a repository.</p>
+        </Topic>
+      </Section>
       <Section title="Update it">
         <p>Download it again from this page. The new version installs over the old one and keeps your notes. <a href={ANDROID_RELEASES_URL} target="_blank" rel="noreferrer noopener" className={LINK}>See what&apos;s new</a>.</p>
       </Section>
