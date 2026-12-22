@@ -8,6 +8,7 @@ import { machineOver } from "@/lib/ai/machine";
 import { hasChanges, keptChanges, runAgent, type AgentCell, type AgentCheckpoint, type AgentNote, type AgentReply, type AgentState } from "@/lib/ai/agent";
 import { keptAnswer } from "@/lib/ai/agent-answer";
 import { AWAY, type JobState } from "@/lib/ai/agent-job";
+import { wholeRequest } from "@/lib/ai/steer";
 import type { SeeReply } from "@/lib/ai/seer";
 import { languageConfig, isLanguageId } from "@/lib/code/languages";
 import { otherNotesOf } from "@/lib/data/other-notes";
@@ -136,6 +137,16 @@ export async function driveAway(deps: AwayDeps, noteId: string, holder: string, 
     try {
       final = await runAgent(state.request, note, ask, (s) => void (shown = s), undo, ctrl.signal, state.history, new Set(state.mine), {
         resume: state.checkpoint,
+        // Written on the page just before it was left: read at its next step.
+        steer: {
+          goOn: true,
+          waiting: () => !!state.waiting?.length,
+          take: () => {
+            const wrote = state.waiting ?? [];
+            state.waiting = [];
+            return wrote;
+          },
+        },
         onCheckpoint: (c) => {
           checkpoint = c;
           keep();
@@ -166,7 +177,7 @@ export async function driveAway(deps: AwayDeps, noteId: string, holder: string, 
     // Ended: kept with the note as the page would keep it, then the job is gone. Stopped having changed nothing: nothing to keep.
     if (final.status !== "stopped" || hasChanges(keptChanges(undo))) {
       const kept = keptAnswer(final, { at: state.at, undo }, new Date(now()).toISOString());
-      const row = { note_id: noteId, task: "ask", request: state.request, answer: kept };
+      const row = { note_id: noteId, task: "ask", request: wholeRequest(state.request, checkpoint.said), answer: kept };
       let res = await db.from("assistant_turns").insert(row);
       if (res.error) res = (await sleep(2_000, new AbortController().signal), await db.from("assistant_turns").insert(row));
       if (res.error) {

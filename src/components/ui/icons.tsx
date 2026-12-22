@@ -52,6 +52,7 @@ export const IconX = make(<path d="m5.5 5.5 9 9M14.5 5.5l-9 9" />);
 export const IconChevron = make(<path d="m8 5 5 5-5 5" />);
 export const IconUndo = make(<><path d="M7 5.5 4 8.5l3 3" /><path d="M4 8.5h7.25a4.25 4.25 0 0 1 0 8.5H9" /></>);
 export const IconMic = make(<><rect x="7.5" y="3" width="5" height="9" rx="2.5" /><path d="M5 9.5a5 5 0 0 0 10 0M10 14.5V17" /></>);
+export const IconArrowUp = make(<path d="M10 16V4.5M5 9.5l5-5 5 5" />);
 export const IconSend = make(<path d="M4 10 16 4.5 12.5 16l-2.25-4.75Z" />);
 export const IconLink = make(<><path d="M8.5 11.5a3 3 0 0 0 4.24 0l2.12-2.12a3 3 0 0 0-4.24-4.24l-.7.7" /><path d="M11.5 8.5a3 3 0 0 0-4.24 0l-2.12 2.12a3 3 0 0 0 4.24 4.24l.7-.7" /></>);
 export const IconBranch = make(<><circle cx="6" cy="5" r="1.75" /><circle cx="6" cy="15" r="1.75" /><circle cx="14" cy="8" r="1.75" /><path d="M6 6.75v6.5M14 9.75c0 2.5-3 2.75-8 3.75" /></>);

@@ -79,6 +79,8 @@ export const fileName = (p: string) => p.replace(/\/+$/, "").split("/").pop() ||
 /** How long the agent waits for a command before leaving it running. */
 const FOREGROUND_S = 240;
 const BACKGROUND_S = 4;
+/** How long the first answer is waited for: short, since until the command has its number it can't be stopped. */
+const FIRST_S = 3;
 const RESULT_CHARS = 9_000;
 const SHOWN_CHARS = 5_900;
 /** The most output held while a command runs; the middle of more than this is dropped. */
@@ -184,7 +186,7 @@ export async function machineCall(call: MachineCall, m: Machine, undo: AgentUndo
   const jobs = jobsOf(m);
   if (call.tool === "shell") {
     const mark = await keepFirst(m, undo, signal);
-    const first = await m.ask({ op: "run", command: call.command, wait: call.background ? BACKGROUND_S : 20, ...(call.minutes ? { limit: Math.ceil(call.minutes * 60) } : call.background ? { limit: MACHINE_COMMAND_S.max } : {}), ...(mark ? { mark } : {}) }, signal);
+    const first = await m.ask({ op: "run", command: call.command, wait: call.background ? BACKGROUND_S : FIRST_S, ...(call.minutes ? { limit: Math.ceil(call.minutes * 60) } : call.background ? { limit: MACHINE_COMMAND_S.max } : {}), ...(mark ? { mark } : {}) }, signal);
     const { last, output } = await follow(m, first, call.command, call.background ? 0 : FOREGROUND_S, mark, signal, onLive);
     if (!last.done) jobs.set(first.job, { command: call.command, about: call.about, at: last.at });
     return told(first.job, call.command, call.about, last, output, newlyChanged(undo, last.files), !!call.background);

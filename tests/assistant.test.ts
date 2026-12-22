@@ -317,9 +317,10 @@ describe("a reply cut at the length limit", () => {
 });
 
 describe("one Send button: the model decides to answer or to hand the work to the agent", () => {
-  it("the panel has one Send button; the microphone goes the same way", () => {
+  it("the panel has one Send button; what the microphone hears goes in the box, to be read and sent", () => {
     const panel = src("components/notes/assistant-panel.tsx");
     expect(panel).not.toMatch(/>\s*Do it\s*</);
-    expect(panel).toContain("useSpeech((text) => void send(text, true))");
+    expect(panel).toMatch(/useSpeech\(\(text\) => \{[^}]*setInput\(\(t\) => joinSpoken\(t, text\)\)/);
+    expect(panel).not.toMatch(/useSpeech\(\(text\) => void send/);
   });
 });

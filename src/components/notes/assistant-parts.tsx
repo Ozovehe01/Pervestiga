@@ -3,7 +3,7 @@
 // its narration and answer, the action buttons and the composer. Presentational only (no data access),
 // so the landing's tour is made of the very same components (components/app/tour.tsx).
 import Link from "next/link";
-import { useEffect, useState } from "react";
+import { useEffect, useState, useRef } from "react";
 import type { ActionDetail, AgentAction, AgentPlan, NoteProposal } from "@/lib/ai/agent";
 import { diffHunks, lineDiff } from "@/lib/ai/fix";
 import type { AskOption, UserAsk } from "@/lib/ai/ask";
@@ -11,7 +11,7 @@ import { ASSISTANT_LIMITS } from "@/lib/ai/assistant";
 import { copyText } from "@/lib/ui/copy";
 import { cn } from "@/lib/ui/format";
 import { StaticCode } from "../code/static-code";
-import { IconCheck, IconChevron, IconCopy, IconDatabase, IconMic, IconPen, IconSend, IconStop, IconTrash, IconUndo, IconX, Notice, Arc, Mark } from "../ui";
+import { IconCheck, IconChevron, IconCopy, IconDatabase, IconMic, IconArrowUp, IconPen, IconSend, IconStop, IconTrash, IconUndo, IconX, Notice, Arc, Mark } from "../ui";
 import { Markdown } from "../ui/markdown";
 import { inOrder } from "@/lib/ai/agent-answer";
 import { WithReferee } from "./referee-card";
@@ -38,6 +38,18 @@ export function UserMessage({ text, voice }: { text: string; voice: boolean }) {
       <div className="-mb-2 mt-0.5 transition-opacity [@media(hover:hover)]:opacity-0 [@media(hover:hover)]:focus-within:opacity-100 [@media(hover:hover)]:group-hover/ask:opacity-100">
         <CopyAction text={text} label="Copy message" />
       </div>
+    </div>
+  );
+}
+
+/** Written while it works and not read yet: outlined until it is, and it can be taken back. */
+export function WaitingMessage({ text, onRemove }: { text: string; onRemove: () => void }) {
+  return (
+    <div className="flex items-center justify-end gap-1">
+      <IconAction label="Take this message back" onClick={onRemove}>
+        <IconX className="size-3.5" />
+      </IconAction>
+      <p className="max-w-[85%] whitespace-pre-wrap break-words rounded-2xl rounded-br-md border border-line px-3.5 py-2 text-[15px] leading-relaxed text-muted">{text}</p>
     </div>
   );
 }
@@ -403,11 +415,43 @@ export function RoundButton({ label, onClick, disabled, tone = "primary", childr
   );
 }
 
-/** The box: grows with what you write; Enter sends (Shift+Enter for a new line; on a phone, the button); the microphone; one button that sends, or stops. */
+/** How many bars the voice pattern shows: the last seconds of sound, the newest at the right (a narrow box shows fewer). */
+const BARS = 120;
+
+/** The sound being heard, as bars moving left: the microphone's own level where the browser gives it, else the words arriving (lib/ui/use-speech.ts). */
+export function VoiceBars({ level }: { level: { readonly current: number } }) {
+  const box = useRef<HTMLSpanElement>(null);
+  useEffect(() => {
+    const heights: number[] = Array(BARS).fill(0);
+    const t = setInterval(() => {
+      heights.shift();
+      heights.push(level.current);
+      heights.forEach((h, i) => {
+        const bar = box.current?.children[i] as HTMLElement | undefined;
+        if (bar) bar.style.transform = `scaleY(${Math.max(0.1, Math.min(1, h))})`;
+      });
+    }, 70);
+    return () => clearInterval(t);
+  }, [level]);
+  return (
+    <span ref={box} aria-hidden className="flex h-6 min-w-0 flex-1 items-center justify-end gap-[2px] overflow-hidden">
+      {Array.from({ length: BARS }, (_, i) => (
+        <span key={i} className="h-full w-[2px] shrink-0 bg-fg" style={{ transform: "scaleY(0.1)" }} />
+      ))}
+    </span>
+  );
+}
+
+/**
+ * The box: grows with what you write; Enter sends (Shift+Enter for a new line; on a phone, the
+ * button). The microphone turns its row into the sound being heard, with Cancel and Done; what was
+ * heard is left in the box to read and send. While the Assistant works it can still be written to,
+ * and Stop is beside Send.
+ */
 export function Composer({ field, value, listening, onChange, onSend, working, onStop, mic, github }: {
   field: React.RefObject<HTMLTextAreaElement | null>;
   value: string;
-  listening: number | null;
+  listening: { seconds: number; level: { readonly current: number } } | null;
   onChange: (v: string) => void;
   onSend: () => void;
   working: boolean;
@@ -434,11 +478,11 @@ export function Composer({ field, value, listening, onChange, onSend, working, o
           if (e.key !== "Enter" || e.nativeEvent.isComposing) return;
           if (e.metaKey || e.ctrlKey || (fine && !e.shiftKey)) {
             e.preventDefault();
-            if (!working) onSend();
+            onSend();
           }
         }}
         rows={1}
-        placeholder={listening !== null ? "Listening…" : "Ask, or say what to do"}
+        placeholder={listening !== null ? "Listening…" : working ? "Add something, or change its course" : "Ask, or say what to do"}
         aria-label="Ask, or say what to do"
         className="block max-h-[200px] min-h-12 w-full resize-none bg-transparent px-4 pt-3 text-[15px] leading-relaxed text-fg outline-none placeholder:text-faint"
       />
@@ -449,7 +493,7 @@ export function Composer({ field, value, listening, onChange, onSend, working, o
           </button>
         )}
         {mic && listening === null && (
-          <IconAction label="Speak" onClick={mic.start} disabled={working}>
+          <IconAction label="Speak" onClick={mic.start}>
             <IconMic className="size-[18px]" />
           </IconAction>
         )}
@@ -458,24 +502,29 @@ export function Composer({ field, value, listening, onChange, onSend, working, o
             <IconAction label="Cancel" onClick={mic.cancel}>
               <IconX className="size-4" />
             </IconAction>
-            <span className="flex items-center gap-2 font-mono text-xs text-muted">
-              <Arc className="size-3.5" />
-              {Math.floor(listening / 60)}:{String(listening % 60).padStart(2, "0")}
+            <VoiceBars level={listening.level} />
+            <span className="px-1.5 font-mono text-xs tabular-nums text-muted">
+              {Math.floor(listening.seconds / 60)}:{String(listening.seconds % 60).padStart(2, "0")}
             </span>
           </>
         )}
         {listening !== null && mic ? (
-          <RoundButton label="Done: send what was heard" onClick={mic.finish}>
+          <RoundButton label="Done: put the words in the box" onClick={mic.finish}>
             <IconCheck className="size-4" />
           </RoundButton>
-        ) : working ? (
-          <RoundButton label="Stop" onClick={onStop} tone="neutral">
-            <IconStop className="size-3.5" />
-          </RoundButton>
         ) : (
-          <RoundButton label="Send" onClick={onSend} disabled={!value.trim()}>
-            <IconSend className="size-4" />
-          </RoundButton>
+          <>
+            {working && (
+              <RoundButton label="Stop" onClick={onStop} tone="neutral">
+                <IconStop className="size-3.5" />
+              </RoundButton>
+            )}
+            {(!working || value.trim()) && (
+              <RoundButton label="Send" onClick={onSend} disabled={!value.trim()}>
+                <IconArrowUp className="size-[18px]" />
+              </RoundButton>
+            )}
+          </>
         )}
       </div>
     </div>

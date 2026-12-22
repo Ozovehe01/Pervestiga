@@ -7,6 +7,8 @@ import type { AssistantHistory } from "./assistant";
 
 /** A request kept to be picked up again. */
 export type KeptRun = { v: 1; request: string; voice: boolean; at: string; undo: AgentUndo; history: AssistantHistory; mine: string[]; checkpoint: AgentCheckpoint; savedAt: string;
+  /** What the user wrote that it has yet to read. */
+  waiting?: string[];
   /** The name it is kept under for the server (assistant_jobs), once it is; `handed`: the page left it to the server. */
   holder?: string; handed?: boolean };
 

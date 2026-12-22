@@ -8,7 +8,9 @@
 //     the note listed under it as it happens (tap one to go to that cell);
 //   - when it's done, the work folds into one line ("Worked 41 s · ran 2 cells") above the answer,
 //     with Copy, Undo (everything it changed, in one tap) and Delete under it;
-//   - the composer: a growing box, the microphone, and one round button that sends, or stops.
+//   - the composer: a growing box, the microphone, and one button that sends, or stops. It takes
+//     messages while the Assistant works too: each is read after the call it is making (or at once,
+//     with "Read now"), and one it didn't get to is sent as the next request (lib/ai/steer.ts).
 // The conversation is kept with the note (assistant_turns, 30 days, then a summary) and sent with each
 // request, so "insert it" or "undo that" mean what you'd expect. The panel can close while it
 // works; a bar at the bottom of the page says what it's doing.
@@ -24,6 +26,7 @@ import { keptAnswer, seconds, toldInOrder } from "@/lib/ai/agent-answer";
 import { atIt, type AgentJob, type JobState } from "@/lib/ai/agent-job";
 import { dropRun, handOver, keepRun, keptRun, LEAVING } from "@/lib/ai/agent-resume";
 import { ASSISTANT_HISTORY, ASSISTANT_LIMITS, ASSISTANT_SUGGESTIONS, followUps, assistantHistory, type LatestRun, type SavedTurn } from "@/lib/ai/assistant";
+import { wholeRequest } from "@/lib/ai/steer";
 import { aiModel, useAiModel } from "@/lib/ai/model-choice";
 import { MODELS, WHAT } from "../account/ai-model";
 import { AI_MODEL_NAMES } from "@/config/app";
@@ -36,7 +39,7 @@ import { userMessage } from "@/lib/ui/user-message";
 import { askIn, pickText, type UserAsk } from "@/lib/ai/ask";
 import { isLanguageId } from "@/lib/code/languages";
 import { StaticCode } from "../code/static-code";
-import { Actions, Composer, CopyAction, Finished, IconAction, ModelTrigger, AskPrompt, Reply, RoundButton, UserMessage, WorkingThoughts } from "./assistant-parts";
+import { Actions, Composer, CopyAction, Finished, IconAction, ModelTrigger, AskPrompt, Reply, RoundButton, UserMessage, WaitingMessage, WorkingThoughts } from "./assistant-parts";
 import { IconCheck, IconChevron, IconStop, IconTrash, IconX, MoreMenu, Notice, Arc } from "../ui";
 import { machineHere } from "@/lib/machine-client";
 import { GitHubPart, MachineProvider } from "./github";
@@ -71,6 +74,8 @@ interface Props {
 interface Run {
   id: number;
   request: string;
+  /** What the user wrote while it worked, as far as it has read. */
+  said?: string[];
   voice: boolean;
   at: string;
   ended?: string;
@@ -102,6 +107,21 @@ export function AssistantPanel({ noteId, memoryHref = null, open, onClose, lates
   const [runs, setRuns] = useState<Run[]>([]);
   const [notice, setNotice] = useState<string | null>(null);
   const abort = useRef<AbortController | null>(null);
+  /** Written while it works, not read yet. The ref is what the loop takes from; the state shows it. */
+  const waitingNow = useRef<string[]>([]);
+  const [waiting, setWaitingShown] = useState<string[]>([]);
+  /** Cuts short the call being made, so what is waiting is read at once. */
+  const cut = useRef<AbortController | null>(null);
+  const [cuttable, setCuttable] = useState(false);
+  /** Keeps the request again, with what is waiting now (the page may be left before its next step). */
+  const keepAgain = useRef<(() => void) | null>(null);
+  const setWaiting = (texts: string[]) => {
+    waitingNow.current = texts;
+    setWaitingShown(texts);
+    keepAgain.current?.();
+  };
+  /** What it finished without reading: sent as the next request. */
+  const [next, setNext] = useState<string | null>(null);
   const nextId = useRef(1);
   const field = useRef<HTMLTextAreaElement>(null);
   const end = useRef<HTMLDivElement>(null);
@@ -155,7 +175,17 @@ export function AssistantPanel({ noteId, memoryHref = null, open, onClose, lates
     check: (code) => import("@/lib/run/ruff").then((m) => m.guardPython(code)),
     scratch: (language, code, where, signal) => import("@/lib/run/scratch").then((m) => m.scratchRun(language, code, where, signal)),
   }).current;
-  const speech = useSpeech((text) => void send(text, true));
+  // What was heard goes in the box, to be read and sent by the user.
+  const spoken = useRef(false);
+  const speech = useSpeech((text) => {
+    spoken.current = true;
+    setInput((t) => joinSpoken(t, text));
+    requestAnimationFrame(() => {
+      const el = field.current;
+      el?.focus();
+      el?.setSelectionRange(el.value.length, el.value.length);
+    });
+  });
   const listening = speech.state.state === "listening" ? speech.state : null;
   const [micShown, setMicShown] = useState(false);
   useEffect(() => setMicShown(canListen()), []);
@@ -252,7 +282,7 @@ export function AssistantPanel({ noteId, memoryHref = null, open, onClose, lates
   const lastState = working ? `${working.state.steps.length}:${working.state.status === "working" ? working.state.doing : ""}` : "";
   useEffect(() => {
     end.current?.scrollIntoView({ block: "end", behavior: "smooth" });
-  }, [thread.length, lastState]);
+  }, [thread.length, lastState, waiting.length]);
 
   const setRun = (id: number, patch: Partial<Run>) => setRuns((rs) => rs.map((r) => (r.id === id ? { ...r, ...patch } : r)));
   const runsRef = useRef(runs);
@@ -266,7 +296,7 @@ export function AssistantPanel({ noteId, memoryHref = null, open, onClose, lates
       const a = e.saved.answer;
       return [{ task: e.saved.task, request: e.saved.request, answer: a.kind === "prose" && a.undone ? { ...a, text: a.text + undid } : a }];
     });
-    const fromRuns = thread.flatMap((e) => (e.run && e.run.state.status !== "working" ? [{ task: "ask" as const, request: e.run.request, answer: { kind: "prose" as const, text: agentSummary(e.run.state.steps) + (e.run.undone === "done" ? undid : ""), ...(e.run.state.steps.at(-1)?.proposal ? { proposal: true } : {}) } }] : []));
+    const fromRuns = thread.flatMap((e) => (e.run && e.run.state.status !== "working" ? [{ task: "ask" as const, request: wholeRequest(e.run.request, e.run.said), answer: { kind: "prose" as const, text: agentSummary(e.run.state.steps) + (e.run.undone === "done" ? undid : ""), ...(e.run.state.steps.at(-1)?.proposal ? { proposal: true } : {}) } }] : []));
     return assistantHistory(summary, [...fromSaved, ...fromRuns]);
   }
 
@@ -278,10 +308,15 @@ export function AssistantPanel({ noteId, memoryHref = null, open, onClose, lates
     return ids;
   }
 
-  /** Send (typed or spoken): the agent answers, or does the work in the note. One request at a time. */
+  /** Send (typed or spoken): the agent answers, or does the work in the note. While it works, the message waits for it to read. */
   async function send(text: string, voice = false) {
     const request = text.trim().slice(0, ASSISTANT_LIMITS.maxRequestChars);
-    if (!request || working) return;
+    if (!request) return;
+    if (working) {
+      setInput("");
+      setWaiting([...waitingNow.current, request]);
+      return void takeBack();
+    }
     // First whether a request of this note is still going somewhere: two would work over each other.
     if (looking.current) {
       await looking.current;
@@ -292,6 +327,40 @@ export function AssistantPanel({ noteId, memoryHref = null, open, onClose, lates
     setRuns((rs) => [...rs, run]);
     await drive(run, conversation(), ownCells());
   }
+
+  /** What waits is read by the page: a request the server is at (the page was away) is taken back here first, from where it is. */
+  async function takeBack() {
+    if (!working?.away || !watching.current) return;
+    const id = working.id;
+    try {
+      const job = await readJob(noteId);
+      if (!job || job.status === "stopping" || !watching.current) return; // ended meanwhile: what waits is sent next
+      const got = await claimJob(noteId, job.holder);
+      if (!got || !mounted.current) return;
+      if (watching.current) clearTimeout(watching.current);
+      watching.current = null;
+      setRuns((rs) => rs.filter((r) => r.id !== id));
+      resume(got.state, got.holder, false);
+    } catch (e) {
+      setNotice(userMessage(e, "agent"));
+    }
+  }
+
+  /** Read now: the call being made is cut short (a run of a cell included). */
+  function readNow() {
+    cut.current?.abort();
+    stopCells();
+  }
+
+  // Sent once the request before it has ended and is in the conversation.
+  const isBusy = !!working;
+  useEffect(() => {
+    if (next === null || isBusy) return;
+    setNext(null);
+    void send(next);
+    // send reads the latest render.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [next, isBusy]);
 
   // A request that was left (another page, a reload, the tab closed): the server has it, or had to
   // give it back, or it was kept on this device only. Looked for once the note's cells are on the
@@ -332,7 +401,9 @@ export function AssistantPanel({ noteId, memoryHref = null, open, onClose, lates
   const others = (rs: Run[]) => rs.filter((r) => r.state.status !== "working");
   function resume(kept: JobState, holder: string | undefined, stopped: boolean) {
     const { checkpoint } = kept;
-    const run: Run = { id: nextId.current++, request: kept.request, voice: kept.voice, at: kept.at, state: { status: "working", steps: checkpoint.shown, doing: "Picking up where it left off…", step: checkpoint.sent.length + 1, ...(checkpoint.plan ? { plan: checkpoint.plan } : {}) }, undo: kept.undo };
+    // What it had yet to read when the page was left, then what was written here since.
+    if (kept.waiting?.length) setWaiting([...kept.waiting, ...waitingNow.current]);
+    const run: Run = { id: nextId.current++, request: kept.request, said: checkpoint.said, voice: kept.voice, at: kept.at, state: { status: "working", steps: checkpoint.shown, doing: "Picking up where it left off…", step: checkpoint.sent.length + 1, ...(checkpoint.plan ? { plan: checkpoint.plan } : {}) }, undo: kept.undo };
     setRuns((rs) => [...others(rs), run]);
     if (!stopped) return void drive(run, kept.history, new Set(kept.mine), checkpoint, holder);
     // Stop was tapped and the server never got to it: ended here.
@@ -345,7 +416,7 @@ export function AssistantPanel({ noteId, memoryHref = null, open, onClose, lates
     if (!asked || !mounted.current) return;
     const id = nextId.current++;
     const starting: AgentState = { status: "working", steps: asked.checkpoint.shown, doing: "Picking up where it left off…", step: asked.checkpoint.sent.length + 1 };
-    setRuns((rs) => [...others(rs), { id, request: asked.request, voice: asked.voice, at: asked.at, state: first.shown?.status === "working" ? first.shown : starting, undo: asked.undo, away: true }]);
+    setRuns((rs) => [...others(rs), { id, request: asked.request, said: asked.checkpoint.said, voice: asked.voice, at: asked.at, state: first.shown?.status === "working" ? first.shown : starting, undo: asked.undo, away: true }]);
     let made = "";
     const next = (ms: number) => (watching.current = setTimeout(() => void check(), ms));
     const show = (job: Omit<AgentJob, "state">) => {
@@ -378,8 +449,14 @@ export function AssistantPanel({ noteId, memoryHref = null, open, onClose, lates
   onElsewhereRef.current = onElsewhere;
   /** It ended on the server: its turn is with the note now, as is what it did. */
   async function endedAway() {
+    const unread = [...(keptRun(noteId)?.waiting ?? []), ...waitingNow.current];
     dropRun(noteId);
-    await Promise.all([loadAssistantHistory(noteId).then((h) => (setSaved(h.turns), setSummary(h.summary)), () => {}), onElsewhereRef.current?.().catch(() => {})]);
+    let newest = "";
+    await Promise.all([loadAssistantHistory(noteId).then((h) => (setSaved(h.turns), setSummary(h.summary), (newest = h.turns.at(-1)?.request ?? "")), () => {}), onElsewhereRef.current?.().catch(() => {})]);
+    // It ended without reading these: back in the box, for the user to send or drop.
+    const left = [...new Set(unread)].filter((t) => !newest.includes(t));
+    setWaiting([]);
+    if (left.length) setInput((t) => [left.join("\n\n"), t].filter(Boolean).join("\n\n"));
   }
   useEffect(() => {
     mounted.current = true;
@@ -429,13 +506,37 @@ export function AssistantPanel({ noteId, memoryHref = null, open, onClose, lates
     if (claimed) setRun(id, { leavable: true });
     const { requestAgentStep } = await import("@/lib/run/server-client");
     let final: AgentState;
+    let keptNow: Omit<JobState, "model"> | null = null;
+    const keepNow = () => {
+      if (!keptNow || abort.current !== ctrl) return;
+      const kept = { ...keptNow, waiting: [...waitingNow.current] };
+      keepRun(noteId, { ...kept, holder: job.holder });
+      job.keep({ ...kept, model: aiModel() });
+    };
+    keepAgain.current = keepNow;
     try {
       final = await runAgent(run.request, liveNote, (body, signal) => requestAgentStep(body, signal), (state) => void (ctrl.signal.reason === LEAVING || setRun(id, { state })), run.undo, ctrl.signal, history, mine, {
         ...(resume ? { resume } : {}),
         onCheckpoint: (checkpoint) => {
-          const kept = { request: run.request, voice: run.voice, at: run.at, undo: run.undo, history, mine: [...mine], checkpoint };
-          keepRun(noteId, { ...kept, holder: job.holder });
-          job.keep({ ...kept, model: aiModel() });
+          keptNow = { request: run.request, voice: run.voice, at: run.at, undo: run.undo, history, mine: [...mine], checkpoint };
+          keepNow();
+        },
+        steer: {
+          waiting: () => waitingNow.current.length > 0,
+          take: () => {
+            const wrote = waitingNow.current;
+            run.said = [...(run.said ?? []), ...wrote];
+            setRun(id, { said: run.said });
+            // Kept with the checkpoint that follows, which has them as read.
+            keepAgain.current = null;
+            setWaiting([]);
+            keepAgain.current = keepNow;
+            return wrote;
+          },
+          call: (c) => {
+            cut.current = c;
+            setCuttable(!!c);
+          },
         },
       });
     } catch (e) {
@@ -444,6 +545,9 @@ export function AssistantPanel({ noteId, memoryHref = null, open, onClose, lates
       final = { status: "failed", steps, message: userMessage(e, "agent"), ...(plan ? { plan } : {}) };
     } finally {
       if (abort.current === ctrl) abort.current = null;
+      if (keepAgain.current === keepNow) keepAgain.current = null;
+      cut.current = null;
+      setCuttable(false);
     }
     // The page was left: the server goes on with it, or it is kept as it is for next time; not ended.
     if (ctrl.signal.aborted && ctrl.signal.reason === LEAVING) return;
@@ -456,16 +560,24 @@ export function AssistantPanel({ noteId, memoryHref = null, open, onClose, lates
     const id = run.id;
     dropRun(noteId);
     const ended = new Date().toISOString();
+    const request = wholeRequest(run.request, run.said);
     setRun(id, { state: final, ended });
+    // Not read before it ended: sent next when it finished; back in the box when it was stopped or failed.
+    const left = waitingNow.current.join("\n\n");
+    if (left) {
+      setWaiting([]);
+      if (final.status === "done") setNext(left);
+      else setInput((t) => [left, t].filter(Boolean).join("\n\n"));
+    }
     // Kept with the note: what was asked, what it did (so the thread reads the same after a reload),
     // its answer, and what Undo needs (so Undo still works after a reload). Stopped and failed
     // requests that changed something are kept too, so their Undo isn't lost.
     const changed = hasChanges(keptChanges(run.undo));
     if (final.status === "done" || changed) {
       const answer = keptAnswer(final, run, ended);
-      saveAssistantTurn(noteId, { task: "ask", request: run.request, answer }).then(
+      saveAssistantTurn(noteId, { task: "ask", request, answer }).then(
         async (savedId) => {
-          const saved: SavedTurn = { id: savedId, task: "ask", request: run.request, answer, created_at: run.at };
+          const saved: SavedTurn = { id: savedId, task: "ask", request, answer, created_at: run.at };
           setRun(id, { saved });
           // Undone before it finished saving: the kept turn says so too, or a reload would offer Undo again
           // and put back code over what the user has written since.
@@ -656,12 +768,28 @@ export function AssistantPanel({ noteId, memoryHref = null, open, onClose, lates
               {thread.map((e) => (
                 <div key={e.key} className="space-y-3">
                   <UserMessage text={e.saved?.request ?? e.run!.request} voice={!!e.run?.voice} />
+                  {e.run?.said?.map((text, i) => <UserMessage key={i} text={text} voice={false} />)}
                   {e.saved && <SavedReply turn={e.saved} onInsert={insertCode} onUndo={() => void undoSaved(e.saved!)} undoing={undoing[e.saved.id]} onDelete={() => remove(e)} onGoToCell={(id) => (onClose(), onGoToCell(id))} />}
-                  {e.run && <RunReply run={e.run} onUndo={() => void undo(e.run!)} onRetry={working ? undefined : () => void send(e.run!.request)} onDelete={() => remove(e)} onGoToCell={(id) => (onClose(), onGoToCell(id))} />}
+                  {e.run && <RunReply run={e.run} onUndo={() => void undo(e.run!)} onRetry={working ? undefined : () => void send(wholeRequest(e.run!.request, e.run!.said))} onDelete={() => remove(e)} onGoToCell={(id) => (onClose(), onGoToCell(id))} />}
                 </div>
               ))}
             </div>
             </MachineProvider>
+            {working && waiting.length > 0 && (
+              <div className="space-y-2 pb-4">
+                {waiting.map((text, i) => (
+                  <WaitingMessage key={`${i}:${text}`} text={text} onRemove={() => setWaiting(waitingNow.current.filter((_, k) => k !== i))} />
+                ))}
+                <p className="flex items-center justify-end gap-2 text-[13px] text-muted">
+                  {cuttable ? "It reads this after the step it’s on." : "It reads this next."}
+                  {cuttable && (
+                    <button type="button" onClick={readNow} className="min-h-9 rounded-md px-1.5 text-fg underline underline-offset-4 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-fg/40">
+                      Read now
+                    </button>
+                  )}
+                </p>
+              </div>
+            )}
             {working && (working.away || working.leavable) && (
               <p className="pb-4 text-[13px] leading-relaxed text-muted">{working.away ? "It kept going while you were away, and is still at it." : "You can leave this page. It keeps going."}</p>
             )}
@@ -698,10 +826,18 @@ export function AssistantPanel({ noteId, memoryHref = null, open, onClose, lates
             <Composer
               github={{ open: hub, toggle: () => setHub((h) => !h) }}
               field={field}
-              value={listening ? listening.heard : input}
-              listening={listening ? listening.seconds : null}
-              onChange={setInput}
-              onSend={() => void send(input)}
+              value={listening ? joinSpoken(input, listening.heard) : input}
+              listening={listening ? { seconds: listening.seconds, level: speech.level } : null}
+              onChange={(v) => {
+                if (!v.trim()) spoken.current = false;
+                if (speech.state.state === "denied") speech.clear();
+                setInput(v);
+              }}
+              onSend={() => {
+                const voice = spoken.current;
+                spoken.current = false;
+                void send(input, voice);
+              }}
               working={!!working}
               onStop={stop}
               mic={micShown ? { start: () => (speech.clear(), speech.start()), finish: speech.finish, cancel: speech.cancel } : null}
@@ -714,6 +850,9 @@ export function AssistantPanel({ noteId, memoryHref = null, open, onClose, lates
   );
 }
 
+
+/** Heard words after what is already in the box. */
+const joinSpoken = (before: string, heard: string) => [before.trimEnd(), heard].filter(Boolean).join(" ").slice(0, ASSISTANT_LIMITS.maxRequestChars);
 
 /** The question a thread item's answer ends with, for the user to pick from (lib/ai/ask.ts), else null. */
 function askOf(e: ThreadItem): UserAsk | null {

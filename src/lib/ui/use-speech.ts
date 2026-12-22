@@ -2,7 +2,8 @@
 // Dictation with the browser's own speech recognition (the Web Speech API; Chrome, Edge, Safari,
 // Chrome on Android): no account, no credits, nothing to connect. Tap to start; the words appear as
 // they are heard; tap Done (or it stops by itself at VOICE_LIMITS.maxSeconds, or when the browser
-// stops listening) and they are handed over. The microphone is on only while listening.
+// stops listening) and they are handed over, to be read before they are sent. The microphone is on
+// only while listening.
 // Chrome sends the audio to Google's speech service to do this, Safari to Apple's.
 import { useEffect, useRef, useState } from "react";
 import { VOICE_LIMITS } from "@/config/app";
@@ -61,18 +62,66 @@ export function joinHeard(results: ArrayLike<Result>): string {
   return parts.join(" ");
 }
 
+/** How loud a moment of sound is, 0 to 1, as the voice pattern draws it. */
+export function loudness(samples: ArrayLike<number>): number {
+  let sum = 0;
+  for (let i = 0; i < samples.length; i++) sum += samples[i]! ** 2;
+  return samples.length ? Math.min(1, Math.sqrt(sum / samples.length) * 6) : 0;
+}
+
+/**
+ * Follows the microphone's level while listening, where the page can have the sound beside the
+ * recognizer: Chrome and Edge on a computer. A phone gives the microphone to one of them only, and
+ * Safari stops the recognizer, so there the pattern moves with the words as they arrive.
+ */
+function followLevel(level: { current: number }): () => void {
+  let on = true;
+  let stop = () => {};
+  const shared = window.matchMedia?.("(pointer: fine)").matches && /Chrome\//.test(navigator.userAgent) && !!navigator.mediaDevices?.getUserMedia && typeof AudioContext !== "undefined";
+  const fade = setInterval(() => (level.current *= 0.8), 70);
+  if (shared)
+    navigator.mediaDevices.getUserMedia({ audio: true }).then((stream) => {
+      if (!on) return stream.getTracks().forEach((t) => t.stop());
+      const audio = new AudioContext();
+      const meter = audio.createAnalyser();
+      meter.fftSize = 512;
+      audio.createMediaStreamSource(stream).connect(meter);
+      const samples = new Float32Array(meter.fftSize);
+      const read = setInterval(() => {
+        meter.getFloatTimeDomainData(samples);
+        level.current = Math.max(level.current, loudness(samples));
+      }, 35);
+      stop = () => {
+        clearInterval(read);
+        stream.getTracks().forEach((t) => t.stop());
+        void audio.close();
+      };
+    }, () => {}); // not given: the words move it
+  return () => {
+    on = false;
+    clearInterval(fade);
+    stop();
+    level.current = 0;
+  };
+}
+
 export function useSpeech(onText: (text: string) => void) {
   const [state, setState] = useState<Listening>({ state: "idle" });
   const rec = useRef<Recognition | null>(null);
   const heard = useRef("");
   const outcome = useRef<"deliver" | "cancel">("deliver");
   const timer = useRef<ReturnType<typeof setInterval> | null>(null);
+  /** The sound now, 0 to 1 (the voice pattern reads it). */
+  const level = useRef(0);
+  const unfollow = useRef<() => void>(() => {});
   const deliver = useRef(onText);
   deliver.current = onText;
 
   function stopTimer() {
     if (timer.current) clearInterval(timer.current);
     timer.current = null;
+    unfollow.current();
+    unfollow.current = () => {};
   }
   useEffect(() => () => (stopTimer(), rec.current?.abort()), []);
 
@@ -88,7 +137,9 @@ export function useSpeech(onText: (text: string) => void) {
     outcome.current = "deliver";
     let problem: string | null = null;
     r.onresult = (e) => {
-      heard.current = joinHeard(e.results);
+      const now = joinHeard(e.results);
+      if (now !== heard.current) level.current = Math.max(level.current, Math.min(1, 0.45 + Math.abs(now.length - heard.current.length) / 20));
+      heard.current = now;
       setState((s) => (s.state === "listening" ? { ...s, heard: heard.current } : s));
     };
     r.onerror = (e) => {
@@ -114,6 +165,7 @@ export function useSpeech(onText: (text: string) => void) {
       rec.current = null;
       return setState({ state: "denied", message: CANT_LISTEN });
     }
+    unfollow.current = followLevel(level);
     const began = Date.now();
     setState({ state: "listening", seconds: 0, heard: "" });
     timer.current = setInterval(() => {
@@ -136,5 +188,5 @@ export function useSpeech(onText: (text: string) => void) {
     rec.current?.abort();
   }
 
-  return { state, start, finish, cancel, clear: () => setState({ state: "idle" }) };
+  return { state, level, start, finish, cancel, clear: () => setState({ state: "idle" }) };
 }

@@ -97,6 +97,25 @@ describe("the Assistant goes on after the page is left", () => {
     expect(w.db.tables.cells![0]).toMatchObject({ note_before: "Prints one.", note_after: "It printed 1." });
   });
 
+  it("reads what was written just before the page was left, once, and keeps it with the turn", async () => {
+    const w = world([add, end]);
+    (w.job()!.state as JobState).waiting = ["and say what it means"];
+    expect(await w.go()).toBe("ended");
+    expect(w.asked[1]!.said).toEqual(["and say what it means"]);
+    expect(w.asked[1]!.request).toBe("print one\n\nand say what it means");
+    expect(w.asked.filter((a) => a.said?.length)).toHaveLength(1);
+    expect(w.db.tables.assistant_turns![0]).toMatchObject({ request: "print one\n\nand say what it means" });
+  });
+
+  it("goes on with it in the same request when it was finishing as the page was left", async () => {
+    const w = world([end, end]);
+    (w.job()!.state as JobState).waiting = ["and plot it"];
+    expect(await w.go()).toBe("ended");
+    expect(w.asked).toHaveLength(2);
+    expect(w.asked[1]!.said).toEqual(["and plot it"]);
+    expect(w.db.tables.assistant_turns).toHaveLength(1);
+  });
+
   it("passes itself on before its time is up, and the next one goes on with the same run, not another", async () => {
     // The run takes longer than one function lives.
     const w = world([add, end], { runMs: 400_000 });

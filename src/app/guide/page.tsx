@@ -82,11 +82,13 @@ export default function GuidePage() {
       </Section>
       <Section title="AI">
         <Topic title="The assistant">
-          <p>Ask about your note, or ask it to do the work: write and run code, find datasets and models, read your figures. Typed or spoken.</p>
+          <p>Ask about your note, or ask it to do the work: write and run code, find datasets and models, read your figures.</p>
           <ul>
             <li><strong>Clear instructions</strong> (&ldquo;run cell 2&rdquo;) it just does.</li>
             <li><strong>New work</strong> it proposes first: a plan, a GPU budget and what you asked for. Nothing starts until you say go.</li>
             <li><strong>Decisions</strong> that are yours, it asks with options to pick (press 1 to 4).</li>
+            <li><strong>While it works</strong> you can write to it: it reads your message after the step it&apos;s on, or at once with <strong>Read now</strong>.</li>
+            <li><strong>By voice:</strong> tap the microphone and speak. Your words go in the box, to check and send.</li>
             <li><strong>Limits:</strong> runs past the budget are refused. Stop ends it; Undo reverses it. Other notes change only when you tap <strong>Apply</strong>.</li>
           </ul>
           <p>You can leave the page. It keeps going for up to about an hour, then waits for you to open the note again.</p>

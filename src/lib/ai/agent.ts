@@ -14,6 +14,7 @@
 // functions, so it is tested with fakes and shared by the Assistant panel.
 import { fileName, isMachineCall, MACHINE_FILE_TOOLS, machineCall, machineRule, machineTools, withShell, type OnLive } from "./agent-machine";
 import type { Machine } from "./machine";
+import { CAN_CUT, cutShort, NOT_MADE, wholeRequest, wroteNote, type Steer } from "./steer";
 import { canTry, formatParams, KIND_LABEL, labSize, nameOf, repoNameFor, validRepoName, type FoundModel, type LabEntry } from "@/lib/lab/models";
 import { z } from "zod";
 import { ASK_RULE, ASK_TOOL_DESCRIPTION, askBlock, readAsk, withoutAsk } from "./ask";
@@ -239,6 +240,10 @@ export const agentRequest = z
     transcript: z.array(liveMessage).max(LIVE.maxMessages).optional(),
     results: z.array(z.object({ id: z.string().max(100), text: z.string().max(LIVE.maxResultChars) })).max(AGENT_LIMITS.callsPerStep * 2).optional(),
     notes: z.array(z.string().max(LIVE.maxResultChars)).max(12).optional(),
+    /** What the user wrote while it worked, new with this step (it is in the results too): read for what it allows, such as a GPU. */
+    said: z.array(z.string().trim().min(1).max(ASSISTANT_LIMITS.maxRequestChars)).max(6).optional(),
+    /** The user agreed to a GPU earlier in this request (the server said so). */
+    gpuOk: z.boolean().optional(),
   })
   .refine((r) => r.note.length + stepsSize(r.steps) + historySize(r.history) <= ASSISTANT_LIMITS.maxContextChars, { message: TOO_LONG, path: ["note"] });
 export type AgentRequest = z.input<typeof agentRequest>;
@@ -374,6 +379,8 @@ export function agentRules(language: string): string {
     "The note is given between <note> tags: its text, then each code cell, numbered ([Cell 1], [Cell 2], …), with its notes and its last output or error. A cell marked \"you wrote this cell\" is one you added earlier in this conversation; the others are the user's. The conversation so far comes before the request, with what you did in the note each time (and whether the user undid it).",
     "Do what the user most plausibly means, in the light of the conversation: a short follow-up (\"insert it\", \"do that\", \"undo what you wrote\") refers to what was just said or done. Spoken requests may have misheard words: read them charitably.",
     "Ask before you build. A clear, specific instruction (\"run cell 2\", \"fix this error\", \"plot loss against epochs\", \"add a cell that loads iris.csv\") is done straight away. New work the user only names or describes (build a prototype, design or start an experiment, try a new method, an analysis, a model, a simulation) is not started yet: think it through as their research partner and answer first, with finish and nothing changed in the note. Say what you understand the goal to be; propose a short plan (what you'd build, which data, the method and the baseline to compare with, how you'd tell whether it worked, and whether it needs the server or a GPU); question an assumption that looks weak or a simpler way to test the idea; and ask the two or three questions whose answers change the design. Then wait. Start only when the user says go (\"yes\", \"go ahead\", \"do it\", or answers your questions), and build ONLY what was agreed. Also ask first before deleting a cell, replacing the note's text, or a long or GPU run the user didn't ask for. When you truly can't tell what a short request wants, ask one short question.",
+    "Ask or act, never both: a reply that asks for the go calls no tool but finish. Once the user has said go, or told you exactly what to do, do it and don't ask for the go again.",
+    "The user can write to you while you work; their message comes with your calls' results. Take it in before your next call: change course if it says so, answer it in a line if it asks something, and keep the rest of the request.",
     "A question gets an answer: call finish with it. Be direct and specific, with the numbers from the note.",
     ASK_RULE,
     "For work that takes more than one step, call set_plan in your first reply with two to five short steps (a few words each; the user sees them as a checklist), and tick it as you go: each time a step is finished, call set_plan with the same steps and done = how many are finished, in the same reply as your other calls. The user watches that checklist to follow the work.",
@@ -1265,7 +1272,7 @@ export async function runAgent(
   signal: AbortSignal,
   history: AssistantHistory = NO_HISTORY,
   mine: ReadonlySet<string> = new Set(),
-  opts: { maxSteps?: number; reach?: Pick<Reach, "budget" | "depth" | "path" | "self">; resume?: AgentCheckpoint; onCheckpoint?: (c: AgentCheckpoint) => void } = {},
+  opts: { maxSteps?: number; reach?: Pick<Reach, "budget" | "depth" | "path" | "self">; resume?: AgentCheckpoint; onCheckpoint?: (c: AgentCheckpoint) => void; steer?: Steer } = {},
 ): Promise<AgentState> {
   const maxSteps = opts.maxSteps ?? AGENT_PATIENCE.maxSteps;
   // Other notes, reached by reference (N1, N2, …) for this request; a note asked by another shares its budget and chain.
@@ -1293,6 +1300,10 @@ export async function runAgent(
   // Whether the user agreed to GPU use for this request (the server says so on the first step): the
   // runs it starts carry it, and the server refuses a GPU run without it.
   let gpuOk = from?.gpuOk ?? false;
+  // What the user wrote while it works: read between calls, and part of what was asked from then on.
+  const steer = opts.steer;
+  const said: string[] = [...(from?.said ?? [])];
+  let unread: string[] = [];
   // GPU use only with the user's agreement (a run's or a try's): the server refuses a run without it; a try is refused here.
   const models = note.models;
   const acting: AgentNote = {
@@ -1308,7 +1319,7 @@ export async function runAgent(
   const checkpoint = (step: number, doneShown: readonly AgentDone[], inStep?: AgentMidStep) => {
     if (!opts.onCheckpoint) return;
     const keptLive = live && liveLanguage && jsonSize(live) <= LIVE.maxKeptChars ? { live: { transcript: [...live], language: liveLanguage, pending: pend } } : {};
-    opts.onCheckpoint({ step, sent: [...sent], shown: [...doneShown], checks, nudges, ...(askedNotes ? { askedNotes } : {}), ...(plan ? { plan: { ...plan } } : {}), ...keptLive, ...(gpuOk ? { gpuOk } : {}), loops: loops.kept(), ...(reach?.refs.size ? { refs: [...reach.refs], asks: reach.budget.left } : {}), ...(untickedSteps ? { unticked: untickedSteps } : {}), ...(inStep ? { mid: inStep } : {}) });
+    opts.onCheckpoint({ step, sent: [...sent], shown: [...doneShown], checks, nudges, ...(askedNotes ? { askedNotes } : {}), ...(plan ? { plan: { ...plan } } : {}), ...keptLive, ...(gpuOk ? { gpuOk } : {}), ...(said.length ? { said: [...said] } : {}), loops: loops.kept(), ...(reach?.refs.size ? { refs: [...reach.refs], asks: reach.budget.left } : {}), ...(untickedSteps ? { unticked: untickedSteps } : {}), ...(inStep ? { mid: inStep } : {}) });
   };
   const report = (s: AgentState) => {
     const withPlan: AgentState = plan ? { ...s, plan: { ...plan } } : s;
@@ -1318,6 +1329,14 @@ export async function runAgent(
   try {
     if (!from) await seeFirst(note, signal, () => report({ status: "working", steps: [], doing: "Looking at the figures…", step: 1 }));
     for (let step = from?.step ?? 0; step < maxSteps; step++) {
+      if (!mid && sent.length && steer?.waiting()) {
+        const wrote = steer.take();
+        said.push(...wrote);
+        unread.push(...wrote);
+        const notes = wrote.map(wroteNote);
+        sent.push(sentStep({ message: "", calls: [], results: notes }));
+        pend = { ...pend, notes: [...pend.notes, ...notes] };
+      }
       if (!mid) checkpoint(step, shown);
       report({ status: "working", steps: [...shown], doing: from && step === from.step ? "Picking up where it left off…" : sent.length === 0 ? "Reading the note…" : "Thinking…", step: sent.length + 1 });
       const now = await note.read();
@@ -1332,7 +1351,7 @@ export async function runAgent(
       const last = step === maxSteps - 1;
       // Its last step: it's told to finish, so it ends with an answer rather than a "go on".
       const steps = last ? [...recent.slice(-(AGENT_LIMITS.steps - 2)), sentStep({ message: "", calls: [], results: [LAST_STEP_RESULT] })] : recent;
-      const body: AgentRequest = { request, language, ...(note.id ? { noteId: note.id } : {}), ...(note.papers ? { papers: true } : {}), ...(note.setCellNote ? { cellNotes: true } : {}), ...(note.machine ? { machine: true } : {}), title: now.title, note: [graph, noteContext(now.body, agentCells(now.cells, own), room).text].filter(Boolean).join("\n\n"), steps, history };
+      const body: AgentRequest = { request: wholeRequest(request, said), ...(unread.length ? { said: unread.slice(-6) } : {}), ...(gpuOk ? { gpuOk } : {}), language, ...(note.id ? { noteId: note.id } : {}), ...(note.papers ? { papers: true } : {}), ...(note.setCellNote ? { cellNotes: true } : {}), ...(note.machine ? { machine: true } : {}), title: now.title, note: [graph, noteContext(now.body, agentCells(now.cells, own), room).text].filter(Boolean).join("\n\n"), steps, history };
       if (live && !mid) {
         // Live: the system prompt stays the same for the whole request (a cell in another language changes nothing).
         liveLanguage ??= language;
@@ -1379,6 +1398,8 @@ export async function runAgent(
         if (live && jsonSize(live) > LIVE.maxChars) live = null;
         pend = { results: [], notes: [] };
       }
+      if (!mid) unread = [];
+      if (reply.gpuOk !== undefined) gpuOk = reply.gpuOk;
       if (mid) {
         // Its plan and ticks were taken in when it came.
       } else if (reply.plan) plan = { steps: reply.plan, done: Math.min(reply.planDone ?? 0, reply.plan.length) };
@@ -1395,7 +1416,6 @@ export async function runAgent(
         keep(sentStep({ message: reply.message, calls: [], results: [CUT_RESULT] }));
         continue;
       }
-      if (reply.gpuOk !== undefined) gpuOk = reply.gpuOk;
       const done: AgentDone = { message: reply.message, actions: [...(mid?.actions ?? [])], ...(reply.proposal ? { proposal: true } : {}) };
       const problems = reply.problems ?? [];
       if (reply.calls.length === 0) {
@@ -1429,21 +1449,40 @@ export async function runAgent(
         // Still not finished after every check: said plainly with its answer, never passed off as done.
         if (open) done.message = [done.message, `**Not finished:** ${open.replace(/^Not finished: /, "").replace(/ Run and fix.*$/, "")}`].filter(Boolean).join("\n\n");
         shown.push(done);
+        // The user wrote meanwhile, and nobody is here to send it as the next request: it goes on with it.
+        if (steer?.goOn && !reply.proposal && steer.waiting()) {
+          keep(sentStep({ message: reply.message, calls: [], results: [] }));
+          continue;
+        }
         if (plan) plan = { ...plan, done: plan.steps.length }; // finished: every step of its plan is done
         return report({ status: "done", steps: [...shown] });
       }
       shown.push(done);
-      const loopWhy = mid ? mid.loopWhy : loops.before(reply.calls, now.cells);
+      // Written while it was thinking: read before any of these calls is made.
+      const loopWhy = mid ? mid.loopWhy : steer?.waiting() ? null : loops.before(reply.calls, now.cells);
       const results: string[] = [...(mid?.results ?? [])];
       const { turns: _turns, ...bare } = reply;
       // The cells there before the call being made: a cell beyond them is the call's own.
       let known = mid?.cells ?? now.cells.map((c) => c.id);
       for (const call of reply.calls.slice(results.length)) {
         if (signal.aborted) return report({ status: "stopped", steps: [...shown] });
+        if (!mid && steer?.waiting()) {
+          loops.unmade(reply.calls.slice(results.length));
+          while (results.length < reply.calls.length) results.push(NOT_MADE);
+          break;
+        }
         known = [...new Set([...known, ...undo.added])];
         checkpoint(step, shown.slice(0, -1), { reply: bare, results: [...results], actions: [...done.actions], loopWhy, cells: known });
         report({ status: "working", steps: [...shown], doing: doingText(call), step: sent.length + 1 });
-        const { result, action } = (mid && (await halfMade(call, acting, undo, known))) || (await makeCall(call, acting, undo, signal, reach, (live) => report({ status: "working", steps: [...shown], doing: doingText(call), step: sent.length + 1, live })));
+        // Stop ends the call; so does a message sent to be read now.
+        const cut = new AbortController();
+        const stop = () => cut.abort(signal.reason);
+        signal.addEventListener("abort", stop, { once: true });
+        if (CAN_CUT.includes(call.tool)) steer?.call?.(cut);
+        const made = (mid && (await halfMade(call, acting, undo, known))) || (await makeCall(call, acting, undo, cut.signal, reach, (live) => report({ status: "working", steps: [...shown], doing: doingText(call), step: sent.length + 1, live })));
+        signal.removeEventListener("abort", stop);
+        steer?.call?.(null);
+        const { result, action } = cut.signal.aborted && !signal.aborted ? cutShort(made, doingText(call)) : made;
         mid = undefined;
         // Stopped or left while the call was being made: what it gave isn't its result (a run cut short reads as failed).
         if (signal.aborted) return done.actions.push(action), report({ status: "stopped", steps: [...shown] });
@@ -1594,6 +1633,10 @@ export function loopGuard(from?: KeptLoops) {
       }
       return null;
     },
+    /** Calls that weren't made after all: making them later isn't going back. */
+    unmade(calls: readonly AgentCall[]): void {
+      for (const c of calls) if (c.tool === "edit_cell") codes.get(c.cell)?.delete(codeHash(c.code));
+    },
     /**
      * After a step: no progress. The same calls gave the same results as an earlier step, or a cell was
      * changed and run again twice and its result came out exactly as before (the reported loop: a working
@@ -1654,7 +1697,7 @@ export function stuckMessage(why: string, steps: readonly AgentDone[]): string {
  * Where a request is between steps: enough to go on from there when the page was left mid-request
  * (the step it reached, what went back and forth, what the user was shown, the plan, the checks used).
  */
-export type AgentCheckpoint = { step: number; sent: AgentStep[]; shown: AgentDone[]; checks: number; nudges: number; askedNotes?: boolean; plan?: AgentPlan; live?: { transcript: LiveMessage[]; language: string; pending: LivePending }; gpuOk?: boolean; loops?: KeptLoops; refs?: [string, NoteSummary][]; asks?: number; unticked?: number; mid?: AgentMidStep };
+export type AgentCheckpoint = { step: number; sent: AgentStep[]; shown: AgentDone[]; checks: number; nudges: number; askedNotes?: boolean; plan?: AgentPlan; live?: { transcript: LiveMessage[]; language: string; pending: LivePending }; gpuOk?: boolean; loops?: KeptLoops; refs?: [string, NoteSummary][]; asks?: number; unticked?: number; mid?: AgentMidStep; /** What the user wrote while it worked, as far as it has read. */ said?: string[] };
 
 /** Between a step's calls: its reply (its turns already in the conversation), what the calls made gave, and the cells there before the next one. */
 export type AgentMidStep = { reply: AgentReply; results: string[]; actions: AgentAction[]; loopWhy: string | null; cells: string[] };

@@ -169,4 +169,29 @@ describe("the daily allowance fails closed", () => {
     expect((await res.json()).error).toBe(ALLOWANCE_UNCHECKED);
     expect(globalThis.fetch).not.toHaveBeenCalled();
   });
+  it("a step that asks for the go and changes the note waits for the answer: its calls aren't made", async () => {
+    replies(means("question"), [{ type: "text", text: "I'd add a baseline first. Shall I go ahead?" }, { type: "tool_use", id: "toolu_a", name: "run_cell", input: { cell: 1 } }], PROPOSES);
+    const reply = await (await post("would a baseline help?")).json();
+    expect(reply.calls).toEqual([]);
+    expect(reply.proposal).toBe(true);
+  });
+  it("work the user agreed to doesn't ask for the go again while it runs", async () => {
+    replies(means("approve"), [{ type: "text", text: "Running the baseline. Say **go** to start." }, { type: "tool_use", id: "toolu_a", name: "run_cell", input: { cell: 1 } }]);
+    const reply = await (await post("go", ASKED)).json();
+    expect(reply.calls).toHaveLength(1);
+    expect(reply.message).toBe("Running the baseline.");
+  });
+  it("what is written while it works is read for what it allows (a GPU), and doesn't hold the work", async () => {
+    const transcript = [{ role: "user", content: [{ type: "text", text: "Request: train it" }] }, { role: "assistant", content: [{ type: "tool_use", id: "t1", name: "run_cell", input: { cell: 1 } }] }];
+    const step = (said?: string[]) => POST(new Request("https://x/api/agent", { method: "POST", body: JSON.stringify({ request: "train it", language: "python", title: "T", note: "", steps: [], history: { summary: "", turns: [] }, live: true, transcript, results: [{ id: "t1", text: "ok" }], notes: [], ...(said ? { said } : {}) }) }));
+    const RUN = [{ type: "tool_use", id: "toolu_a", name: "run_cell", input: { cell: 1 } }];
+    replies(means("instruction", { gpu: true }), RUN);
+    const reply = await (await step(["use a GPU for it"])).json();
+    expect(reply.gpuOk).toBe(true);
+    expect(reply.calls).toHaveLength(1);
+    bodies = [];
+    replies(RUN);
+    expect((await (await step()).json()).gpuOk).toBeUndefined();
+    expect(bodies).toHaveLength(1); // nothing written: no extra reading
+  });
 });

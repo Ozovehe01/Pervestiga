@@ -15,6 +15,7 @@ import { CHECK, askModel, modelFrom, toClaude, type ClaudeChat } from "@/lib/ser
 import { readBody, requireSession, type Session } from "@/lib/server/session";
 import { askBlock, askIn, withoutAsk } from "@/lib/ai/ask";
 import { NOT_YET, TEXT_RULES, changesNote, proposalReply, readTextAsk, startsWork, withoutReplaceNote } from "@/lib/ai/proposal";
+import { asksGo, withoutGo } from "@/lib/ai/steer";
 import { BUDGET_ASK, INTENT_RULES, MAX_SENDBACKS, budgetIn, contractLines, contractSection, decide, escalation, gateFeedback, intentQuestion, mechanicalChecks, readIntent, refereeContract, type CheckResult, type Decision, type Reading } from "@/lib/ai/contract";
 import { NO_CONTRACT, applyDecision, loadContract, readFacts, recordGate, saveProposal, type Contract } from "@/lib/server/contract";
 import type { AgentReply } from "@/lib/ai/agent";
@@ -52,6 +53,10 @@ export async function POST(request: Request) {
     if (!(check as { yes?: boolean } | null)?.yes) out = held;
   }
   if (first) out = { ...out, gpuOk: ctx.decision.gpuOk };
+  // What the user wrote while it works can allow a GPU; it never takes back what they allowed before.
+  else if (ctx.decision.gpuOk) out = { ...out, gpuOk: true };
+  // The work is agreed and under way: a "say go" beside it would leave the user answering nothing.
+  if (out.calls.length && asksGo(out.message)) out = { ...out, message: withoutGo(out.message) };
   return out === reply ? res : NextResponse.json(out);
 }
 
@@ -66,14 +71,16 @@ type ContractCtx = { contract: Contract; reading: Reading | null; decision: Deci
  */
 async function contractStep(session: Session, input: AgentInput, first: boolean): Promise<ContractCtx> {
   const before = await loadContract(session, input.noteId);
-  if (!first) return { contract: before, reading: null, decision: { hold: "none", gpuOk: false }, said: "" };
+  const wrote = input.said?.join("\n\n");
+  if (!first && !wrote) return { contract: before, reading: null, decision: { hold: "none", gpuOk: false }, said: "" };
   const open = before.reqs.filter((r) => r.status !== "met" && r.status !== "dropped");
-  const ask = () => askModel(session, "haiku", "agent", [{ role: "system", content: INTENT_RULES }, { role: "user", content: intentQuestion(input.history, before.pending, open, input.request) }], readIntent, INTENT_STYLE);
+  const ask = () => askModel(session, "haiku", "agent", [{ role: "system", content: INTENT_RULES }, { role: "user", content: intentQuestion(input.history, before.pending, open, first ? input.request : wrote!) }], readIntent, INTENT_STYLE);
   // Once more when it can't be read; then the request is held as before (anything that plans is proposed).
   const reading = ((await replyOf(await ask())) as unknown as Reading | null) ?? ((await replyOf(await ask())) as unknown as Reading | null);
   if (!reading) console.warn("intent: not read; holding the request");
   else console.info("intent", reading.intent, reading.confidence, reading.requirements.length);
-  const decision = decide(reading, before.pending, before.active);
+  // Written while it works: what it allows and adds counts at once, and the work isn't held again (the agent has the words themselves).
+  const decision: Decision = first ? decide(reading, before.pending, before.active) : { hold: "none", gpuOk: !!reading?.gpu && (reading.intent === "approve" || reading.intent === "instruction" || reading.intent === "change" || reading.go) };
   const said = await applyDecision(session, input.noteId, before, decision, reading);
   const contract = input.noteId && (decision.approve || decision.close || decision.startNow || reading?.requirements.length || said) ? await loadContract(session, input.noteId) : before;
   return { contract, reading, decision, said };
@@ -86,7 +93,7 @@ const INTENT_STYLE = { effort: "low", maxTokens: 1_200, timeoutMs: 20_000, uncou
 async function step(request: Request, session: Session, input: AgentInput, ctx: ContractCtx = { contract: NO_CONTRACT, reading: null, decision: { hold: "plan", gpuOk: false }, said: "" }): Promise<Response> {
   const read = (content: string) => parseAgentReply(input.language, content);
   /** Whether the first step is held as a proposal, from what the user's message means (ctx.decision.hold). */
-  const isNewWork = async (reply: AgentReply) => (ctx.decision.hold === "block" ? startsWork(reply) || changesNote(reply) : startsWork(reply));
+  const isNewWork = async (reply: AgentReply) => (ctx.decision.hold === "block" ? startsWork(reply) || changesNote(reply) : startsWork(reply) || (asksGo(reply.message) && changesNote(reply)));
   /** The proposal the user reads, with the budget and the items they approve with it; saved, so their answer binds to it. */
   const propose = async (text: string, plan: readonly string[] | undefined) => {
     const budget = budgetIn(text);
@@ -129,7 +136,7 @@ async function step(request: Request, session: Session, input: AgentInput, ctx: 
   // ("the user hasn't agreed to GPU use") and cost a step each. Fixed for the request, so the
   // system prompt stays the same from step to step (and cached).
   const { contract } = ctx;
-  const gpuOk = ctx.decision.gpuOk || (!!contract.active && contract.active.gpu_minutes > 0);
+  const gpuOk = ctx.decision.gpuOk || !!input.gpuOk || (!!contract.active && contract.active.gpu_minutes > 0);
   const gpu = gpuOk
     ? "GPU for this request: the user agreed, within the plan's budget below. Use one where it helps."
     : "GPU for this request: not agreed. Write the server code for the CPU (# gpu: none); if the work truly needs a GPU, call finish and propose it, ending with a Budget line (GPU minutes in total, longest run).";
