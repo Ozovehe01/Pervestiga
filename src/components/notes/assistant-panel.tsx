@@ -827,7 +827,7 @@ export function AssistantPanel({ noteId, memoryHref = null, open, onClose, lates
               github={{ open: hub, toggle: () => setHub((h) => !h) }}
               field={field}
               value={listening ? joinSpoken(input, listening.heard) : input}
-              listening={listening ? { seconds: listening.seconds, level: speech.level } : null}
+              listening={listening ? { seconds: listening.seconds, on: listening.on, level: speech.level } : null}
               onChange={(v) => {
                 if (!v.trim()) spoken.current = false;
                 if (speech.state.state === "denied") speech.clear();

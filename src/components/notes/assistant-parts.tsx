@@ -451,7 +451,7 @@ export function VoiceBars({ level }: { level: { readonly current: number } }) {
 export function Composer({ field, value, listening, onChange, onSend, working, onStop, mic, github }: {
   field: React.RefObject<HTMLTextAreaElement | null>;
   value: string;
-  listening: { seconds: number; level: { readonly current: number } } | null;
+  listening: { seconds: number; on: boolean; level: { readonly current: number } } | null;
   onChange: (v: string) => void;
   onSend: () => void;
   working: boolean;
@@ -482,7 +482,7 @@ export function Composer({ field, value, listening, onChange, onSend, working, o
           }
         }}
         rows={1}
-        placeholder={listening !== null ? "Listening…" : working ? "Add something, or change its course" : "Ask, or say what to do"}
+        placeholder={listening !== null ? (listening.on ? "Listening…" : "Starting the microphone…") : working ? "Add something, or change its course" : "Ask, or say what to do"}
         aria-label="Ask, or say what to do"
         className="block max-h-[200px] min-h-12 w-full resize-none bg-transparent px-4 pt-3 text-[15px] leading-relaxed text-fg outline-none placeholder:text-faint"
       />
