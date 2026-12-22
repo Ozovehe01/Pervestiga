@@ -23,6 +23,8 @@ import { saveBlob, saveText } from "@/lib/files/save-file";
 import { runsInBrowser, type RunHandle, type RunResult, type Stream } from "@/lib/run/types";
 import { FixDiff } from "./fix-diff";
 import { RanCodeDialog } from "./ran-code";
+import { RunPlaceDialog } from "./run-place";
+import { placeLabel, readPlace } from "@/lib/run/place";
 import { keepRunCode } from "@/lib/data/run-code";
 import { CELL_FRAME } from "../notes/note-parts";
 import { copyText } from "@/lib/ui/copy";
@@ -89,6 +91,7 @@ export function CellBlock({ cell, index, outcome = null, before, after, onBefore
   const [chosen, setChosen] = useState(languageChosen(initial, cell.content));
   const [copied, setCopied] = useState(false);
   const [ranCode, setRanCode] = useState(false);
+  const [placing, setPlacing] = useState(false);
   const [fixable, setFixable] = useState(0);
   const [running, setRunning] = useState(false);
   const [status, setStatus] = useState("");
@@ -216,7 +219,9 @@ export function CellBlock({ cell, index, outcome = null, before, after, onBefore
     // A Python cell importing a library only the server has (PyTorch, XGBoost, transformers, …) runs
     // there straight away, for Run, Run all and the Assistant alike: the same list on the phone.
     const serverLibs = lang === "python" && asked === "browser" && runsOnServer(lang) ? serverOnlyImports(code) : [];
-    const where = serverLibs.length ? "server" : asked;
+    // The cell says where it runs (Where it runs…): the server, or a GPU, which only the server has.
+    const chosen = runsOnServer(lang) && readPlace(lang, code).kind !== "auto";
+    const where = serverLibs.length || chosen ? "server" : asked;
     const inBrowser = where === "browser" && runsInBrowser(lang);
     if (!inBrowser && !(where === "server" && runsOnServer(lang))) return null;
     const chunks: Chunk[] = [];
@@ -422,6 +427,7 @@ export function CellBlock({ cell, index, outcome = null, before, after, onBefore
   }
 
   // At a glance, on the cell's edge: running, how its last run ended, or that the code changed since.
+  const place = serverable ? placeLabel(readPlace(language, content)) : "";
   const ended = result?.outcome ?? (hideSaved ? null : cell.last_run?.outcome) ?? null;
   const edge = running ? "running" : stale ? "stale" : ended === "ok" ? "ok" : ended === "error" || ended === "timeout" ? "failed" : null;
 
@@ -443,6 +449,7 @@ export function CellBlock({ cell, index, outcome = null, before, after, onBefore
       <CellHeader
         filename={cell.filename}
         language={
+          <>
           <select
             value={language}
             onChange={(e) => pickLanguage(e.target.value as LanguageId)}
@@ -455,6 +462,12 @@ export function CellBlock({ cell, index, outcome = null, before, after, onBefore
               </option>
             ))}
           </select>
+          {place && (
+            <button type="button" onClick={() => setPlacing(true)} title="Where it runs" className="min-h-12 shrink-0 hover:text-fg">
+              {place}
+            </button>
+          )}
+          </>
         }
         actions={
           running ? (
@@ -479,6 +492,7 @@ export function CellBlock({ cell, index, outcome = null, before, after, onBefore
                 label={`More for code ${index + 1}`}
                 items={[
                   ...(runnable && serverable ? [{ label: "Run on server", onSelect: () => void run("server") }] : []),
+                  ...(serverable ? [{ label: "Where it runs…", onSelect: () => setPlacing(true) }] : []),
                   { label: copied ? "Copied" : "Copy code", onSelect: copy, disabled: content === "" },
                   { label: "Download code", onSelect: () => saveText(downloadName(cell.filename, language, index), content), disabled: content === "" },
                   ...(canFormat(language) ? [{ label: "Format code", onSelect: () => void format(), disabled: content.trim() === "" }] : []),
@@ -534,6 +548,7 @@ export function CellBlock({ cell, index, outcome = null, before, after, onBefore
       <div data-cell-note="after" className="scroll-mt-24 [&_.cm-line]:scroll-mt-24 [&_h1]:scroll-mt-24 [&_h2]:scroll-mt-24 [&_h3]:scroll-mt-24">{after}</div>
 
 
+      {placing && <RunPlaceDialog language={language} code={content} onDevice={runnable} onChange={(c) => edit(c, false)} onClose={() => setPlacing(false)} />}
       {ranCode && <RanCodeDialog cellId={cell.id} label={cell.filename?.trim() || `Code ${index + 1}`} current={content} onPutBack={(c) => edit(c, false)} onClose={() => setRanCode(false)} />}
       {fix && <FixDiff before={fix.before} after={fix.code} summary={fix.summary} onAccept={acceptFix} onReject={() => setFix(null)} />}
       {fixError && !fixing && (

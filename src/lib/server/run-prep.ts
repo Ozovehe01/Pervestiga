@@ -81,6 +81,12 @@ export async function prepareRun(request: Request, waits: boolean): Promise<Prep
     directives = held.directives;
     if (held.notice) notice = [notice, held.notice].filter(Boolean).join(" ");
   }
+  // What a GPU run cost, said with its result as it was before it ran (run-plan.ts).
+  if (directives.gpu) {
+    const units = gpuUnits(directives.timeoutSec);
+    const said = notice || `[Pervestiga] Ran on a ${directives.gpu} GPU.\n`;
+    notice = `${said.endsWith("\n") ? said : `${said}\n`}[Pervestiga] It counted as ${units} GPU run${units === 1 ? "" : "s"}.\n`;
+  }
   return { session, language: input.language, code: input.code, cellId: input.cellId, directives, notice };
 }
 
