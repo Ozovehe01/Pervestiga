@@ -24,13 +24,15 @@ There's also an [Android app](https://pervestiga.vercel.app/android) ([code](htt
 - Attempts: New attempt copies a note to try one change, and the note shows the family as a tree, each attempt with its change and its score against its parent.
 - Every run keeps the exact code it ran, to compare with the code now or put back.
 - The Data library keeps your datasets (50 MB a file, 250 MB in all). Add a file by upload or by its address, or search Hugging Face, Zenodo, OpenML, Harvard Dataverse and figshare at once. A cell opens a library file by name (`pd.read_csv("iris.csv")`) in the browser, on the phone and on the server, and `save_data("file.h5")` keeps a file a cell downloaded or made.
-- Hugging Face can be connected (Data → Sources) for gated and private models and datasets. Letting Pervestiga start runs on your account there is a separate permission. Nothing else needs connecting.
+- Hugging Face can be connected (Data → Sources) for gated and private models and datasets. Letting Pervestiga start runs on your account there is a separate permission.
 - Models: anything a server run saves under `/lab` is kept between runs. The Models page lists the models there (LoRA adapters, transformers, sentence-transformers, GGUF, ONNX, scikit-learn, PyTorch, Keras), searches Hugging Face and gets a model into the lab, tries a text-generation model with a prompt on a GPU, gives the code that loads one, downloads it over a 30-minute private link, and pushes it to a repo on your Hugging Face account (private by default, with a model card). Runs can last up to 6 hours (`# timeout: 6h`), on a T4, L4, A10G, A100, L40S, A100-80GB or H100 (`# gpu:` picks one).
 - While a server cell trains, it draws the numbers it logs (or a Hugging Face Trainer's losses) live, with the progress bar's count, the time left and the GPU's use.
 - Figures collects every figure across your notes in one place, and a note's Contents lists its headings and cells to jump to.
 - Export a whole note as a Jupyter notebook, a single web page or Markdown.
 - Fix proposes a corrected program after an error, as a diff you accept or reject.
 - The Assistant answers questions about a note and can do the work in it: write and run cells until they work, find and fetch real datasets (never stand-ins), find, get, try, download and push models, and write in the note. Type or speak. It shows each step as it goes, and Undo puts everything back. Leave the page and it keeps going on the server for up to about an hour.
+- The Assistant has a computer: a Linux machine in the cloud, one per account, with a folder for each note. It writes files, installs tools, runs tests and reads what they print, and **Terminal** shows the same shell to you, to watch or type in (`src/lib/ai/agent-machine.ts`, `src/lib/server/machine.ts`). The Android app adds a second one inside the phone, for the folders you connect there.
+- GitHub: connect it in Settings or the terminal, then save a folder or open a repository. git on the machine never holds your key: it goes through `/api/git`, which adds the key and lets a push through only to repositories you said yes to (`src/lib/server/github.ts`).
 - It finds papers in OpenAlex, arXiv and Europe PMC, and cites them with links.
 - The Referee, a second AI, looks up the standard for serious work and reviews the result against it before the Assistant can finish.
 - It works from the note's context graph: a short card for the note and each cell (what it's for, how it last ran, what it printed and showed), built from the saved note. A vision model looks at the figures, charts and animations a run made and its description is kept with that run.
@@ -63,7 +65,8 @@ Environment variables (never commit their values):
 | `NEXT_PUBLIC_GOOGLE_CLIENT_ID` | Google sign-in (optional) |
 | `MODAL_TOKEN_ID`, `MODAL_TOKEN_SECRET` | Server runs |
 | `RUN_REFUND_KEY` | Giving a GPU run back when the server couldn't start |
-| `KEY_ENCRYPTION_SECRET` | Encrypting the keys people connect (Hugging Face). 32+ random characters; never change it |
+| `KEY_ENCRYPTION_SECRET` | Encrypting the keys people connect (Hugging Face, GitHub). 32+ random characters; never change it |
+| `GITHUB_CLIENT_ID`, `GITHUB_CLIENT_SECRET` | Connecting GitHub with one tap (optional): an OAuth app whose callback is `<address>/api/github/callback`. Without them, people paste a token |
 | `APP_ORIGIN` | The app's address when it's on a custom domain (optional) |
 | `SUPABASE_PROJECT_REF`, `SUPABASE_ACCESS_TOKEN` | `npm run db:migrate` only |
 
@@ -92,6 +95,7 @@ Fonts: Newsreader, Inter and JetBrains Mono, under the SIL Open Font License. Li
 ## Limits
 
 - Server runs cost money on Modal, so GPU runs are capped at 20 a day per account, and at most 3 runs go at once. A GPU run counts one for each hour it may take (`# timeout:`).
+- One save to GitHub from the cloud can send about 4 MB, the most a request to Vercel can carry. The Android app's own Linux has no such limit.
 - The Models lab is limited per hour: 60 refreshes, 10 download links, 20 gets (each up to 15 GB, within 5 minutes) and 20 pushes to Hugging Face. Trying a model counts as a GPU run.
 - Python in the browser can only use what Pyodide supports. TensorFlow, PyTorch, JAX and similar libraries go to the server automatically.
 - AI is limited per account to 100 requests a day (each Assistant step, Fix or look at a figure is one) and 1,000 credits a month (one credit is one US cent of what Claude charged). Asking other notes is capped at 12 requests per request.

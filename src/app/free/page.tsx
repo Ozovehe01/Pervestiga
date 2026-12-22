@@ -12,6 +12,7 @@ export default function FreePage() {
           { what: "Notes, projects and browser runs", limit: "Unlimited", refills: "—" },
           { what: "Server runs on a CPU", limit: "Unlimited, 3 at once", refills: "—" },
           { what: "GPU runs", limit: `${GPU_RUNS.perDay} a day`, refills: "Rolling 24 hours" },
+          { what: "The Assistant's cloud computer", limit: "Included", refills: "—" },
           { what: "Length of a server run", limit: "1 hour by default, up to nearly a day", refills: "—" },
           { what: "Runs on your own Hugging Face account", limit: "You pay Hugging Face", refills: "—" },
           { what: "AI requests (Assistant steps, Fix)", limit: `${AI.perDay} a day`, refills: "Rolling 24 hours" },

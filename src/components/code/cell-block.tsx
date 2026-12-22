@@ -1,4 +1,5 @@
 "use client";
+import { serverRan } from "@/lib/machine-client";
 import type { AgentRun, Spending } from "@/lib/run/server-client";
 import type { LiveRun } from "@/lib/run/live";
 import { LiveTraining } from "./live-training";
@@ -187,6 +188,7 @@ export function CellBlock({ cell, index, outcome = null, before, after, onBefore
   /** Uploads the run's outputs, saves the run, then deletes the run it replaced; true once the run is saved. */
   async function persistRun(chunks: Chunk[], r: RunResult, where: "browser" | "server", code: string): Promise<boolean> {
     setSaveError(null);
+    if (where === "server") serverRan(cell.note_id);
     const previous = latestSaved.current;
     let saved = null;
     if (r.outputs) {

@@ -37,6 +37,28 @@ export default function GuidePage() {
           </ul>
         </Topic>
       </Section>
+      <Section title="The Assistant's computer">
+        <Topic title="Terminal">
+          <p>Each note has a small Linux computer in the cloud. The Assistant works there when a job needs more than cells: it writes files, installs tools, runs tests and fixes what fails.</p>
+          <p>Open <strong>Terminal</strong> beside <strong>Assistant</strong> to watch, or type commands yourself. You share one screen: each command shows what it printed and how it ended. The note&apos;s files stay for next time. <strong>Undo</strong> puts back the files a request changed.</p>
+        </Topic>
+        <Topic title="On your Android phone">
+          <p>The Android app has a second computer, inside the phone. It works on the folders you connect, so the Assistant can edit your own files and run them there.</p>
+          <ul>
+            <li><strong>Choose:</strong> Settings → <strong>Where the Assistant works</strong>: this phone and the cloud, or the cloud only.</li>
+            <li><strong>Heavy work</strong> belongs in the cloud. Android ends a command that uses too much memory or starts too many programs, and the terminal says so.</li>
+            <li><strong>Leaving the app:</strong> a running command keeps going, with a notification that can stop it.</li>
+          </ul>
+        </Topic>
+        <Topic title="GitHub">
+          <p>Tap <strong>GitHub</strong> in the terminal to save a folder to your GitHub, or to open a repository and work on it. Connect once, there or in Settings.</p>
+          <ul>
+            <li><strong>Saving again</strong> adds to what is there. If the same lines changed on GitHub and here, nothing is sent and you&apos;re told.</li>
+            <li><strong>Left out:</strong> password and key files such as <code>.env</code>, and files over 100 MB. From the cloud, one save can send about 4 MB.</li>
+            <li><strong>The Assistant</strong> can ask to save. It can only send to repositories you&apos;ve said yes to.</li>
+          </ul>
+        </Topic>
+      </Section>
       <Section title="Data and results">
         <Topic title="Your data">
           <p>Upload a file, paste its address, or search Hugging Face, Zenodo, OpenML, Dataverse and figshare on the <strong>Data</strong> page. Any cell opens it by name: <code>pd.read_csv(&quot;iris.csv&quot;)</code>.</p>

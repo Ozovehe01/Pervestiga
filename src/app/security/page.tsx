@@ -43,7 +43,7 @@ export default function SecurityPage() {
           <p>It can&apos;t start runs on your own Hugging Face account. The server refuses them.</p>
         </Topic>
         <Topic title="Files on your phone">
-          <p>The Android app doesn&apos;t ask for access to all your files. It can open only the folders you choose, and you can disconnect one at any time. The assistant can create and change files there but has no way to delete them, and each original is kept on the phone for Undo.</p>
+          <p>The Android app doesn&apos;t ask for access to all your files. It can open only the folders you choose, and you can disconnect one at any time. When the assistant works in a folder&apos;s terminal, its commands can change and delete files in that folder, as yours can. The app keeps the originals of what a request changed, so Undo puts them back.</p>
         </Topic>
         <Topic title="What we count">
           <p>We count each account&apos;s AI requests, runs and credits. Numbers and times only. Only you see yours, in Settings → Usage.</p>
@@ -51,7 +51,7 @@ export default function SecurityPage() {
       </Section>
       <Section title="Keys and code">
         <Topic title="Hugging Face key">
-          <p>The one thing you can connect is Hugging Face, for gated or private models and datasets.</p>
+          <p>For gated or private models and datasets.</p>
           <ul>
             <li><strong>Encrypted</strong> on our server (AES-256-GCM) before it reaches the database.</li>
             <li><strong>Never shown again,</strong> to you or anyone.</li>
@@ -65,6 +65,17 @@ export default function SecurityPage() {
             <li><strong>Never without you:</strong> a run starts only after you agree to the most it can cost. Hugging Face ends it at the time limit that amount covers.</li>
             <li><strong>Yours to take back:</strong> tap Stop allowing on the Data page, or remove Pervestiga on Hugging Face. A run already going continues until its limit unless you stop it.</li>
           </ul>
+        </Topic>
+        <Topic title="GitHub key">
+          <ul>
+            <li><strong>Never inside the terminal.</strong> Programs there ask our gate for GitHub, and the gate adds the key outside. Nothing you or the Assistant run can read it. On Android the gate is in the app, and the key is held in memory only.</li>
+            <li><strong>Saves only where you said yes.</strong> The gate refuses to send to any other repository.</li>
+            <li><strong>Encrypted</strong> on our server (AES-256-GCM) and never shown again.</li>
+            <li><strong>Yours to revoke:</strong> disconnect in Settings, or on GitHub under Applications.</li>
+          </ul>
+        </Topic>
+        <Topic title="The Assistant's computer">
+          <p>Your account has its own cloud machine, apart from everyone else&apos;s, that ends about ten minutes after the last command. It can reach the whole internet. None of our keys are inside it, and your GitHub key never is; your Hugging Face key, if you connected one, is there as HF_TOKEN, as in your server runs. On Android, the second one runs inside the app without root, and sees only its own files and the folders you connected.</p>
         </Topic>
         <Topic title="Code you run">
           <p>Browser runs stay in your browser. Server runs use an isolated sandbox that is discarded after. A run on your own Hugging Face account uses a machine there instead, with open internet access. The sandbox&apos;s network reaches common dataset sites unless you ask for more.</p>
