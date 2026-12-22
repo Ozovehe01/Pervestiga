@@ -54,11 +54,15 @@ export interface RunResult {
    * no browser build); nothing of it ran. Run sends it to the server instead.
    */
   needsServer?: boolean;
+  /** Not ended: only no longer followed here (RunHandle.detach). Nothing to show or save. */
+  detached?: boolean;
 }
 
 export interface RunHandle {
   done: Promise<RunResult>;
   stop: () => void;
+  /** A background server run: stops following it here; it goes on where it runs (its `done` ends as detached). */
+  detach?: () => void;
 }
 
 /** Languages that run in the browser (Python in Pyodide, R in WebR); the same two run on the server. */

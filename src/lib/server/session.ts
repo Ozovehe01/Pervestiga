@@ -27,6 +27,22 @@ export function anonymousDb(): Pick<Session["db"], "rpc"> {
 }
 
 /**
+ * The caller's access token: a native app's own, or the one in a browser's cookies. For work that
+ * goes on as the user after the answer (the Assistant, once the page is left): held in memory only,
+ * never stored, and good until it runs out (an hour at most). Call requireSession first: this doesn't check it.
+ */
+export async function accessToken(request: Request): Promise<string | null> {
+  const bearer = bearerToken(request.headers.get("authorization"));
+  if (bearer) return bearer;
+  const { data } = await (await serverSupabase()).auth.getSession();
+  return data.session?.access_token ?? null;
+}
+
+/** The database, storage and functions as the holder of `token` (RLS applies). */
+export type UserDb = SupabaseClient;
+export const actingAs = (token: string): UserDb => tokenSupabase(token);
+
+/**
  * The signed-in user, or a 401 response to return as is.
  * Browsers are signed in by cookie; native apps send `Authorization: Bearer <access token>`.
  */

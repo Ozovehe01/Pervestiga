@@ -63,6 +63,7 @@ export default function PrivacyPage() {
           <ul>
             <li><strong>Account and notes:</strong> until you delete them.</li>
             <li><strong>Assistant chat on a note:</strong> 30 days, then a short summary until you clear it.</li>
+            <li><strong>An Assistant request in progress:</strong> until it ends, so it can keep going when you leave the page. Your sign-in is never stored with it.</li>
             <li><strong>AI request counts:</strong> until the month after next.</li>
             <li><strong>Search index, figure notes, plans:</strong> removed with the note.</li>
           </ul>
@@ -74,7 +75,7 @@ export default function PrivacyPage() {
         </Topic>
         <Topic title="Cookies">
           <p>Only the cookies that keep you signed in. No advertising, tracking or analytics.</p>
-          <p>Your browser also remembers a few things that never leave your device, like an assistant request in progress.</p>
+          <p>Your browser also remembers a few things that never leave your device, like the AI model you picked.</p>
         </Topic>
       </Section>
       <Section title="More">

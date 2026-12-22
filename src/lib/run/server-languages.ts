@@ -469,6 +469,8 @@ export interface RunMeta {
   network: Network;
   /** A line put first on stderr (the auto-install note). */
   note?: string;
+  /** Which code this is a run of (last-run.ts codeHash), so whoever finds it going can tell it is still the cell's. */
+  codeHash?: string;
 }
 
 /** A finished run's response from its raw output (the same for runs in the request and background runs). */

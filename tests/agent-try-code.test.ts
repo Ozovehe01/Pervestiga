@@ -96,7 +96,7 @@ describe("the check before a Python run", () => {
 });
 
 describe("the network for the agent's code", async () => {
-  const { withNetwork } = await import("@/lib/run/scratch");
+  const { withNetwork } = await import("@/lib/run/network-line");
   const { blockedSite, NETWORK_HINT, runReport } = await import("@/lib/ai/agent");
   const { sandboxNetwork, isDatasetHost } = await import("@/lib/run/server-languages");
 

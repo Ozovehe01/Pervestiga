@@ -20,12 +20,15 @@ import { modelLab } from "@/lib/lab/client";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { aiPerDay, aiUsedText } from "@/lib/ai/budget";
 import { agentSummary, hasChanges, keptChanges, runAgent, undoAgent, undoFromKept, type AgentNote, type AgentPlan, type AgentState, type AgentUndo, type AgentCheckpoint } from "@/lib/ai/agent";
-import { dropRun, keepRun, keptRun, LEAVING } from "@/lib/ai/agent-resume";
-import { ASSISTANT_HISTORY, ASSISTANT_LIMITS, ASSISTANT_SUGGESTIONS, followUps, headCut, assistantHistory, type AssistantAnswer, type LatestRun, type SavedTurn } from "@/lib/ai/assistant";
-import { useAiModel } from "@/lib/ai/model-choice";
+import { keptAnswer, seconds } from "@/lib/ai/agent-answer";
+import { atIt, type AgentJob, type JobState } from "@/lib/ai/agent-job";
+import { dropRun, handOver, keepRun, keptRun, LEAVING } from "@/lib/ai/agent-resume";
+import { ASSISTANT_HISTORY, ASSISTANT_LIMITS, ASSISTANT_SUGGESTIONS, followUps, assistantHistory, type LatestRun, type SavedTurn } from "@/lib/ai/assistant";
+import { aiModel, useAiModel } from "@/lib/ai/model-choice";
 import { MODELS, WHAT } from "../account/ai-model";
 import { AI_MODEL_NAMES } from "@/config/app";
 import { clearAssistant, deleteAssistantTurn, loadAssistantHistory, resaveAssistantTurn, saveAssistantTurn } from "@/lib/data";
+import { claimJob, JobKeeper, readJob, readJobState, stopJob, WATCH_MS } from "@/lib/data/agent-jobs";
 import { cn } from "@/lib/ui/format";
 import { useKeyboardInset } from "@/lib/ui/use-keyboard-inset";
 import { canListen, useSpeech } from "@/lib/ui/use-speech";
@@ -56,6 +59,10 @@ interface Props {
   onWorking?: (on: boolean) => void;
   /** The note's cells are on the page, so a request left mid-way can be picked up again. */
   ready?: boolean;
+  /** Lets go of the run the agent has going (the page is leaving it to the server): not stopped where it runs, only not followed here. */
+  letGo?: () => void;
+  /** The server changed the note meanwhile: the page takes in what it did. */
+  onElsewhere?: () => Promise<void>;
 }
 
 /** One request in this session: what was asked, how the agent is doing, and what Undo puts back. */
@@ -70,13 +77,15 @@ interface Run {
   undone?: "working" | "done" | "failed";
   /** Its assistant_turns row once saved (hides the saved copy when the history is read again). */
   saved?: SavedTurn;
+  /** The page can be left now: the server would go on with it. */
+  leavable?: boolean;
+  /** The server is at it: this page only shows it. */
+  away?: boolean;
 }
 
 type ThreadItem = { at: string; key: string; saved?: SavedTurn; run?: Run };
 
-const seconds = (from: string, to?: string) => Math.max(0, Math.round(((to ? Date.parse(to) : Date.now()) - Date.parse(from)) / 1000));
-
-export function AssistantPanel({ noteId, memoryHref = null, open, onClose, latest, agentNote, stopCells, onOpen, onGoToCell, onWorking, ready = true }: Props) {
+export function AssistantPanel({ noteId, memoryHref = null, open, onClose, latest, agentNote, stopCells, onOpen, onGoToCell, onWorking, ready = true, letGo, onElsewhere }: Props) {
   const router = useRouter();
   const [input, setInput] = useState("");
   /** The question the user hid (its thread key): it stays answerable by typing. */
@@ -187,10 +196,31 @@ export function AssistantPanel({ noteId, memoryHref = null, open, onClose, lates
     };
   }, [open]);
 
-  // Leaving the note while it works: it stops cleanly (its turn is kept with what it did, so Undo
-  // still works), rather than carrying on without the page it works in.
-  // Leaving the page stops the request for now; what it reached is kept (agent-resume) to go on next time.
-  useEffect(() => () => abort.current?.abort(LEAVING), []);
+  // Leaving the note while it works: the server goes on from the last step it kept (lib/data/
+  // agent-jobs.ts); when it can't, the request waits on this device (agent-resume) for next time.
+  const keeper = useRef<JobKeeper | null>(null);
+  const letGoRef = useRef(letGo);
+  letGoRef.current = letGo;
+  const leave = useRef((gone: boolean) => {
+    const at = abort.current;
+    if (!at) return false;
+    const handed = !!keeper.current?.leave(gone);
+    if (handed) {
+      handOver(noteId);
+      letGoRef.current?.();
+    }
+    abort.current = null;
+    at.abort(LEAVING);
+    return handed;
+  }).current;
+  useEffect(() => {
+    const goodbye = () => void leave(true);
+    window.addEventListener("pagehide", goodbye);
+    return () => {
+      window.removeEventListener("pagehide", goodbye);
+      leave(false);
+    };
+  }, [leave]);
 
   useEffect(() => {
     if (!open) return;
@@ -241,45 +271,161 @@ export function AssistantPanel({ noteId, memoryHref = null, open, onClose, lates
   async function send(text: string, voice = false) {
     const request = text.trim().slice(0, ASSISTANT_LIMITS.maxRequestChars);
     if (!request || working) return;
+    // First whether a request of this note is still going somewhere: two would work over each other.
+    if (looking.current) {
+      await looking.current;
+      if (abort.current || watching.current) return;
+    }
     setInput("");
     const run: Run = { id: nextId.current++, request, voice, at: new Date().toISOString(), state: { status: "working", steps: [], doing: "Reading the note…", step: 1 }, undo: { added: [], changed: [], note: [] } };
     setRuns((rs) => [...rs, run]);
     await drive(run, conversation(), ownCells());
   }
 
-  // A request left mid-way (another page, a reload, the tab closed): picked up again from its last step
-  // once the note's cells are on the page, whether or not the panel is open.
-  const resumed = useRef(false);
-  useEffect(() => {
-    if (!ready || resumed.current) return;
+  // A request that was left (another page, a reload, the tab closed): the server has it, or had to
+  // give it back, or it was kept on this device only. Looked for once the note's cells are on the
+  // page, whether or not the panel is open, and again when the page is back on the screen.
+  const looking = useRef<Promise<void> | null>(null);
+  const watching = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const mounted = useRef(true);
+  const look = useRef(() => {});
+  look.current = () => {
+    if (looking.current || abort.current || watching.current) return;
+    looking.current = lookForLeft().catch(() => {}).finally(() => (looking.current = null));
+  };
+  async function lookForLeft() {
     const kept = keptRun(noteId);
-    if (!kept) {
-      resumed.current = true;
+    let job: Omit<AgentJob, "state"> | null | undefined;
+    try {
+      job = await readJob(noteId);
+    } catch {
+      job = undefined; // can't tell now
+    }
+    if (!mounted.current) return;
+    if (job && atIt(job)) return void (await watch(job));
+    // Paused or gone quiet on the server, or never picked up there: gone on with here.
+    if (job && (job.driver === "server" || job.holder === kept?.holder)) {
+      const got = await claimJob(noteId, job.holder);
+      if (!got || !mounted.current) return;
+      return resume(got.state, got.holder, job.status === "stopping");
+    }
+    if (kept?.handed) {
+      if (job === undefined) return void setTimeout(() => look.current(), 5_000); // offline: asked again
+      if (job === null) await endedAway(); // finished while the page was away
+      setRuns(others);
       return;
     }
+    if (kept) resume({ ...kept, model: aiModel() }, undefined, false);
+  }
+  /** The thread without a request it shows as going (it goes on under a new entry). */
+  const others = (rs: Run[]) => rs.filter((r) => r.state.status !== "working");
+  function resume(kept: JobState, holder: string | undefined, stopped: boolean) {
+    const { checkpoint } = kept;
+    const run: Run = { id: nextId.current++, request: kept.request, voice: kept.voice, at: kept.at, state: { status: "working", steps: checkpoint.shown, doing: "Picking up where it left off…", step: checkpoint.sent.length + 1, ...(checkpoint.plan ? { plan: checkpoint.plan } : {}) }, undo: kept.undo };
+    setRuns((rs) => [...others(rs), run]);
+    if (!stopped) return void drive(run, kept.history, new Set(kept.mine), checkpoint, holder);
+    // Stop was tapped and the server never got to it: ended here.
+    if (holder) void new JobKeeper(noteId, () => {}, () => {}, holder).end();
+    finish(run, { status: "stopped", steps: checkpoint.shown });
+  }
+  /** Shows the request the server is at, and what it does in the note, until it ends or gives it back. */
+  async function watch(first: Omit<AgentJob, "state">) {
+    const asked = await readJobState(noteId).catch(() => null);
+    if (!asked || !mounted.current) return;
+    const id = nextId.current++;
+    const starting: AgentState = { status: "working", steps: asked.checkpoint.shown, doing: "Picking up where it left off…", step: asked.checkpoint.sent.length + 1 };
+    setRuns((rs) => [...others(rs), { id, request: asked.request, voice: asked.voice, at: asked.at, state: first.shown?.status === "working" ? first.shown : starting, undo: asked.undo, away: true }]);
+    let made = "";
+    const next = (ms: number) => (watching.current = setTimeout(() => void check(), ms));
+    const show = (job: Omit<AgentJob, "state">) => {
+      const s = job.shown;
+      if (s?.status !== "working") return;
+      setRun(id, { state: job.status === "stopping" ? { ...s, doing: "Stopping…" } : s });
+      const now = `${s.steps.length}:${s.steps.at(-1)?.actions.length ?? 0}`;
+      if (now !== made) {
+        made = now;
+        void onElsewhereRef.current?.().catch(() => {});
+      }
+    };
+    const check = async () => {
+      const job = await readJob(noteId).catch(() => undefined);
+      if (!mounted.current || watching.current === null) return;
+      if (job && atIt(job)) {
+        show(job);
+        return void next(WATCH_MS);
+      }
+      if (job === undefined) return void next(WATCH_MS * 2);
+      watching.current = null;
+      if (job) return look.current();
+      await endedAway();
+      setRuns((rs) => rs.filter((r) => r.id !== id));
+    };
+    show(first);
+    next(WATCH_MS);
+  }
+  const onElsewhereRef = useRef(onElsewhere);
+  onElsewhereRef.current = onElsewhere;
+  /** It ended on the server: its turn is with the note now, as is what it did. */
+  async function endedAway() {
+    dropRun(noteId);
+    await Promise.all([loadAssistantHistory(noteId).then((h) => (setSaved(h.turns), setSummary(h.summary)), () => {}), onElsewhereRef.current?.().catch(() => {})]);
+  }
+  useEffect(() => {
+    mounted.current = true;
+    return () => {
+      mounted.current = false;
+      if (watching.current) clearTimeout(watching.current);
+      watching.current = null;
+    };
+  }, []);
+  useEffect(() => {
+    if (!ready) return;
     // The cells register their controls after they render: a moment, then go on.
-    const t = setTimeout(() => {
-      if (resumed.current) return;
-      resumed.current = true;
-      const run: Run = { id: nextId.current++, request: kept.request, voice: kept.voice, at: kept.at, state: { status: "working", steps: kept.checkpoint.shown, doing: "Picking up where it left off…", step: kept.checkpoint.sent.length + 1, ...(kept.checkpoint.plan ? { plan: kept.checkpoint.plan } : {}) }, undo: kept.undo };
-      setRuns((rs) => [...rs, run]);
-      void drive(run, kept.history, new Set(kept.mine), kept.checkpoint);
-    }, 600);
-    return () => clearTimeout(t);
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- once, when the note is ready
-  }, [ready, noteId]);
+    const t = setTimeout(() => look.current(), 600);
+    // A phone's browser stops a page soon after it leaves the screen, often without a word: it is
+    // left to the server then, and looked for when the page is back. A computer's goes on by itself.
+    let away: ReturnType<typeof setTimeout> | undefined;
+    const seen = () => {
+      clearTimeout(away);
+      if (document.visibilityState === "visible") look.current();
+      else if (window.matchMedia("(pointer: coarse)").matches) away = setTimeout(() => void (keeper.current?.stored && leave(false)), 2_000);
+    };
+    const back = (e: PageTransitionEvent) => void (e.persisted && look.current());
+    document.addEventListener("visibilitychange", seen);
+    window.addEventListener("pageshow", back);
+    return () => {
+      clearTimeout(t);
+      clearTimeout(away);
+      document.removeEventListener("visibilitychange", seen);
+      window.removeEventListener("pageshow", back);
+    };
+  }, [ready, noteId, leave]);
 
-  async function drive(run: Run, history: ReturnType<typeof conversation>, mine: Set<string>, resume?: AgentCheckpoint) {
+  async function drive(run: Run, history: ReturnType<typeof conversation>, mine: Set<string>, resume?: AgentCheckpoint, claimed?: string) {
     setNotice(null);
     const id = run.id;
     const ctrl = new AbortController();
     abort.current = ctrl;
+    // Taken over elsewhere meanwhile (this note open on another device): it isn't worked on twice.
+    const lost = () => {
+      if (abort.current !== ctrl) return;
+      abort.current = null;
+      ctrl.abort(LEAVING);
+      dropRun(noteId);
+      setRuns((rs) => rs.map((r) => (r.id === id ? { ...r, state: { status: "stopped", steps: r.state.steps }, ended: new Date().toISOString() } : r)));
+    };
+    const job = (keeper.current = new JobKeeper(noteId, () => setRun(id, { leavable: true }), lost, claimed));
+    if (claimed) setRun(id, { leavable: true });
     const { requestAgentStep } = await import("@/lib/run/server-client");
     let final: AgentState;
     try {
       final = await runAgent(run.request, liveNote, (body, signal) => requestAgentStep(body, signal), (state) => setRun(id, { state }), run.undo, ctrl.signal, history, mine, {
         ...(resume ? { resume } : {}),
-        onCheckpoint: (checkpoint) => keepRun(noteId, { request: run.request, voice: run.voice, at: run.at, undo: run.undo, history, mine: [...mine], checkpoint }),
+        onCheckpoint: (checkpoint) => {
+          const kept = { request: run.request, voice: run.voice, at: run.at, undo: run.undo, history, mine: [...mine], checkpoint };
+          keepRun(noteId, { ...kept, holder: job.holder });
+          job.keep({ ...kept, model: aiModel() });
+        },
       });
     } catch (e) {
       const steps = (e as { steps?: AgentState["steps"] } | null)?.steps ?? [];
@@ -288,8 +434,15 @@ export function AssistantPanel({ noteId, memoryHref = null, open, onClose, lates
     } finally {
       if (abort.current === ctrl) abort.current = null;
     }
-    // The page was left: kept as it is to go on next time, not ended.
+    // The page was left: the server goes on with it, or it is kept as it is for next time; not ended.
     if (ctrl.signal.aborted && ctrl.signal.reason === LEAVING) return;
+    void job.end();
+    finish(run, final);
+  }
+
+  /** A request ended here: shown so, and kept with the note. */
+  function finish(run: Run, final: AgentState) {
+    const id = run.id;
     dropRun(noteId);
     const ended = new Date().toISOString();
     setRun(id, { state: final, ended });
@@ -317,6 +470,10 @@ export function AssistantPanel({ noteId, memoryHref = null, open, onClose, lates
   }
 
   function stop() {
+    if (working?.away) {
+      setRun(working.id, { state: { ...working.state, doing: "Stopping…" } as AgentState });
+      return void stopJob(noteId).catch((e: unknown) => setNotice(userMessage(e, "agent")));
+    }
     abort.current?.abort();
     abort.current = null;
     stopCells();
@@ -492,6 +649,9 @@ export function AssistantPanel({ noteId, memoryHref = null, open, onClose, lates
                 </div>
               ))}
             </div>
+            {working && (working.away || working.leavable) && (
+              <p className="pb-4 text-[13px] leading-relaxed text-muted">{working.away ? "It kept going while you were away, and is still at it." : "You can leave this page. It keeps going."}</p>
+            )}
             <div ref={end} />
           </div>
 
@@ -537,21 +697,6 @@ function askOf(e: ThreadItem): UserAsk | null {
   }
   const a = e.saved?.answer;
   return a?.kind === "prose" && !a.undone ? askIn(a.answer ?? a.text) : null;
-}
-
-/** What a finished request keeps with its turn: the summary the history reads, its answer, how it went, and what Undo needs. */
-function keptAnswer(final: AgentState, run: Run, ended: string): AssistantAnswer {
-  const said = final.steps.map((st) => st.message.trim()).filter(Boolean);
-  const answer = final.status === "done" ? (said.at(-1) ?? "") : final.status === "failed" ? final.message : "Stopped.";
-  // Within what the kept turn allows (lib/ai/assistant.ts agentLog), or it couldn't be read back.
-  const narration = (final.status === "done" ? said.slice(0, -1) : said).slice(-12).map((m) => headCut(m, 4_000));
-  const actions = final.steps.flatMap((st) => st.actions).slice(-60).map((a) => ({ ...a, text: headCut(a.text, 300) }));
-  const changes = keptChanges(run.undo);
-  const log = { secs: seconds(run.at, ended), narration, actions, ...(final.plan ? { plan: final.plan } : {}) };
-  // A turn is kept within 200 KB: the oldest steps' details go first when it would be more.
-  for (let i = 0; JSON.stringify({ log, changes }).length > 150_000 && i < log.actions.length; i++) log.actions[i] = { ...log.actions[i]!, detail: undefined };
-  const kept: AssistantAnswer = { kind: "prose", text: agentSummary(final.steps), answer, log, ...(final.steps.at(-1)?.proposal ? { proposal: true } : {}) };
-  return hasChanges(changes) ? { ...kept, changes } : kept;
 }
 
 /** A reply read back from the conversation kept with the note. */

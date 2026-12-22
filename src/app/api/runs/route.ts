@@ -8,6 +8,7 @@ import { startInBackground } from "@/lib/server/sandbox";
 import { prepareRun, refundGpuRun, runEnv, takeGpuRun } from "@/lib/server/run-prep";
 import { apiError, jsonError } from "@/lib/server/session";
 import { errorFacts, upstreamFailure } from "@/lib/ui/user-message";
+import { codeHash } from "@/lib/run/last-run";
 import { MAX_ACTIVE_RUNS } from "@/lib/run/server-languages";
 
 export const runtime = "nodejs";
@@ -38,7 +39,7 @@ export async function POST(request: Request) {
   if (refused) return refused;
   const env = await runEnv(run.session, request, run.code);
   const { token, hash } = newRunToken();
-  const meta: RunMeta = { language: run.language, gpu: run.directives.gpu, network: run.directives.network };
+  const meta: RunMeta = { language: run.language, gpu: run.directives.gpu, network: run.directives.network, codeHash: codeHash(run.code) };
   const inserted = await from("server_runs")
     .insert({ cell_id: run.cellId ?? null, limit_sec: run.directives.timeoutSec, token_hash: hash, notice: run.notice || null, meta })
     .select(COLUMNS)

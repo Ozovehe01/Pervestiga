@@ -3,8 +3,9 @@
 // collected and handed back. The device runs Python and R in the browser's worker (with the Data
 // library's files the code names); the server runs every language as one short run (/api/run, up to
 // its 4-minute cap) without a GPU. Nothing is saved anywhere.
-import { languageConfig, type LanguageId } from "../code/languages";
+import type { LanguageId } from "../code/languages";
 import type { RunWhere, ScratchRun } from "../ai/agent";
+import { withNetwork } from "./network-line";
 import type { RunHandle, RunResult, Stream } from "./types";
 
 /** The most of each stream kept (the agent reads the end of it). */
@@ -40,15 +41,6 @@ export async function scratchRun(language: LanguageId, code: string, where: RunW
 async function onServer(language: LanguageId, code: string, onOutput: (stream: Stream, text: string) => void): Promise<RunHandle> {
   const { runOnServer } = await import("./server-client");
   return runOnServer(language, withNetwork(language, code), onOutput, () => {}, { gpuOk: false });
-}
-
-/**
- * try_code on the server reaches any site: a # network: line of its own is kept, else one giving full
- * access goes at the end (directives count anywhere), so the error line numbers stay the code's own.
- */
-export function withNetwork(language: LanguageId, code: string): string {
-  const comment = languageConfig(language).comment ?? "#";
-  return /^\s*(#|\/\/|!|%)\s*network\s*:/im.test(code) ? code : `${code}\n${comment} network: on`;
 }
 
 /** The run's result; the Assistant's Stop stops it. */

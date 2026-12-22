@@ -1203,17 +1203,19 @@ export async function runAgent(
 ): Promise<AgentState> {
   const maxSteps = opts.maxSteps ?? AGENT_PATIENCE.maxSteps;
   // Other notes, reached by reference (N1, N2, …) for this request; a note asked by another shares its budget and chain.
-  const reach: Reach | undefined = note.others ? { others: note.others, refs: new Map(), ask, budget: { left: NOTES_REACH.budget }, depth: 0, path: [], from: "", ...opts.reach } : undefined;
+  const reach: Reach | undefined = note.others ? { others: note.others, refs: new Map(opts.resume?.refs ?? []), ask, budget: { left: opts.resume?.asks ?? NOTES_REACH.budget }, depth: 0, path: [], from: "", ...opts.reach } : undefined;
   // A request picked up again (the page was left mid-request): it goes on from the step it had reached.
   const from = opts.resume;
   const shown: AgentDone[] = from ? [...from.shown] : [];
   const sent: AgentStep[] = from ? [...from.sent] : [];
   let checks = from?.checks ?? 0;
   let nudges = from?.nudges ?? 0;
-  const loops = loopGuard();
+  const loops = loopGuard(from?.loops);
   let plan: AgentPlan | undefined = from?.plan;
   /** Working steps since the plan was last set or ticked (planNudge). */
-  let untickedSteps = 0;
+  let untickedSteps = from?.unticked ?? 0;
+  // A step left between its calls: its reply is here already, so it isn't asked for again, and the calls made aren't made twice.
+  let mid = from?.mid;
   // The live conversation (LIVE): Claude's own turns, kept and sent back unchanged; null once it's
   // too big (or a request was picked up without it), and the request goes on rebuilt from `sent`.
   let live: LiveMessage[] | null = from ? (from.live?.transcript ?? null) : [];
@@ -1234,6 +1236,12 @@ export async function runAgent(
     sent.push(step);
     pend = pendingOf(ids, step.calls.length, step.results);
   };
+  /** Where it is, kept before each step and each call, so a request left mid-way can go on from here. */
+  const checkpoint = (step: number, doneShown: readonly AgentDone[], inStep?: AgentMidStep) => {
+    if (!opts.onCheckpoint) return;
+    const keptLive = live && liveLanguage && jsonSize(live) <= LIVE.maxKeptChars ? { live: { transcript: [...live], language: liveLanguage, pending: pend } } : {};
+    opts.onCheckpoint({ step, sent: [...sent], shown: [...doneShown], checks, nudges, ...(plan ? { plan: { ...plan } } : {}), ...keptLive, ...(gpuOk ? { gpuOk } : {}), loops: loops.kept(), ...(reach?.refs.size ? { refs: [...reach.refs], asks: reach.budget.left } : {}), ...(untickedSteps ? { unticked: untickedSteps } : {}), ...(inStep ? { mid: inStep } : {}) });
+  };
   const report = (s: AgentState) => {
     const withPlan: AgentState = plan ? { ...s, plan: { ...plan } } : s;
     onState(withPlan);
@@ -1242,9 +1250,7 @@ export async function runAgent(
   try {
     if (!from) await seeFirst(note, signal, () => report({ status: "working", steps: [], doing: "Looking at the figures…", step: 1 }));
     for (let step = from?.step ?? 0; step < maxSteps; step++) {
-      // Where it is, kept before each step, so a request left mid-way can go on from here.
-      const keptLive = live && liveLanguage && jsonSize(live) <= LIVE.maxKeptChars ? { live: { transcript: [...live], language: liveLanguage, pending: pend } } : {};
-      opts.onCheckpoint?.({ step, sent: [...sent], shown: [...shown], checks, nudges, ...(plan ? { plan: { ...plan } } : {}), ...keptLive, ...(gpuOk ? { gpuOk } : {}) });
+      if (!mid) checkpoint(step, shown);
       report({ status: "working", steps: [...shown], doing: from && step === from.step ? "Picking up where it left off…" : sent.length === 0 ? "Reading the note…" : "Thinking…", step: sent.length + 1 });
       const now = await note.read();
       if (reach) reach.from = now.title;
@@ -1259,7 +1265,7 @@ export async function runAgent(
       // Its last step: it's told to finish, so it ends with an answer rather than a "go on".
       const steps = last ? [...recent.slice(-(AGENT_LIMITS.steps - 2)), sentStep({ message: "", calls: [], results: [LAST_STEP_RESULT] })] : recent;
       const body: AgentRequest = { request, language, ...(note.id ? { noteId: note.id } : {}), ...(note.papers ? { papers: true } : {}), title: now.title, note: [graph, noteContext(now.body, agentCells(now.cells, own), room).text].filter(Boolean).join("\n\n"), steps, history };
-      if (live) {
+      if (live && !mid) {
         // Live: the system prompt stays the same for the whole request (a cell in another language changes nothing).
         liveLanguage ??= language;
         const started = live.length > 0;
@@ -1274,7 +1280,7 @@ export async function runAgent(
           ...(started ? { note: "", history: NO_HISTORY } : {}),
         });
       }
-      let reply: AgentReply | undefined;
+      let reply: AgentReply | undefined = mid?.reply;
       let limitTries = 0;
       for (let attempt = 0; !reply; attempt++) {
         try {
@@ -1298,16 +1304,18 @@ export async function runAgent(
         }
       }
       if (signal.aborted) return report({ status: "stopped", steps: shown });
-      if (live) {
+      if (live && !mid) {
         // Claude's turn (and what was asked) join the conversation; past its size the request goes on the older way.
         if (reply.turns?.length) live.push(...reply.turns);
         else live = null;
         if (live && jsonSize(live) > LIVE.maxChars) live = null;
         pend = { results: [], notes: [] };
       }
-      if (reply.plan) plan = { steps: reply.plan, done: Math.min(reply.planDone ?? 0, reply.plan.length) };
+      if (mid) {
+        // Its plan and ticks were taken in when it came.
+      } else if (reply.plan) plan = { steps: reply.plan, done: Math.min(reply.planDone ?? 0, reply.plan.length) };
       else if (plan && reply.planDone !== undefined) plan = { ...plan, done: Math.min(reply.planDone, plan.steps.length) };
-      untickedSteps = reply.plan || reply.planDone !== undefined ? 0 : untickedSteps + (reply.calls.length ? 1 : 0);
+      if (!mid) untickedSteps = reply.plan || reply.planDone !== undefined ? 0 : untickedSteps + (reply.calls.length ? 1 : 0);
       if (last) {
         shown.push({ message: reply.message || "It ran out of steps here; what it did is listed above.", actions: [] });
         if (plan) plan = { ...plan, done: Math.max(plan.done, Math.min(reply.planDone ?? plan.done, plan.steps.length)) };
@@ -1320,7 +1328,7 @@ export async function runAgent(
         continue;
       }
       if (reply.gpuOk !== undefined) gpuOk = reply.gpuOk;
-      const done: AgentDone = { message: reply.message, actions: [], ...(reply.proposal ? { proposal: true } : {}) };
+      const done: AgentDone = { message: reply.message, actions: [...(mid?.actions ?? [])], ...(reply.proposal ? { proposal: true } : {}) };
       const problems = reply.problems ?? [];
       if (reply.calls.length === 0) {
         // It stopped without calling finish. A plain answer to a question (nothing changed, nothing
@@ -1349,15 +1357,24 @@ export async function runAgent(
         return report({ status: "done", steps: [...shown] });
       }
       shown.push(done);
-      const loopWhy = loops.before(reply.calls, now.cells);
-      const results: string[] = [];
-      for (const call of reply.calls) {
+      const loopWhy = mid ? mid.loopWhy : loops.before(reply.calls, now.cells);
+      const results: string[] = [...(mid?.results ?? [])];
+      const { turns: _turns, ...bare } = reply;
+      // The cells there before the call being made: a cell beyond them is the call's own.
+      let known = mid?.cells ?? now.cells.map((c) => c.id);
+      for (const call of reply.calls.slice(results.length)) {
         if (signal.aborted) return report({ status: "stopped", steps: [...shown] });
+        known = [...new Set([...known, ...undo.added])];
+        checkpoint(step, shown.slice(0, -1), { reply: bare, results: [...results], actions: [...done.actions], loopWhy, cells: known });
         report({ status: "working", steps: [...shown], doing: doingText(call), step: sent.length + 1 });
-        const { result, action } = await makeCall(call, acting, undo, signal, reach);
+        const { result, action } = (mid && (await halfMade(call, acting, undo, known))) || (await makeCall(call, acting, undo, signal, reach));
+        mid = undefined;
+        // Stopped or left while the call was being made: what it gave isn't its result (a run cut short reads as failed).
+        if (signal.aborted) return done.actions.push(action), report({ status: "stopped", steps: [...shown] });
         results.push(result);
         done.actions.push(action);
       }
+      mid = undefined;
       // Calls it made that couldn't be made as written go back with the results, so it fixes them.
       results.push(...problems);
       // The checklist the user watches only moves when it's ticked: after a couple of working steps
@@ -1458,15 +1475,19 @@ export function unfinishedCells(cells: readonly AgentCell[], undo: AgentUndo): s
  * and again to "make it show"): a cell set back to code it had earlier in this request, a cell that
  * had run cleanly rewritten a second time, or the same calls giving the same results again.
  */
-export function loopGuard() {
-  const codes = new Map<number, Set<string>>();
-  const lastResult = new Map<number, string>();
-  const sameAgain = new Map<number, number>();
-  const steps = new Set<string>();
+export function loopGuard(from?: KeptLoops) {
+  const codes = new Map<number, Set<string>>((from?.codes ?? []).map(([n, hashes]) => [n, new Set(hashes)]));
+  const lastResult = new Map<number, string>(from?.last ?? []);
+  const sameAgain = new Map<number, number>(from?.again ?? []);
+  const steps = new Set<string>(from?.steps ?? []);
   /** A run's result without its timing, so the same result reads the same. */
-  const plain = (r: string) => r.replace(/ in [\d.]+ m?s\./g, ".").replace(/ after [\d.]+ m?s\./g, ".");
+  const plain = (r: string) => codeHash(r.replace(/ in [\d.]+ m?s\./g, ".").replace(/ after [\d.]+ m?s\./g, "."));
   return {
-    hits: 0,
+    hits: from?.hits ?? 0,
+    /** What it has seen, to go on from when the request is picked up again. */
+    kept(): KeptLoops {
+      return { hits: this.hits, codes: [...codes].map(([n, h]) => [n, [...h]]), last: [...lastResult], again: [...sameAgain], steps: [...steps] };
+    },
     /** Before a step's calls run: a cell set back to code it already had in this request. */
     before(calls: readonly AgentCall[], _cells?: readonly AgentCell[]): string | null {
       for (const c of calls) {
@@ -1485,7 +1506,7 @@ export function loopGuard() {
      * cell rewritten again and again to "make it show"). A sweep that changes the numbers is progress.
      */
     after(calls: readonly AgentCall[], results: readonly string[]): string | null {
-      const key = JSON.stringify([calls.map((c) => ("code" in c ? { ...c, code: codeHash(c.code) } : c)), results]);
+      const key = codeHash(JSON.stringify([calls.map((c) => ("code" in c ? { ...c, code: codeHash(c.code) } : c)), results]));
       if (steps.has(key)) return "the same calls gave the same results again";
       steps.add(key);
       const edited = new Set(calls.flatMap((c) => (c.tool === "edit_cell" ? [c.cell] : [])));
@@ -1539,7 +1560,13 @@ export function stuckMessage(why: string, steps: readonly AgentDone[]): string {
  * Where a request is between steps: enough to go on from there when the page was left mid-request
  * (the step it reached, what went back and forth, what the user was shown, the plan, the checks used).
  */
-export type AgentCheckpoint = { step: number; sent: AgentStep[]; shown: AgentDone[]; checks: number; nudges: number; plan?: AgentPlan; live?: { transcript: LiveMessage[]; language: string; pending: LivePending }; gpuOk?: boolean };
+export type AgentCheckpoint = { step: number; sent: AgentStep[]; shown: AgentDone[]; checks: number; nudges: number; plan?: AgentPlan; live?: { transcript: LiveMessage[]; language: string; pending: LivePending }; gpuOk?: boolean; loops?: KeptLoops; refs?: [string, NoteSummary][]; asks?: number; unticked?: number; mid?: AgentMidStep };
+
+/** Between a step's calls: its reply (its turns already in the conversation), what the calls made gave, and the cells there before the next one. */
+export type AgentMidStep = { reply: AgentReply; results: string[]; actions: AgentAction[]; loopWhy: string | null; cells: string[] };
+
+/** What loopGuard has seen, as it is kept: hashes only. */
+export type KeptLoops = { hits: number; codes: [number, string[]][]; last: [number, string][]; again: [number, number][]; steps: string[] };
 
 /** What a step's calls gave, waiting to go with the next live step: results by call id, and notes as text. */
 export type LivePending = { results: { id: string; text: string }[]; notes: string[] };
@@ -1555,6 +1582,31 @@ export function pendingOf(ids: readonly string[] | undefined, calls: number, res
   if (calls > 0 && ids?.length === calls) return { results: ids.map((id, i) => ({ id, text: cut(results[i] ?? "No result.") })), notes: results.slice(calls).map(cut) };
   if (!results.length) return { results: [], notes: [] };
   return { results: [], notes: [cut(calls ? resultsText(results) : results.join("\n\n"))] };
+}
+
+/**
+ * The call a request was left in the middle of, when it had in fact been made: a cell added that
+ * nothing was told of yet, or text already in the note. Taken as made, so it isn't there twice.
+ * Null when it has to be made (again).
+ */
+async function halfMade(call: AgentCall, note: AgentNote, undo: AgentUndo, known: readonly string[]): Promise<{ result: string; action: AgentAction } | null> {
+  if (call.tool === "add_cell") {
+    const { cells } = await note.read();
+    const n = cells.findIndex((c) => !known.includes(c.id) && call.code.startsWith(c.content.trimEnd()));
+    if (n < 0) return null;
+    const cell = cells[n]!;
+    undo.added.push(cell.id);
+    if (cell.content !== call.code) await note.setCode(cell.id, call.code);
+    const lang = isLanguageId(call.language) ? call.language : DEFAULT_LANGUAGE;
+    return { result: `Added cell ${n + 1} (${languageConfig(lang).label}).`, action: { text: `Added cell ${n + 1} · ${languageConfig(lang).label}`, tone: "plain", cellId: cell.id, detail: { kind: "code", language: lang, code: clip(call.code) } } };
+  }
+  if (call.tool === "write_note") {
+    const wrote = call.text.trim();
+    if (!wrote || !(await note.read()).body.includes(wrote)) return null;
+    if (!undo.note.some((e) => e.wrote === wrote)) undo.note.push({ before: "\u0000", after: "\u0000", wrote });
+    return { result: "Wrote it into the note's text.", action: { text: "Wrote in the note", tone: "plain", detail: { kind: "text", text: clip(wrote) } } };
+  }
+  return null;
 }
 
 /** The AI requests asking other notes may use in one request, shared by every note asked (however deep). */

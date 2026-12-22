@@ -8,7 +8,9 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import dynamic from "next/dynamic";
 import { useAutosave } from "@/lib/ui/autosave";
 import { cn } from "@/lib/ui/format";
-import { clearServerRunResult, deleteCell, pendingServerRun, saveLastRun, updateCell } from "@/lib/data";
+import { atIt } from "@/lib/ai/agent-job";
+import type { BackgroundRun } from "@/lib/run/server-result";
+import { clearServerRunResult, deleteCell, fetchCells, pendingServerRun, saveLastRun, updateCell } from "@/lib/data";
 import { detectCellLanguage } from "@/lib/code/detect-language";
 import { canFormat } from "@/lib/code/format";
 import { writeLineByLine } from "@/lib/code/write-lines";
@@ -78,6 +80,8 @@ export interface CellControls {
   /** Runs it in the browser (moving to the server by itself when it must), or on the server when asked; resolves with how it ended once the run is saved. Rejects when it can't run. */
   run: (where?: "device" | "server", agent?: AgentRun) => Promise<RunResult["outcome"]>;
   stop: () => void;
+  /** Stops following the cell's run here without stopping it on the server (a run in the browser does end): someone else saves it. False when none was going. */
+  letGo: () => boolean;
   /** Puts back code it ran before, exactly as it was (undoable in the editor, saved like typing). */
   putBack: (code: string) => void;
 }
@@ -109,6 +113,12 @@ export function CellBlock({ cell, index, outcome = null, before, after, onBefore
   const [fixError, setFixError] = useState<string | null>(null);
   /** The connection the user's last action called for and doesn't have (shown under the cell). */
   const handle = useRef<RunHandle | null>(null);
+  /** The run going was let go of (CellControls.letGo): neither shown as ended nor saved here. */
+  const letGone = useRef(false);
+  /** A run found going (or finished, not saved yet) and picked up here, for whoever asks for a run of the same code. */
+  const picked = useRef<{ hash: string; ended: number | null; outcome: Promise<RunResult["outcome"]> } | null>(null);
+  /** Settled once the look for such a run, when the cell came on the page, is over. */
+  const lookedForRun = useRef<Promise<void>>(Promise.resolve());
   // Figures, tables and charts: the live run's until it's saved, then the stored run's.
   const [live, setLive] = useState<CapturedOutputs | null>(null);
   const [hideSaved, setHideSaved] = useState(false);
@@ -223,7 +233,9 @@ export function CellBlock({ cell, index, outcome = null, before, after, onBefore
     const chosen = runsOnServer(lang) && readPlace(lang, code).kind !== "auto";
     const where = serverLibs.length || chosen ? "server" : asked;
     const inBrowser = where === "browser" && runsInBrowser(lang);
+    letGone.current = false;
     if (!inBrowser && !(where === "server" && runsOnServer(lang))) return null;
+    const startedAt = new Date().toISOString();
     const chunks: Chunk[] = [];
     let size = 0;
     const onOutput = (stream: Stream, text: string) => {
@@ -253,7 +265,7 @@ export function CellBlock({ cell, index, outcome = null, before, after, onBefore
     let ranOn: "browser" | "server" = inBrowser ? "browser" : "server";
     // Code the browser can't run (TensorFlow, PyTorch, an R package with no browser build): Run goes
     // on to the server by itself, with a GPU when the code needs one.
-    if (r.needsServer && inBrowser && runsOnServer(lang)) {
+    if (r.needsServer && inBrowser && runsOnServer(lang) && !letGone.current) {
       onOutput("stderr", "This code needs libraries that don't run in the browser, so it's running on the server.\n");
       const s = await serverRun(lang, code, onOutput, agent);
       handle.current = s;
@@ -263,7 +275,7 @@ export function CellBlock({ cell, index, outcome = null, before, after, onBefore
     }
     // A library the code needs only at run time (pandas' to_excel needs openpyxl): the browser
     // didn't have it, the server does, so it goes on there by itself.
-    const lacking = lang === "python" && inBrowser && r.outcome === "error" && runsOnServer(lang) ? missingOnDevice(r.error?.text) : null;
+    const lacking = !letGone.current && lang === "python" && inBrowser && r.outcome === "error" && runsOnServer(lang) ? missingOnDevice(r.error?.text) : null;
     if (lacking) {
       onOutput("stderr", `This code needs ${lacking}, which runs on the server, so it's running there.\n`);
       const s = await serverRun(lang, code, onOutput, agent);
@@ -272,8 +284,67 @@ export function CellBlock({ cell, index, outcome = null, before, after, onBefore
       handle.current = null;
       ranOn = "server";
     }
+    if (letGone.current || r.detached) return asBefore();
+    // The page was left while the Assistant ran it: whoever went on with its request saves the run.
+    if (agent && gone.current && (await savedElsewhere({ codeHash: codeHash(code), startedAt }))) return r.outcome;
     await finish(chunks, r, ranOn, code);
     return r.outcome;
+  }
+
+  /** A run let go of: the cell shows its last saved run again, until the page reads what became of this one. */
+  function asBefore(): RunResult["outcome"] {
+    const last = cell.last_run ? fromLastRun(cell.last_run) : null;
+    setStatus("");
+    setRunning(false);
+    setLive(null);
+    setHideSaved(false);
+    setOutput(last?.chunks ?? null);
+    setResult(last?.result ?? null);
+    setRanHash(cell.last_run?.code_hash ?? null);
+    return "stopped";
+  }
+
+  /** Follows a run of this cell found on the server until it ends, then shows and saves it (unless whoever has the Assistant's request does). */
+  async function pickUp(run: BackgroundRun): Promise<RunResult["outcome"]> {
+    const code = now.current.content;
+    const chunks: Chunk[] = [];
+    const onOutput = (stream: Stream, text: string) => {
+      const chunk = { stream, text };
+      chunks.push(chunk);
+      setOutput((o) => [...(o ?? []), chunk]);
+    };
+    letGone.current = false;
+    setOutput([]);
+    setLive(null);
+    setHideSaved(true);
+    setResult(null);
+    setRanHash(run.codeHash ?? codeHash(code));
+    setRunning(true);
+    const h = (await import("@/lib/run/server-client")).followBackgroundRun(run, onOutput, setStatus, setLiveRun);
+    handle.current = h;
+    const r = await h.done;
+    handle.current = null;
+    if (gone.current || letGone.current || r.detached) return gone.current ? "stopped" : asBefore();
+    if (await savedElsewhere(run)) {
+      setStatus("");
+      setResult(r);
+      setRunning(false);
+      if (r.outputs) setLive(r.outputs);
+    } else await finish(chunks, r, "server", code);
+    return r.outcome;
+  }
+  /** The Assistant is at this note on the server and saves its own runs, or has saved this one already. */
+  async function savedElsewhere(run: Pick<BackgroundRun, "codeHash" | "startedAt">): Promise<boolean> {
+    const [job, cells] = await Promise.all([import("@/lib/data/agent-jobs").then((m) => m.readJob(cell.note_id)).catch(() => null), fetchCells(cell.note_id).catch(() => undefined)]);
+    if (job && atIt(job)) return true;
+    const last = cells?.find((c) => c.id === cell.id)?.last_run;
+    return !!last && !!run.codeHash && last.code_hash === run.codeHash && Date.parse(last.ran_at) > Date.parse(run.startedAt);
+  }
+  /** As pickUp, noted so that a run asked for of the same code is this one. */
+  function pickUpOnce(run: BackgroundRun): Promise<RunResult["outcome"]> {
+    const p: NonNullable<typeof picked.current> = { hash: run.codeHash ?? "", ended: null, outcome: pickUp(run).finally(() => (p.ended = Date.now())) };
+    picked.current = p;
+    return p.outcome;
   }
 
   /** Puts files a browser run saved with save_data() into the Data library, saying how each went in the output. */
@@ -318,8 +389,8 @@ export function CellBlock({ cell, index, outcome = null, before, after, onBefore
   }
 
   // The agent's way in: the same edit and run the user's taps make, through the latest render's functions.
-  const latest = useRef({ edit, run, flush });
-  latest.current = { edit, run, flush };
+  const latest = useRef({ edit, run, flush, pickUpOnce });
+  latest.current = { edit, run, flush, pickUpOnce };
   useEffect(() => {
     if (!onControls) return;
     onControls(cell.id, {
@@ -332,6 +403,15 @@ export function CellBlock({ cell, index, outcome = null, before, after, onBefore
         await updateCell(cell, { content: code });
       },
       run: async (where, agent) => {
+        // A run of this very code the page left going (the Assistant picking up where it was): that one, not another.
+        if (agent && runsOnServer(now.current.language)) {
+          const hash = codeHash(now.current.content);
+          await lookedForRun.current;
+          const p = picked.current;
+          if (p?.hash === hash && (p.ended === null || Date.now() - p.ended < 15_000)) return p.outcome;
+          const left = handle.current ? null : await pendingServerRun(cell.id);
+          if (left?.codeHash === hash) return latest.current.pickUpOnce(left);
+        }
         if (handle.current) throw new Error("it is already running");
         const lang = now.current.language;
         if (!runsInBrowser(lang) && !runsOnServer(lang)) throw new Error(`${lang === "text" ? "plain text" : "this language"} doesn't run`);
@@ -339,6 +419,13 @@ export function CellBlock({ cell, index, outcome = null, before, after, onBefore
         return (await latest.current.run(onServer ? "server" : "browser", agent)) ?? "stopped";
       },
       stop: () => handle.current?.stop(),
+      letGo: () => {
+        const h = handle.current;
+        if (!h) return false;
+        letGone.current = true;
+        (h.detach ?? h.stop)();
+        return true;
+      },
       putBack: (code) => latest.current.edit(code, false),
     });
     return () => onControls(cell.id, null);
@@ -347,30 +434,14 @@ export function CellBlock({ cell, index, outcome = null, before, after, onBefore
   }, [cell.id, onControls]);
 
   // A background run of this cell still going, or finished while no page showed it: follow it / show it.
+  const gone = useRef(false);
   useEffect(() => {
-    let gone = false;
-    void pendingServerRun(cell.id).then(async (run) => {
-      if (gone || !run || handle.current) return;
-      const chunks: Chunk[] = [];
-      const onOutput = (stream: Stream, text: string) => {
-        const chunk = { stream, text };
-        chunks.push(chunk);
-        setOutput((o) => [...(o ?? []), chunk]);
-      };
-      setOutput([]);
-      setLive(null);
-      setHideSaved(true);
-      setResult(null);
-      setRanHash(codeHash(cell.content));
-      setRunning(true);
-      const h = (await import("@/lib/run/server-client")).followBackgroundRun(run, onOutput, setStatus, setLiveRun);
-      handle.current = h;
-      const r = await h.done;
-      handle.current = null;
-      if (!gone) void finish(chunks, r, "server", cell.content);
+    gone.current = false;
+    lookedForRun.current = pendingServerRun(cell.id).then((run) => {
+      if (!gone.current && run && !handle.current) void pickUpOnce(run);
     });
     return () => {
-      gone = true;
+      gone.current = true;
     };
     // Once per cell: a later run of it is followed by run() itself.
     // eslint-disable-next-line react-hooks/exhaustive-deps

@@ -1,7 +1,8 @@
 // A request left mid-way (the page closed, another note opened) is picked up again from its last step:
 // the loop keeps where it is before every step, and goes on from there when the note is opened again.
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { runAgent, type AgentCheckpoint, type AgentNote, type AgentReply, type AgentRequest } from "@/lib/ai/agent";
+import { codeHash } from "@/lib/run/last-run";
+import { loopGuard, runAgent, type AgentCell, type AgentCheckpoint, type AgentNote, type AgentReply, type AgentRequest } from "@/lib/ai/agent";
 import { dropRun, keepRun, keptRun, LEAVING, RESUME_HOURS } from "@/lib/ai/agent-resume";
 import { NO_HISTORY } from "@/lib/ai/assistant";
 
@@ -29,10 +30,80 @@ describe("the loop keeps where it is, and goes on from there", () => {
     });
     const final = await runAgent("write two lines", note(), ask, () => {}, undo(), ctrl.signal, NO_HISTORY, new Set(), { onCheckpoint: (c) => points.push(c) });
     expect(final.status).toBe("stopped");
-    expect(points.map((p) => p.step)).toEqual([0, 1]);
-    expect(points[1]!.sent).toHaveLength(1);
-    expect(points[1]!.shown[0]!.actions[0]!.text).toContain("note");
-    expect(points[1]!.plan?.steps).toEqual(["Write", "Check"]);
+    // One before each step, and one before each of a step's calls.
+    expect(points.map((p) => [p.step, !!p.mid])).toEqual([[0, false], [0, true], [1, false]]);
+    expect(points[2]!.sent).toHaveLength(1);
+    expect(points[2]!.shown[0]!.actions[0]!.text).toContain("note");
+    expect(points[2]!.plan?.steps).toEqual(["Write", "Check"]);
+  });
+
+  // A note whose cells and text are really kept, as the page's are.
+  const real = () => {
+    const cells: AgentCell[] = [];
+    let body = "";
+    const ran: string[] = [];
+    const n: AgentNote = {
+      read: async () => ({ title: "T", body, cells: cells.map((c) => ({ ...c })) }),
+      add: async (language, content) => (cells.push({ id: `c${cells.length + 1}`, language, content, last_run: null, note_before: "", note_after: "" }), `c${cells.length}`),
+      setCode: async (id, code) => void (cells.find((c) => c.id === id)!.content = code),
+      run: async (id) => {
+        ran.push(id);
+        const c = cells.find((x) => x.id === id)!;
+        c.last_run = { outcome: "ok", stdout: "1\n", stderr: "", error_line: null, line: null, ms: 5, where: "server", code_hash: codeHash(c.content), ran_at: "2026-12-22T00:00:00.000Z" };
+      },
+      remove: async () => {},
+      setBody: async (t) => void (body = t),
+    };
+    return { n, cells, ran, body: () => body };
+  };
+  const two: AgentReply = { message: "Adding and running.", calls: [{ tool: "add_cell", language: "python", code: "print(1)" }, { tool: "run_cell", cell: 1 }], done: false, ids: ["a", "b"] };
+  const end: AgentReply = { message: "It printed 1.", calls: [], done: true, finished: true };
+
+  it("left while a cell runs: the step isn't asked for again, the cell isn't added twice, and only the run is made again", async () => {
+    const page = real();
+    const ctrl = new AbortController();
+    const points: AgentCheckpoint[] = [];
+    const u = undo();
+    const first = { ...page.n, run: async () => ctrl.abort(LEAVING) };
+    const left = await runAgent("print 1", first, async () => two, () => {}, u, ctrl.signal, NO_HISTORY, new Set(), { onCheckpoint: (c) => points.push(structuredClone(c)) });
+    expect(left.status).toBe("stopped");
+    const at = points.at(-1)!;
+    expect(at.mid?.results).toEqual(["Added cell 1 (Python)."]); // the run cut short left no result
+    const ask = vi.fn(async (_b: AgentRequest) => end);
+    const final = await runAgent("print 1", page.n, ask, () => {}, u, new AbortController().signal, NO_HISTORY, new Set(), { resume: JSON.parse(JSON.stringify(at)) as AgentCheckpoint });
+    expect(final.status).toBe("done");
+    expect(page.cells).toHaveLength(1);
+    expect(page.ran).toEqual(["c1"]);
+    expect(ask).toHaveBeenCalledTimes(1);
+    expect(ask.mock.calls[0]![0].steps[0]!.results).toHaveLength(2);
+    expect(final.steps[0]!.actions.map((a) => a.text)).toEqual(["Added cell 1 · Python", expect.stringContaining("Ran cell 1")]);
+  });
+
+  it("left while a cell was being written, or just after text went in: taken as made, not made twice", async () => {
+    const page = real();
+    await page.n.add("python", ""); // the user's own empty cell stays theirs
+    const mid = { reply: two, results: [], actions: [], loopWhy: null, cells: ["c1"] };
+    await page.n.add("python", "print(");
+    const u = undo();
+    const base = { step: 0, sent: [], shown: [], checks: 0, nudges: 0 };
+    await runAgent("print 1", page.n, async () => end, () => {}, u, new AbortController().signal, NO_HISTORY, new Set(), { maxSteps: 3, resume: { ...base, mid } });
+    expect(page.cells.map((c) => c.content)).toEqual(["", "print(1)"]);
+    expect(u.added).toEqual(["c2"]);
+    await page.n.setBody("Before.\n\nThe result is 1.");
+    const write: AgentReply = { message: "", calls: [{ tool: "write_note", after: "", text: "The result is 1." }], done: false };
+    await runAgent("write it", page.n, async () => end, () => {}, u, new AbortController().signal, NO_HISTORY, new Set(), { resume: { ...base, mid: { ...mid, reply: write } } });
+    expect(page.body()).toBe("Before.\n\nThe result is 1.");
+    expect(u.note).toHaveLength(1);
+  });
+
+  it("still knows it was going in circles, after being picked up", () => {
+    const g = loopGuard();
+    const same = [{ tool: "run_cell" as const, cell: 1 }];
+    expect(g.after(same, ["r"])).toBeNull();
+    g.hits++;
+    const again = loopGuard(JSON.parse(JSON.stringify(g.kept())) as ReturnType<typeof g.kept>);
+    expect(again.hits).toBe(1);
+    expect(again.after(same, ["r"])).toMatch(/same results again/);
   });
 
   it("picked up again: it goes on from that step with what it had done, without looking at figures again", async () => {

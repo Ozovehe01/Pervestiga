@@ -14,11 +14,13 @@ describe("provider boundaries", () => {
   it("only the data, account and session modules use the Supabase SDK or clients", () => {
     expect(grep(`@supabase/|supabase/(client|server)"`)).toEqual([
       "src/lib/account/auth.ts",
+      "src/lib/data/agent-jobs.ts", // the Assistant's request, for the server to go on with
       "src/lib/data/attempts.ts", // the experiment tree: a family of notes read together
       "src/lib/data/datasets.ts", // the Data library: the user's files in Storage
       "src/lib/data/experiments.ts", // experiment tracking: the runs that logged values
       "src/lib/data/figures.ts", // the Figures page: the latest runs' visuals
       "src/lib/data/index.ts",
+      "src/lib/data/other-notes.ts", // the user's other notes, for the Assistant on the page or the server
       "src/lib/data/run-code.ts", // the exact code of every run
       "src/lib/data/shares.ts", // a note's share link, read and changed by its owner
       "src/lib/data/supabase/client.ts",

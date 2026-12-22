@@ -13,7 +13,8 @@ import { FriendlyError } from "../ui/user-message";
 import { plainExcerpt } from "../ui/format";
 import { searchHit, type SearchHit } from "../notes/search-hit";
 import type { SourcedLink } from "../notes/links";
-import { linkedIds, OTHER_NOTES_MAX, rankOtherNotes, type OtherNote, type OtherNoteRow } from "../notes/other-notes";
+import { otherNotesOf } from "./other-notes";
+import { PENDING_COLUMNS, pendingRun, type BackgroundRun } from "../run/server-result";
 import { DEFAULT_LANGUAGE } from "../code/languages";
 import { savedTurn, type AssistantAnswer, type AssistantTask, type SavedTurn } from "../ai/assistant";
 import { outcomeParam, type OutcomeFilter } from "../notes/outcome";
@@ -151,6 +152,12 @@ export function useNotes(query: string, scope: NoteScope = {}) {
 
 export function useNote(id: string) {
   return useSWR(keys.note(id), async () => check(await supabase().from("notes").select("*").eq("id", id).maybeSingle()) as Note);
+}
+
+/** The note's text as saved now (not from the cache); null when it can't be read. */
+export async function readNoteBody(id: string): Promise<string | null> {
+  const { data } = await supabase().from("notes").select("notes").eq("id", id).maybeSingle();
+  return (data as { notes: string } | null)?.notes ?? null;
 }
 
 /** What a list shows under each title: a line of the note, and how many code cells it has. */
@@ -385,25 +392,9 @@ export async function deleteCell(cell: Cell): Promise<void> {
 
 // ------------------------------------------------------------- background server runs
 /** A cell's latest background run that still needs the page: going, or done with a result not yet saved. */
-export async function pendingServerRun(cellId: string): Promise<import("../run/server-client").BackgroundRun | null> {
-  const { data, error } = await supabase()
-    .from("server_runs")
-    .select("id, status, started_at, limit_sec, notice, result, error")
-    .eq("cell_id", cellId)
-    .order("started_at", { ascending: false })
-    .limit(1)
-    .maybeSingle();
-  if (error || !data) return null;
-  if (!(data.status === "running" || (data.status === "done" && data.result))) return null;
-  return {
-    id: data.id,
-    status: data.status,
-    startedAt: data.started_at,
-    limitSec: data.limit_sec,
-    ...(data.notice ? { notice: data.notice } : {}),
-    ...(data.result ? { result: data.result } : {}),
-    ...(data.error ? { error: data.error } : {}),
-  };
+export async function pendingServerRun(cellId: string): Promise<BackgroundRun | null> {
+  const { data, error } = await supabase().from("server_runs").select(PENDING_COLUMNS).eq("cell_id", cellId).order("started_at", { ascending: false }).limit(1).maybeSingle();
+  return error ? null : pendingRun(data);
 }
 
 /** Drops a background run's stored result once the cell saved it as its last run. */
@@ -414,65 +405,9 @@ export async function clearServerRunResult(id: string): Promise<void> {
 
 // ------------------------------------------------------------------ other notes, for the Assistant
 
-/** How long search by meaning may take before find_notes goes on with the word search alone. */
-const MEANING_MS = 8_000;
-
-/**
- * The user's notes closest in meaning (the note-search Edge Function: gte-small embeddings in
- * pgvector, kept up to date as it goes), closest first. [] when it can't answer in time (offline, a
- * new account still being embedded): find_notes then uses the word search alone.
- */
-async function closeInMeaning(body: { query?: string; note: string }): Promise<string[]> {
-  const ask = supabase()
-    .functions.invoke("note-search", { body })
-    .then(({ data, error }) => (error ? [] : (((data as { matches?: { id: string }[] } | null)?.matches ?? []).map((m) => m.id))))
-    .catch(() => [] as string[]);
-  return Promise.race([ask, new Promise<string[]>((done) => setTimeout(() => done([]), MEANING_MS))]);
-}
-
-/** The rows of these notes (not in Recently Deleted). */
-async function otherRows(ids: readonly string[]): Promise<OtherNoteRow[]> {
-  return ids.length ? (check(await supabase().from("notes").select(OTHER_COLUMNS).in("id", [...ids]).is("deleted_at", null)) as OtherNoteRow[]) : [];
-}
-
-/**
- * The user's other notes for find_notes (lib/notes/other-notes.ts orders them). With words: those
- * matching the words (the same search as the notes list) fused with those close in meaning. With no
- * words: the notes this one links to, its parent and children, those close in meaning to it, then
- * the most recently edited. Never Recently Deleted.
- */
-export async function findOtherNotes(query: string, from: { id: string; parent_id: string | null; body: string }): Promise<OtherNote[]> {
-  const terms = searchTerms(query);
-  if (terms.length) {
-    const [words, similar] = await Promise.all([
-      supabase().rpc("search_notes", { terms, p_project: null, p_unfiled: false, p_outcome: outcomeParam("all") }).select(OTHER_COLUMNS).limit(OTHER_NOTES_MAX + 1),
-      closeInMeaning({ query: query.trim(), note: from.id }),
-    ]);
-    const rows = check(words) as OtherNoteRow[];
-    const extra = (await otherRows(similar.filter((id) => !rows.some((r) => r.id === id)))).map((r) => ({ ...r, matched: false }));
-    return rankOtherNotes(from, [...rows, ...extra], true, OTHER_NOTES_MAX, similar);
-  }
-  const near = [...linkedIds(from.body), ...(from.parent_id ? [from.parent_id] : [])];
-  const [close, children, recent, similar] = await Promise.all([
-    otherRows(near),
-    supabase().from("notes").select(OTHER_COLUMNS).eq("parent_id", from.id).is("deleted_at", null).order("updated_at", { ascending: false }).limit(OTHER_NOTES_MAX),
-    supabase().from("notes").select(OTHER_COLUMNS).is("deleted_at", null).order("updated_at", { ascending: false }).limit(OTHER_NOTES_MAX + 1),
-    closeInMeaning({ note: from.id }),
-  ]);
-  const rows = [...close, ...(check(children) as OtherNoteRow[]), ...(check(recent) as OtherNoteRow[])];
-  const more = await otherRows(similar.filter((id) => !rows.some((r) => r.id === id)));
-  return rankOtherNotes(from, [...rows, ...more], false, OTHER_NOTES_MAX, similar);
-}
-const OTHER_COLUMNS = "id, title, outcome, updated_at, parent_id";
-
-/** Another note as saved, for the Assistant to read (never to change); null when it's gone or deleted. */
-export async function openOtherNote(id: string): Promise<{ title: string; body: string; cells: Cell[]; outcome: "success" | "failed" | null; parent_id: string | null } | null> {
-  const row = check(await supabase().from("notes").select("title, notes, outcome, parent_id, deleted_at").eq("id", id).maybeSingle()) as { title: string; notes: string; outcome: "success" | "failed" | null; parent_id: string | null; deleted_at: string | null } | null;
-  if (!row || row.deleted_at) return null;
-  // Not fetchCells: that refreshes only a note whose cells are on screen.
-  const cells = check(await supabase().from("cells").select("*").eq("note_id", id).order("position").order("created_at")) as Cell[];
-  return { title: row.title, body: row.notes, cells, outcome: row.outcome, parent_id: row.parent_id };
-}
+/** The user's other notes for find_notes, and one of them as saved to read (./other-notes.ts). */
+export const findOtherNotes: ReturnType<typeof otherNotesOf>["find"] = (query, from) => otherNotesOf(supabase()).find(query, from);
+export const openOtherNote: ReturnType<typeof otherNotesOf>["open"] = (id) => otherNotesOf(supabase()).open(id);
 
 // ------------------------------------------------------------------ assistant history
 // The note's saved assistant turns (assistant_turns) and the summary the database condensed from older

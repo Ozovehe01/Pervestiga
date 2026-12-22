@@ -6,7 +6,9 @@ import type { AgentCheckpoint, AgentUndo } from "./agent";
 import type { AssistantHistory } from "./assistant";
 
 /** A request kept to be picked up again. */
-export type KeptRun = { v: 1; request: string; voice: boolean; at: string; undo: AgentUndo; history: AssistantHistory; mine: string[]; checkpoint: AgentCheckpoint; savedAt: string };
+export type KeptRun = { v: 1; request: string; voice: boolean; at: string; undo: AgentUndo; history: AssistantHistory; mine: string[]; checkpoint: AgentCheckpoint; savedAt: string;
+  /** The name it is kept under for the server (assistant_jobs), once it is; `handed`: the page left it to the server. */
+  holder?: string; handed?: boolean };
 
 /** A request left longer than this isn't picked up again (what it did stays in the note, with Undo in its saved turn when it had finished). */
 export const RESUME_HOURS = 6;
@@ -22,6 +24,12 @@ export function keepRun(noteId: string, run: Omit<KeptRun, "v" | "savedAt">, now
   } catch {
     // Storage full or blocked: the request still runs; it just can't be picked up again.
   }
+}
+
+/** Marks the kept request as left to the server: it isn't gone on with here unless the server gives it back. */
+export function handOver(noteId: string): void {
+  const kept = keptRun(noteId);
+  if (kept) keepRun(noteId, { ...kept, handed: true });
 }
 
 /** The request kept for this note, if it is recent and reads back whole. */

@@ -146,5 +146,19 @@ export function useAutosave<T>(value: T, save: (v: T) => Promise<unknown>, opts:
   // Save whatever is pending when the editor goes away.
   useEffect(() => () => void flush(), [flush]);
 
-  return { flush };
+  /** These parts of the value are saved by now, by another way than `save` (the Assistant's writes; a change made elsewhere and read back). */
+  const took = useCallback(
+    (part: Partial<T>) => {
+      saved.current = JSON.stringify({ ...(JSON.parse(saved.current) as T), ...part });
+      if (JSON.stringify(latest.current) !== saved.current) return;
+      if (timer.current) clearTimeout(timer.current);
+      timer.current = null;
+      report(id, "saved");
+    },
+    [id, report],
+  );
+  /** The value as last saved. */
+  const asSaved = useCallback(() => JSON.parse(saved.current) as T, []);
+
+  return { flush, took, asSaved };
 }

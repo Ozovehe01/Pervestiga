@@ -186,9 +186,10 @@ describe("other notes are only read", () => {
   it("the data functions behind find_notes and read_note never write", async () => {
     const { readFileSync } = await import("node:fs");
     const data = readFileSync("src/lib/data/index.ts", "utf8");
-    const start = data.indexOf("// ------------------------------------------------------------------ other notes, for the Assistant");
-    const part = data.slice(start, data.indexOf("// ------------------------------------------------------------------", start + 10));
-    expect(part).toContain("export async function findOtherNotes");
+    // Both go through lib/data/other-notes.ts, the page's and the server's alike.
+    expect(data).toContain("otherNotesOf(supabase()).find(");
+    const part = readFileSync(new URL("../src/lib/data/other-notes.ts", import.meta.url), "utf8");
+    expect(part).toContain("async function findOtherNotes");
     expect(part).not.toMatch(/\.(insert|update|upsert|delete)\(/);
   });
 });

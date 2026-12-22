@@ -15,6 +15,7 @@ import {
   restoreNote,
   setPinned,
   fetchCells,
+  readNoteBody,
   findOtherNotes,
   openOtherNote,
   updateCell,
@@ -225,7 +226,7 @@ function Editor({ note, back }: { note: Note; back: React.ReactNode }) {
   const shareSheet = useRef<ShareSheetHandle>(null);
   const { data: shared } = useShare(note.id);
 
-  useAutosave({ title, notes }, (v) => updateNote(note.id, v), { baseline: { title: note.title, notes: note.notes } });
+  const { took, asSaved } = useAutosave({ title, notes }, (v) => updateNote(note.id, v), { baseline: { title: note.title, notes: note.notes } });
 
   // A brand-new note starts with the cursor in the title.
   useEffect(() => {
@@ -310,6 +311,9 @@ function Editor({ note, back }: { note: Note; back: React.ReactNode }) {
     setBody: async (text) => {
       notesNow.current = text;
       setNotes(text);
+      // Saved at once, not when typing settles: the server may have to go on from here any moment.
+      await updateNote(note.id, { notes: text });
+      took({ notes: text });
     },
     others: {
       find: (query, from) => findOtherNotes(query, from ?? { id: note.id, parent_id: note.parent_id, body: notesNow.current }),
@@ -337,6 +341,27 @@ function Editor({ note, back }: { note: Note; back: React.ReactNode }) {
     },
   };
   const stopCells = () => controls.current.forEach((c) => c.stop());
+  // The Assistant's request is left to the server: the run it had going isn't followed from here any more…
+  const letGoOf = useRef(new Set<string>());
+  const letGo = () => controls.current.forEach((c, id) => void (c.letGo() && letGoOf.current.add(id)));
+  // …and what the server did meanwhile is taken in: the text (unless it was edited here since), and
+  // each cell whose code or run is another by now, shown afresh.
+  const [afresh, setAfresh] = useState<Record<string, number>>({});
+  const takeIn = async () => {
+    const before = new Map((cells ?? []).map((c) => [c.id, c]));
+    const [fresh, body] = await Promise.all([fetchCells(note.id), readNoteBody(note.id)]);
+    if (body !== null && body !== notesNow.current && notesNow.current === asSaved().notes) {
+      notesNow.current = body;
+      took({ notes: body });
+      setNotes(body);
+    }
+    const other = (fresh ?? []).filter((c) => {
+      const was = before.get(c.id);
+      return letGoOf.current.has(c.id) || (was && (was.content !== c.content || was.language !== c.language || was.last_run?.ran_at !== c.last_run?.ran_at));
+    });
+    letGoOf.current.clear();
+    if (other.length) setAfresh((a) => ({ ...a, ...Object.fromEntries(other.map((c) => [c.id, (a[c.id] ?? 0) + 1])) }));
+  };
   /** A change the Assistant proposed to another note, applied on the user's tap (never twice). */
   const applyProposal: ApplyProposal = async (p) => {
     const other = await openOtherNote(p.noteId);
@@ -549,7 +574,7 @@ function Editor({ note, back }: { note: Note; back: React.ReactNode }) {
                 Assistant is {agentAt.doing} this cell
               </p>
             )}
-            <CodeCell cell={s} index={i} outcome={outcome} notes={notesIndex} selfId={note.id} preview={preview} onControls={onControls} />
+            <CodeCell key={afresh[s.id] ?? 0} cell={s} index={i} outcome={outcome} notes={notesIndex} selfId={note.id} preview={preview} onControls={onControls} />
           </div>
         ))}
         <div className="mt-4 flex gap-6">
@@ -592,7 +617,7 @@ function Editor({ note, back }: { note: Note; back: React.ReactNode }) {
       <ExportNoteDialog ref={exportDialog} read={readForExport} />
       <ShareSheet ref={shareSheet} noteId={note.id} title={displayTitle(title)} />
       <ProposalProvider value={applyProposal}>
-      <AssistantPanel noteId={note.id} open={assistant} onClose={closeAssistant} latest={latestRun(cells ?? [])} agentNote={agentNote} stopCells={stopCells} onOpen={() => setAssistant(true)} onGoToCell={goToCell} onWorking={(on) => void (on || setAgentAt(null))} ready={cells !== undefined} memoryHref={memory ? `/n/${memory.id}` : null} />
+      <AssistantPanel noteId={note.id} open={assistant} onClose={closeAssistant} latest={latestRun(cells ?? [])} agentNote={agentNote} stopCells={stopCells} letGo={letGo} onElsewhere={takeIn} onOpen={() => setAssistant(true)} onGoToCell={goToCell} onWorking={(on) => void (on || setAgentAt(null))} ready={cells !== undefined} memoryHref={memory ? `/n/${memory.id}` : null} />
       </ProposalProvider>
     </Column>
     </FormatBarProvider>
