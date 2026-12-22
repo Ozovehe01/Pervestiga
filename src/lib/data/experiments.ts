@@ -51,6 +51,7 @@ export async function recordRun(run: { noteId: string; cellId: string; ranAt: st
     return false;
   }
   await mutate(key(run.noteId));
+  void mutate((k) => Array.isArray(k) && k[0] === "attempt-facts" && k.includes(run.noteId)); // the experiment tree's scores
   return true;
 }
 

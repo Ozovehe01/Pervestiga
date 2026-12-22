@@ -18,6 +18,7 @@ import { DEFAULT_LANGUAGE } from "../code/languages";
 import { savedTurn, type AssistantAnswer, type AssistantTask, type SavedTurn } from "../ai/assistant";
 import { outcomeParam, type OutcomeFilter } from "../notes/outcome";
 import { goneCells, isCellFolder } from "../run/outputs";
+import { withChange } from "../notes/attempts";
 import {
   notePatch,
   firstIssue,
@@ -239,10 +240,19 @@ export async function createNote(title = "", projectId: string | null = null, pa
 /**
  * A new attempt of a note: new_attempt() (SQL) copies its title as "<title> (attempt N)",
  * body, project, parent and code cells (not their runs or the outcome) and sets
- * derived_from, in one transaction. Returns the new note's id.
+ * derived_from, in one transaction. The one change it tries goes at the top of its text, in place of
+ * the one the copy brought along. Returns the new note's id.
  */
-export async function newAttempt(fromId: string): Promise<string> {
+export async function newAttempt(fromId: string, change: string): Promise<string> {
   const id = await write(async () => check(await supabase().rpc("new_attempt", { p_from: fromId })) as string);
+  // The attempt is made by now: failing to write its change in must not read as failing to make it.
+  try {
+    const { notes } = check(await supabase().from("notes").select("notes").eq("id", id).single()) as { notes: string };
+    const text = withChange(notes, change);
+    if (text !== notes) await write(async () => done(await supabase().from("notes").update({ notes: text }).eq("id", id)));
+  } catch (e) {
+    console.warn("the attempt's change wasn't written in", e);
+  }
   void refreshLists();
   return id;
 }

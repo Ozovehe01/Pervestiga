@@ -52,6 +52,7 @@ import { NoteOutline } from "./note-outline";
 import { SaveIndicator } from "./save-indicator";
 import { CellBlock, type CellControls } from "../code/cell-block";
 import { RunsTable } from "./runs-table";
+import { AttemptTree } from "./attempt-tree";
 import type { AgentNote } from "@/lib/ai/agent";
 import { toSee, withSeen } from "@/lib/run/outputs";
 import { ProposalProvider, type ApplyProposal } from "./proposal-context";
@@ -181,22 +182,10 @@ function Editor({ note, back }: { note: Note; back: React.ReactNode }) {
   const memory = children.find(isMemoryNote) ?? null;
   const subNotes = children.filter((n) => !isMemoryNote(n));
   const linkedFrom = links ? backlinksTo(note.id, links, notesIndex) : [];
-  const origin = notesIndex.find((n) => n.id === note.derived_from);
-  const attempts = notesIndex.filter((n) => n.derived_from === note.id);
-  const [attemptError, setAttemptError] = useState<string | null>(null);
-  const [attempting, setAttempting] = useState(false);
 
-  async function startAttempt() {
-    setAttempting(true);
-    setAttemptError(null);
-    try {
-      await flushAll(); // the copy takes the body and code as saved
-      const id = await newAttempt(note.id);
-      router.push(`/n/${id}`);
-    } catch (e) {
-      setAttemptError(userMessage(e, "new_attempt"));
-      setAttempting(false);
-    }
+  async function startAttempt(change: string) {
+    await flushAll(); // the copy takes the body and code as saved
+    router.push(`/n/${await newAttempt(note.id, change)}`);
   }
 
   async function reparent(next: string | null) {
@@ -580,17 +569,7 @@ function Editor({ note, back }: { note: Note; back: React.ReactNode }) {
         <TextButton onClick={() => void newSubNote()}>New sub-note</TextButton>
       </NoteList>
       <NoteList title="Linked from" notes={linkedFrom} empty="No notes link here." />
-      {origin && <NoteList title="Derived from" notes={[origin]} empty={null} />}
-      <NoteList title="Attempts" notes={attempts} empty={null}>
-        <TextButton onClick={() => void startAttempt()} disabled={attempting}>
-          New attempt
-        </TextButton>
-        {attemptError && (
-          <Notice className="mb-3" actions={[{ label: "Try again", onClick: () => void startAttempt() }]}>
-            {attemptError}
-          </Notice>
-        )}
-      </NoteList>
+      <AttemptTree noteId={note.id} notes={notesIndex} onStart={startAttempt} />
       {/* The note's own actions, in the open at its end (no ⋮ menu): used now and then, never hidden. */}
       <section aria-label="Note actions" className="mt-14 flex flex-wrap items-center gap-x-5 border-t border-line pt-4">
         <TextButton onClick={() => void togglePin()}>
