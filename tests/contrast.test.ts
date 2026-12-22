@@ -74,7 +74,7 @@ describe("assistant panel uses only tested tokens", () => {
     const used = new Set([...panel.matchAll(/\btext-(fg|muted|faint|bg|ok|fail)\b/g)].map((m) => m[1]));
     expect([...used].sort()).toEqual(["bg", "fail", "faint", "fg", "muted", "ok"]);
     expect(panel).toContain('"bg-fg text-bg"');
-    for (const m of panel.matchAll(/text-(ok|fail)\b/g)) expect(panel.slice(m.index! - 40, m.index!)).toMatch(/Icon(Check|X)/);
+    for (const m of panel.matchAll(/text-(ok|fail)\b/g)) expect(panel.slice(m.index! - 40, m.index!)).toMatch(/Icon(Check|X)|<Mark /);
     for (const m of panel.matchAll(/className="([^"]*\bbg-tint\b[^"]*)"/g)) if (!m[1]!.includes("hover:bg-tint")) expect(m[1]).toContain("text-fg");
   });
 });

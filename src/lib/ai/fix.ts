@@ -81,10 +81,17 @@ export function parseFixAnswer(content: string): FixAnswer {
 
 type DiffOp = { kind: "same" | "del" | "add"; text: string };
 
+/** A text's lines: none when it is empty, and the end of the last line doesn't start another. */
+function linesOf(text: string): string[] {
+  const lines = text.split("\n");
+  if (lines.at(-1) === "") lines.pop();
+  return lines;
+}
+
 /** Line diff by longest common subsequence. Falls back to delete-all/add-all on huge inputs. */
 export function lineDiff(before: string, after: string): DiffOp[] {
-  const a = before.split("\n");
-  const b = after.split("\n");
+  const a = linesOf(before);
+  const b = linesOf(after);
   const n = a.length;
   const m = b.length;
   if (n * m > 4_000_000) return [...a.map((text) => ({ kind: "del" as const, text })), ...b.map((text) => ({ kind: "add" as const, text }))];

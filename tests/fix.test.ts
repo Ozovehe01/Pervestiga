@@ -17,6 +17,9 @@ describe("lineDiff", () => {
   });
   it("reports no changes for identical code", () => {
     expect(diffHunks(lineDiff("x\ny", "x\ny"))).toEqual([]);
+    // A new file is its own lines, nothing else: no blank line it shares with nothing, none after its end.
+    expect(lineDiff("", "a\n\nb\n")).toEqual([{ kind: "add", text: "a" }, { kind: "add", text: "" }, { kind: "add", text: "b" }]);
+    expect(lineDiff("a\n", "")).toEqual([{ kind: "del", text: "a" }]);
   });
 });
 

@@ -5,7 +5,7 @@
 // plain lines (every app can show those); here they're read back and drawn. Presentational only.
 import { REFEREE_PASS, RESULT_PASS, sourceLabel, withRefereeViews, type RefereeView } from "@/lib/ai/referee";
 import { cn } from "@/lib/ui/format";
-import { IconCheck, IconChevron, IconX } from "../ui";
+import { IconChevron, Mark } from "../ui";
 import { Markdown } from "../ui/markdown";
 
 /** Markdown with the Referee's lines drawn as reviews. */
@@ -78,7 +78,7 @@ function Review({ view }: { view: Extract<RefereeView, { kind: "grade" }> }) {
         <h3 className={TITLE}>Referee’s review</h3>
         {/* Colour on the mark only, as everywhere: the words stay readable text. */}
         <p className="inline-flex items-center gap-1.5 text-sm text-fg">
-          {accepted ? <IconCheck className="size-3.5 text-ok" /> : view.state === "guiding" ? null : <IconX className="size-3.5 text-fail" />}
+          {view.state !== "guiding" && <Mark worked={accepted} className={accepted ? "text-ok" : "text-fail"} />}
           {STATE_LABEL[view.state]}
         </p>
       </header>

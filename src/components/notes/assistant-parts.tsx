@@ -14,6 +14,7 @@ import { StaticCode } from "../code/static-code";
 import { IconCheck, IconChevron, IconCopy, IconDatabase, IconMic, IconPen, IconSend, IconStop, IconTrash, IconUndo, IconX, Notice, Arc, Mark } from "../ui";
 import { Markdown } from "../ui/markdown";
 import { inOrder } from "@/lib/ai/agent-answer";
+import { Conductor } from "../ui/conductor";
 import { WithReferee } from "./referee-card";
 import { TerminalBlock } from "./terminal";
 import { useApplyProposal } from "./proposal-context";
@@ -37,13 +38,13 @@ export function UserMessage({ text, voice }: { text: string; voice: boolean }) {
   );
 }
 
-/** Each thing done in the note: ✓ ran cleanly, ✗ failed, • the rest. Each opens to show what it was: the code, the change, what the run gave, the text. */
+/** Each thing done in the note, hung from the line beside it (ui/conductor.tsx): what ran cleanly at full strength, what failed broken off. Each opens to show what it was: the code, the change, what the run gave, the text. */
 export function ActivityList({ actions, onGoToCell }: { actions: readonly AgentAction[]; onGoToCell: (id: string) => void }) {
   if (!actions.length) return null;
   return (
     <ul aria-label="Done in the note" className="space-y-0.5">
       {actions.map((a, i) => (
-        <li key={i}>
+        <li key={i} data-row>
           <ActivityRow action={a} onGoToCell={onGoToCell} />
         </li>
       ))}
@@ -53,19 +54,20 @@ export function ActivityList({ actions, onGoToCell }: { actions: readonly AgentA
 
 export function ActivityRow({ action: a, onGoToCell }: { action: AgentAction; onGoToCell: (id: string) => void }) {
   const [open, setOpen] = useState(false);
-  const mark = a.tone === "ok" ? <IconCheck className="size-3.5 text-ok" /> : a.tone === "fail" ? <IconX className="size-3.5 text-fail" /> : <span className="size-1.5 rounded-full bg-faint" />;
   const line = (
     <>
-      <span aria-hidden className="flex size-4 shrink-0 items-center justify-center">{mark}</span>
-      <span className="min-w-0 flex-1 truncate">{a.text}</span>
+      <span data-knot={a.tone === "ok" ? "ok" : a.tone === "fail" ? "failed" : "none"} className="min-w-0 flex-1 truncate">
+        {a.tone === "fail" && <span className="sr-only">Failed: </span>}
+        {a.text}
+      </span>
       {a.detail && a.detail.kind !== "proposal" && a.detail.kind !== "delete_data" && <IconChevron aria-hidden className={cn("size-3 shrink-0 text-faint transition-transform", open && "rotate-90")} />}
     </>
   );
-  const rowClass = "flex min-h-8 w-full items-center gap-2 rounded-md px-1 text-left font-mono text-xs text-muted";
+  const rowClass = "flex min-h-8 w-full items-center gap-2 text-left font-mono text-xs text-muted";
   return (
     <div>
       {(a.detail && a.detail.kind !== "proposal" && a.detail.kind !== "delete_data") || a.cellId ? (
-        <button type="button" aria-expanded={a.detail ? open : undefined} onClick={() => (a.detail ? setOpen((o) => !o) : onGoToCell(a.cellId!))} className={cn(rowClass, "transition-colors hover:bg-tint hover:text-fg")}>
+        <button type="button" aria-expanded={a.detail ? open : undefined} onClick={() => (a.detail ? setOpen((o) => !o) : onGoToCell(a.cellId!))} className={cn(rowClass, "transition-colors hover:text-fg")}>
           {line}
         </button>
       ) : (
@@ -74,7 +76,7 @@ export function ActivityRow({ action: a, onGoToCell }: { action: AgentAction; on
       {a.detail?.kind === "proposal" && <ProposalCard proposal={a.detail} />}
       {a.detail?.kind === "delete_data" && <DeleteDataCard name={a.detail.name} size={a.detail.size} />}
       {open && a.detail && a.detail.kind !== "proposal" && a.detail.kind !== "delete_data" && (
-        <div className="mb-2 ml-6 mt-1 space-y-1.5">
+        <div className="mb-2 mt-1 space-y-1.5">
           <DetailView detail={a.detail} />
           {a.cellId && (
             <button type="button" onClick={() => onGoToCell(a.cellId!)} className="text-xs text-muted underline underline-offset-4 transition-colors hover:text-fg">
@@ -148,7 +150,7 @@ function AskCard({ label, icon, title, aside, children, actions }: { label: stri
   );
 }
 
-const BUTTON = "inline-flex h-8 items-center gap-1.5 rounded-md px-3 text-xs font-medium transition-colors disabled:opacity-60";
+const BUTTON = "relative inline-flex h-8 items-center gap-1.5 rounded-md px-3 text-xs font-medium transition-colors disabled:opacity-60";
 
 /** How a failed tap says so, next to its button. */
 function TapFailed({ children }: { children: React.ReactNode }) {
@@ -243,6 +245,7 @@ export function DeleteDataCard({ name, size }: { name: string; size: number }) {
       actions={
         <>
           <button
+            data-charge
             type="button"
             disabled={state === "working"}
             onClick={async () => {
@@ -311,7 +314,7 @@ export function PlanList({ plan, working = false }: { plan: AgentPlan; working?:
         return (
           <li key={i} className="flex items-start gap-2.5 text-sm">
             <span aria-hidden className="mt-[3px] flex size-4 shrink-0 items-center justify-center">
-              {done ? <IconCheck className="size-3.5 text-ok" /> : now ? <Arc className="size-3.5" /> : <Mark worked={null} className="text-faint" />}
+              {done ? <Mark worked className="text-ok" /> : now ? <Arc className="size-3.5" /> : <Mark worked={null} className="text-faint" />}
             </span>
             <span className={cn("leading-relaxed", done ? "text-muted" : now ? "text-fg" : "text-muted")}>
               <span className="sr-only">{done ? "Done: " : now ? "Doing: " : "To do: "}</span>
@@ -324,12 +327,16 @@ export function PlanList({ plan, working = false }: { plan: AgentPlan; working?:
   );
 }
 
-/** What it says while it works (its plan, what it's doing): Markdown, quieter than the answer. */
-/** What it said and what it did, in the order it happened. */
+/** What it said and what it did, in the order it happened, down one line. */
 export function Told({ narration, actions, onGoToCell }: { narration: readonly string[]; actions: readonly AgentAction[]; onGoToCell: (id: string) => void }) {
-  return inOrder(narration, actions).map((x, i) => (typeof x === "string" ? <Narration key={i} text={x} /> : <ActivityList key={i} actions={x} onGoToCell={onGoToCell} />));
+  return (
+    <Conductor className="space-y-3 pl-6" trunk={6}>
+      {inOrder(narration, actions).map((x, i) => (typeof x === "string" ? <Narration key={i} text={x} /> : <ActivityList key={i} actions={x} onGoToCell={onGoToCell} />))}
+    </Conductor>
+  );
 }
 
+/** What it says while it works: Markdown, quieter than the answer. */
 export function Narration({ text }: { text: string }) {
   return (
     <div className="break-words text-sm leading-relaxed text-muted [&_.prose-notes]:text-muted">
@@ -352,7 +359,7 @@ export function Actions({ children }: { children: React.ReactNode }) {
 
 export function IconAction({ label, onClick, disabled, children }: { label: string; onClick: () => void; disabled?: boolean; children: React.ReactNode }) {
   return (
-    <button type="button" onClick={onClick} disabled={disabled} aria-label={label} title={label} className="flex size-9 items-center justify-center rounded-lg text-muted transition-colors hover:bg-tint hover:text-fg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-fg/40 disabled:pointer-events-none disabled:opacity-40">
+    <button type="button" onClick={onClick} disabled={disabled} aria-label={label} title={label} data-charge className="relative flex size-9 items-center justify-center rounded-lg text-muted transition-colors hover:bg-tint hover:text-fg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-fg/40 disabled:pointer-events-none disabled:opacity-40">
       {children}
     </button>
   );
@@ -375,8 +382,9 @@ export function RoundButton({ label, onClick, disabled, tone = "primary", childr
       disabled={disabled}
       aria-label={label}
       title={label}
+      data-charge
       className={cn(
-        "flex size-9 shrink-0 items-center justify-center rounded-full transition-[background-color,transform,opacity] duration-150 active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-fg/40 disabled:opacity-30",
+        "relative flex size-9 shrink-0 items-center justify-center rounded-lg transition-[background-color,opacity] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-fg/40 disabled:opacity-30",
         tone === "primary" ? "bg-fg text-bg" : "bg-tint text-fg hover:bg-line",
       )}
     >
@@ -385,7 +393,7 @@ export function RoundButton({ label, onClick, disabled, tone = "primary", childr
   );
 }
 
-/** The box: grows with what you write; Enter sends (Shift+Enter for a new line; on a phone, the button); the microphone; one round button that sends, or stops. */
+/** The box: grows with what you write; Enter sends (Shift+Enter for a new line; on a phone, the button); the microphone; one button that sends, or stops. */
 export function Composer({ field, value, listening, onChange, onSend, working, onStop, mic }: {
   field: React.RefObject<HTMLTextAreaElement | null>;
   value: string;
@@ -469,7 +477,7 @@ export function workedLine(secs: number, actions: readonly AgentAction[]): strin
   return parts.join(" · ");
 }
 
-/** What it's doing right now, while it works: a breathing dot, the step in words, and the time so far. */
+/** What it's doing right now, while it works: the charge crossing (Arc), the step in words, and the time so far. */
 export function WorkingLine({ doing, secs }: { doing: string; secs: number }) {
   return (
     <div role="status" className="flex items-center gap-2.5 text-sm">
@@ -482,7 +490,7 @@ export function WorkingLine({ doing, secs }: { doing: string; secs: number }) {
 
 /**
  * Compact, collapsible chain-of-thought while the Assistant is working (like Claude):
- * stays as a single shimmering status row by default so it doesn't occupy the whole screen,
+ * stays as a single status row by default so it doesn't occupy the whole screen,
  * while interactive cards meant for the user (proposals, delete asks) stay visible outside.
  */
 export function WorkingThoughts({
@@ -530,7 +538,7 @@ export function WorkingThoughts({
         <WorkingLine doing={doing} secs={secs} />
       )}
       {open && hasDetails && (
-        <div className="max-h-[260px] space-y-3 overflow-y-auto border-l border-line pl-3 pr-1">
+        <div className="max-h-[260px] space-y-3 overflow-y-auto pr-1">
           {plan && <PlanList plan={plan} working />}
           <Told narration={narration} actions={steps} onGoToCell={onGoToCell} />
         </div>
@@ -578,7 +586,7 @@ export function Finished({ secs, narration, actions, plan, answer, failed, stopp
             <IconChevron className="size-3.5 transition-transform group-open:rotate-90" />
             {workedLine(secs, actions)}
           </summary>
-          <div className="mt-2 max-h-[320px] space-y-3 overflow-y-auto border-l border-line pl-3 pr-1">
+          <div className="mt-2 max-h-[320px] space-y-3 overflow-y-auto pr-1">
             {plan && <PlanList plan={plan} />}
             <Told narration={narration} actions={actions} onGoToCell={onGoToCell} />
           </div>

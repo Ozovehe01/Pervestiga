@@ -195,7 +195,7 @@ export function Terminal({ machine, busy }: { machine: Machine; busy: boolean })
             />
           </label>
           {last && !input && <CopyAction text={`$ ${last.command}\n${plainOutput(last.text)}`} label="Copy the last output" />}
-          <button type="submit" aria-label="Run" disabled={!input.trim() || !!sending} className="grid size-10 shrink-0 place-items-center rounded-full bg-fg text-bg transition-opacity disabled:opacity-30">
+          <button type="submit" aria-label="Run" disabled={!input.trim() || !!sending} data-charge className="relative grid size-10 shrink-0 place-items-center rounded-lg bg-fg text-bg transition-opacity disabled:opacity-30">
             <IconSend className="size-4" />
           </button>
         </form>

@@ -635,11 +635,11 @@ export function AssistantPanel({ noteId, memoryHref = null, open, onClose, lates
           <div aria-live="polite" hidden={view !== "chat"} className={cn("min-h-0 flex-1 overflow-y-auto px-4 [overscroll-behavior:contain]", view !== "chat" && "hidden")}>
             {empty && (
               <section aria-label="Start" className="flex min-h-full flex-col justify-center py-8">
-                <p className="text-[22px] font-medium leading-snug tracking-[-0.01em] text-fg">What should we do with this note?</p>
+                <p className="mighty text-[28px] leading-[1.05] text-fg">What should we do with this note?</p>
                 <p className="mt-2 text-sm leading-relaxed text-muted">Ask a question, or say what to do. Undo puts everything back.</p>
-                <div className="mt-6 flex flex-wrap gap-2">
+                <div className="mt-7 divide-y divide-line border-y border-line">
                   {starters.map(({ label, request }) => (
-                    <button key={label} type="button" onClick={() => void send(request)} className="min-h-10 rounded-lg bg-raise px-3.5 text-left text-sm text-fg transition-colors hover:bg-tint focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-fg/40">
+                    <button key={label} type="button" onClick={() => void send(request)} data-charge className="relative flex min-h-12 w-full items-center py-2 text-left text-sm text-fg transition-colors hover:bg-tint/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-fg/40">
                       {label}
                     </button>
                   ))}
@@ -679,7 +679,7 @@ export function AssistantPanel({ noteId, memoryHref = null, open, onClose, lates
             {!empty && !working && !pending && recent.length > 0 && (
               <div aria-label="Follow up on your last run" className="-mx-4 mb-2 flex gap-2 overflow-x-auto px-4 [scrollbar-width:none]">
                 {recent.map((f) => (
-                  <button key={f.label} type="button" onClick={() => void send(f.request)} className="min-h-9 shrink-0 rounded-lg bg-raise px-3.5 text-sm text-fg transition-colors hover:bg-tint">
+                  <button key={f.label} type="button" onClick={() => void send(f.request)} data-charge className="relative min-h-9 shrink-0 rounded-lg border border-line px-3.5 text-sm text-fg transition-colors hover:border-faint hover:bg-tint">
                     {f.label}
                   </button>
                 ))}
@@ -893,11 +893,11 @@ function ChatModel({ used }: { used: { used: number; perDay: number } | null }) 
     };
   }, [open]);
   return (
-    <div className="flex items-center justify-center gap-1.5 px-2 pt-2 text-xs text-faint">
-      <div ref={ref} className="relative">
+    <div className="relative flex items-center justify-center gap-1.5 px-2 pt-2 text-xs text-faint">
+      <div ref={ref}>
         <ModelTrigger name={model ? AI_MODEL_NAMES[model] : ""} open={open} onClick={() => setOpen((o) => !o)} />
         {open && (
-          <div role="menu" aria-label="Model" className="absolute bottom-full left-1/2 z-30 mb-2 w-64 -translate-x-1/2 overflow-hidden rounded-lg border border-line bg-bg p-1 text-left shadow-[0_8px_30px_rgb(0_0_0/0.35)]">
+          <div role="menu" aria-label="Model" className="absolute inset-x-0 bottom-full z-30 mx-auto mb-2 w-64 overflow-hidden rounded-lg border border-line bg-bg p-1 text-left shadow-[0_8px_30px_rgb(0_0_0/0.35)]">
             {MODELS.map((m) => (
               <button
                 key={m}
