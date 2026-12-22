@@ -374,8 +374,8 @@ export async function updateCell(cell: Pick<Cell, "id" | "note_id">, patch: Cell
   await globalMutate(keys.cells(cell.note_id), (list: Cell[] | undefined) => list?.map((s) => (s.id === cell.id ? ({ ...s, ...fields, updated_at: nowIso() } as Cell) : s)), { revalidate: false });
 }
 
-/** Saves a cell's "Note before run" / "Note after run" (the user's text; nothing else writes it). */
-export function saveCellNotes(cell: Pick<Cell, "id" | "note_id">, notes: Pick<Cell, "note_before" | "note_after">): Promise<void> {
+/** Saves a cell's "Note before run" / "Note after run" (typed by the user, or the Assistant's write_cell_note). */
+export function saveCellNotes(cell: Pick<Cell, "id" | "note_id">, notes: Partial<Pick<Cell, "note_before" | "note_after">>): Promise<void> {
   return updateCell(cell, notes);
 }
 

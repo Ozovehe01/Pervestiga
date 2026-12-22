@@ -15,6 +15,7 @@ import { CellNoteText, NOTE_META_ROW_CLASS, NOTE_TITLE_CLASS, RenderedBody, CELL
 import { RunOutput } from "../outputs/run-output";
 import { RunOutputs } from "../outputs/run-outputs";
 import { CellHeader } from "../code/cell-header";
+import { CopyCode } from "../code/copy-code";
 import { StaticCode } from "../code/static-code";
 
 // Cell notes are optional so a note without them (the landing's sample) needs no empty fields.
@@ -66,7 +67,7 @@ function CellView({ cell, index, outputs, showCode }: { cell: PreviewCell; index
         <CellNoteText side="before" value={cell.note_before ?? ""} filename={cell.filename} index={index} />
       </div>
       <div data-part="code">
-        <CellHeader filename={cell.filename} language={<span className="-ml-1 px-1">{label}</span>} />
+        <CellHeader filename={cell.filename} language={<span className="-ml-1 px-1">{label}</span>} actions={showCode && cell.content.trim() ? <CopyCode code={cell.content} name={cell.filename.trim() || `Code ${index + 1}`} /> : undefined} />
         {showCode ? (
           <FoldedCode code={cell.content}>
             <StaticCode code={cell.content} language={cell.language} label={`Code ${index + 1}`} />

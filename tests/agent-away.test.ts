@@ -89,6 +89,14 @@ describe("the Assistant goes on after the page is left", () => {
     expect(w.job()).toBeUndefined();
   });
 
+  it("writes its cell's notes in the saved cell", async () => {
+    const note = (side: "before" | "after", text: string) => ({ tool: "write_cell_note" as const, cell: 1, side, text });
+    const w = world([{ ...add, calls: [add.calls[0]!, note("before", "Prints one."), ...add.calls.slice(1)] }, { ...add, calls: [note("after", "It printed 1.")] }, end]);
+    expect(await w.go()).toBe("ended");
+    expect(w.asked).toHaveLength(3);
+    expect(w.db.tables.cells![0]).toMatchObject({ note_before: "Prints one.", note_after: "It printed 1." });
+  });
+
   it("passes itself on before its time is up, and the next one goes on with the same run, not another", async () => {
     // The run takes longer than one function lives.
     const w = world([add, end], { runMs: 400_000 });
@@ -96,7 +104,10 @@ describe("the Assistant goes on after the page is left", () => {
     expect(w.passed).toEqual([HOLDER]);
     expect(w.db.tables.assistant_turns).toHaveLength(0);
     expect((w.job()!.state as JobState).passes).toBe(1);
+    // The run took most of this one's time too: the cell's missing notes are asked for, once, by the next.
+    expect(await w.go()).toBe("pass");
     expect(await w.go()).toBe("ended");
+    expect(w.asked.filter((a) => JSON.stringify(a).includes("Before you finish: cell 1"))).toHaveLength(1);
     expect(w.calls.filter((c) => c === "POST /api/runs")).toHaveLength(1);
     expect(w.db.tables.cells).toHaveLength(1);
     expect(w.db.tables.cells![0]!.last_run).toMatchObject({ outcome: "ok" });

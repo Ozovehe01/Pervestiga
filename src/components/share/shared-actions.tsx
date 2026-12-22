@@ -45,15 +45,10 @@ export function SharedActions({
   async function copyToMine() {
     setCopying(true);
     setNotice(null);
-    try {
-      const res = await fetch("/api/share/copy", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ token }) });
-      const data = (await res.json().catch(() => ({}))) as { id?: string; error?: string };
-      if (!res.ok || !data.id) throw Object.assign(new Error(data.error ?? `copy answered ${res.status}`), { status: res.status, code: "notice", friendly: data.error });
-      router.push(notePath(data.id));
-    } catch (e) {
-      setNotice({ text: (e as { friendly?: string }).friendly ?? userMessage(e, "copy_note"), tone: "error" });
-      setCopying(false);
-    }
+    const made = await copyNote({ token });
+    if ("id" in made) return router.push(notePath(made.id));
+    setNotice({ text: made.error, tone: "error" });
+    setCopying(false);
   }
 
   async function share() {
@@ -118,6 +113,42 @@ export function SharedActions({
         </div>
       )}
     </>
+  );
+}
+
+/** Asks for a copy in the user's own account: a shared note by its link, or the sample note. */
+async function copyNote(what: { token: string } | { example: true }): Promise<{ id: string } | { error: string; signedOut: boolean }> {
+  try {
+    const res = await fetch("/api/share/copy", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(what) });
+    const data = (await res.json().catch(() => ({}))) as { id?: string; error?: string };
+    if (res.ok && data.id) return { id: data.id };
+    return { error: data.error ?? userMessage({ status: res.status }, "copy_note"), signedOut: res.status === 401 };
+  } catch (e) {
+    return { error: userMessage(e, "copy_note"), signedOut: false };
+  }
+}
+
+/** The sample note's copy (/example): signed out, it goes through sign-in and comes back. */
+export function CopyExample() {
+  const router = useRouter();
+  const [copying, setCopying] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  async function copy() {
+    setCopying(true);
+    setError(null);
+    const made = await copyNote({ example: true });
+    if ("id" in made) return router.push(notePath(made.id));
+    if (made.signedOut) return router.push(`/login?next=${encodeURIComponent("/example")}`);
+    setError(made.error);
+    setCopying(false);
+  }
+  return (
+    <div>
+      <Button variant="soft" size="sm" onClick={() => void copy()} loading={copying} className="h-10 px-3.5">
+        {copying ? "Copying…" : "Copy to my Pervestiga"}
+      </Button>
+      {error && <Notice compact className="mt-2" onDismiss={() => setError(null)}>{error}</Notice>}
+    </div>
   );
 }
 

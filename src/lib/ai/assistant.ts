@@ -346,6 +346,8 @@ export const agentChanges = z.object({
   added: z.array(z.string().max(80)).max(60),
   changed: z.array(z.object({ id: z.string().max(80), code: z.string() })).max(60),
   note: z.array(z.object({ wrote: z.string(), replaced: z.string().optional() })).max(60),
+  /** What it wrote in cells' notes ("Note before run" / "Note after run"). */
+  cellNotes: z.array(z.object({ id: z.string().max(80), side: z.enum(["before", "after"]), wrote: z.string() })).max(120).optional(),
   /** Files it changed on the user's phone (the Android app): undone there, where the originals are; kept here untouched. */
   files: z.array(z.object({ path: z.string().max(1_000), original: z.string().max(80).optional(), wrote: z.string().max(80) })).max(600).optional(),
 });

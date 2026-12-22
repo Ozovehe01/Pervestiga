@@ -137,6 +137,7 @@ export function AssistantPanel({ noteId, memoryHref = null, open, onClose, lates
     others: { find: (q, from) => note.current.others?.find(q, from) ?? Promise.resolve([]), open: (id) => note.current.others?.open(id) ?? Promise.resolve(null) },
     remove: (id) => note.current.remove(id),
     setBody: (t) => note.current.setBody(t),
+    setCellNote: (id, side, t) => note.current.setCellNote?.(id, side, t) ?? Promise.reject(new Error("this cell’s notes can’t be written here")),
     data: { list: () => listDatasets(), save: (url, name) => addDatasetFromUrl(url, name), find: (q) => findDatasetsForAgent(q) },
     papers: (q, since) => findPapers(q, since),
     models: modelLab,
@@ -768,7 +769,7 @@ function RunReply({ run, onUndo, onRetry, onDelete, onGoToCell }: { run: Run; on
       answer={s.status === "done" ? (said.at(-1) ?? "") : ""}
       failed={s.status === "failed" ? { message: s.message, offer: s.offer, onRetry } : undefined}
       stopped={s.status === "stopped"}
-      canUndo={run.undo.added.length + run.undo.changed.length + run.undo.note.length > 0}
+      canUndo={hasChanges(run.undo)}
       undone={run.undone}
       onUndo={onUndo}
       onDelete={onDelete}

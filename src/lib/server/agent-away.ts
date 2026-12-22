@@ -240,6 +240,7 @@ function savedNote(deps: AwayDeps, noteId: string, stop: AbortSignal, sleep: Non
       ok(await db.from("cells").update({ content: code }).eq("id", id).select("id"));
     },
     setBody: async (text) => void ok(await db.from("notes").update({ notes: text }).eq("id", noteId).select("id")),
+    setCellNote: async (id, side, text) => void ok(await db.from("cells").update(side === "before" ? { note_before: text } : { note_after: text }).eq("id", id).select("id")),
     remove: async (id) => {
       const cell = (await cellsNow()).find((c) => c.id === id);
       if (!cell) return;

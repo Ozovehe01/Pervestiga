@@ -11,6 +11,7 @@ import {
   endPosition,
   deleteNote,
   deleteNotesForever,
+  saveCellNotes,
   deleteCell,
   restoreNote,
   setPinned,
@@ -81,6 +82,8 @@ export function NoteView({ id: routeId }: { id: string }) {
     if (m?.[1] && m[1] !== routeId) setId(decodeURIComponent(m[1]));
   }, [routeId]);
   const { data: note, error, isLoading } = useNote(id);
+  /** The note being deleted from this page (its id), until the page is left. */
+  const [leaving, setLeaving] = useState<string | null>(null);
   const { data: projects } = useProjects();
   const project = projects?.find((p) => p.id === note?.project_id);
   // Where this note sits, as the way back: the project (or All notes). On a phone, the arrow alone: the project is in the row under the title.
@@ -96,8 +99,10 @@ export function NoteView({ id: routeId }: { id: string }) {
       </Column>
     );
   }
-  if (note.deleted_at) return <DeletedNote note={note} back={back} />;
-  return <Editor note={note} back={back} />;
+  // A note deleted from this very page keeps showing as it was until the page has left it: without
+  // this, the deleted note's Restore and Delete now flashed up for an instant on the way out.
+  if (note.deleted_at && leaving !== note.id) return <DeletedNote note={note} back={back} />;
+  return <Editor note={note} back={back} onLeaving={(on) => setLeaving(on ? note.id : null)} />;
 }
 
 /** A note in Recently Deleted, opened by its address: not editable; Restore or Delete now. */
@@ -143,7 +148,7 @@ function DeletedNote({ note, back }: { note: Note; back: React.ReactNode }) {
   );
 }
 
-function Editor({ note, back }: { note: Note; back: React.ReactNode }) {
+function Editor({ note, back, onLeaving }: { note: Note; back: React.ReactNode; onLeaving: (on: boolean) => void }) {
   const router = useRouter();
   const { flushAll } = useSaveStatus();
   const [title, setTitle] = useState(note.title);
@@ -315,6 +320,14 @@ function Editor({ note, back }: { note: Note; back: React.ReactNode }) {
       await updateNote(note.id, { notes: text });
       took({ notes: text });
     },
+    setCellNote: async (id, side, text) => {
+      // What the user is typing there is saved first, so it is never written over (useCellNotes takes in the new text).
+      await flushAll();
+      const cell = (await fetchCells(note.id))?.find((s) => s.id === id);
+      if (!cell) throw new Error("that cell is gone from the note");
+      setAgentAt({ id, doing: "writing" });
+      await saveCellNotes(cell, side === "before" ? { note_before: text } : { note_after: text });
+    },
     others: {
       find: (query, from) => findOtherNotes(query, from ?? { id: note.id, parent_id: note.parent_id, body: notesNow.current }),
       open: openOtherNote,
@@ -424,12 +437,25 @@ function Editor({ note, back }: { note: Note; back: React.ReactNode }) {
     assistantButton.current?.focus();
   }
 
-  // Deleting asks nothing: Undo shows for a few seconds, and the note waits 30 days in Recently
-  // Deleted, where it can be restored too.
+  // Delete asks first, in place, and the question stays until it is answered. After it, Undo shows for a
+  // few seconds, and the note waits 30 days in Recently Deleted, where it can be restored too.
+  const [asking, setAsking] = useState(false);
+  const [deleting, setDeleting] = useState(false);
+  const [deleteError, setDeleteError] = useState<string | null>(null);
   async function remove() {
-    await flushAll();
     const id = note.id;
-    await deleteNote(id);
+    setDeleting(true);
+    setDeleteError(null);
+    onLeaving(true);
+    try {
+      await flushAll();
+      await deleteNote(id);
+    } catch (e) {
+      onLeaving(false);
+      setDeleting(false);
+      setDeleteError(userMessage(e, "delete_note"));
+      return;
+    }
     offerUndo("Note moved to Recently deleted.", async () => {
       await restoreNote(id);
       router.push(notePath(id));
@@ -609,10 +635,18 @@ function Editor({ note, back }: { note: Note; back: React.ReactNode }) {
           <IconDownload className="size-4" />
           Export
         </TextButton>
-        <TextButton onClick={() => void remove()} className="hover:text-fail">
+        <TextButton onClick={() => setAsking(true)} aria-expanded={asking} className="hover:text-fail">
           <IconTrash className="size-4" />
           Delete
         </TextButton>
+        {asking && (
+          <div role="group" aria-label="Delete this note?" className="mt-2 flex basis-full flex-wrap items-center gap-x-5 text-sm">
+            <p className="basis-full text-fg sm:basis-auto">Delete this note? You can restore it for 30 days.</p>
+            <TextButton autoFocus onClick={() => void remove()} disabled={deleting} className="!text-fail">{deleting ? "Deleting…" : "Yes, delete"}</TextButton>
+            <TextButton onClick={() => setAsking(false)} disabled={deleting}>Cancel</TextButton>
+          </div>
+        )}
+        {deleteError && <Notice compact className="mt-2 basis-full" onDismiss={() => setDeleteError(null)}>{deleteError}</Notice>}
       </section>
       <ExportNoteDialog ref={exportDialog} read={readForExport} />
       <ShareSheet ref={shareSheet} noteId={note.id} title={displayTitle(title)} />
@@ -624,7 +658,6 @@ function Editor({ note, back }: { note: Note; back: React.ReactNode }) {
   );
 }
 
-/** One code cell with its "Note before run" above and "Note after run" below its output. */
 /** A note opened from a search result at a cell (#cell-<id>): goes to it once the cells are shown. */
 function useCellFromAddress(ready: boolean) {
   useEffect(() => {
@@ -704,6 +737,7 @@ function CellsBar({
   );
 }
 
+/** One code cell with its "Note before run" above and "Note after run" below its output. */
 function CodeCell({ cell, index, outcome, notes, selfId, preview, onControls }: { cell: Cell; index: number; outcome: Outcome | null; notes: readonly NoteIndexItem[]; selfId: string; preview: boolean; onControls: (id: string, c: CellControls | null) => void }) {
   const cellNotes = useCellNotes(cell);
   const shared = { filename: cell.filename, index, notes, selfId, preview };

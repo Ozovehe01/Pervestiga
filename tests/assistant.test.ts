@@ -180,8 +180,8 @@ describe("answers", () => {
   });
 });
 
-describe("the assistant changes the note only through the agent, and never cell notes or the outcome", () => {
-  it("the panel and the agent's logic and route touch no cell notes or outcome, and the database only for the conversation", () => {
+describe("the assistant changes the note only through the agent, and never the outcome", () => {
+  it("the panel and the agent's logic and route write no cell or outcome themselves (cell notes go through setCellNote), and the database only for the conversation", () => {
     for (const file of ["components/notes/assistant-panel.tsx", "lib/ai/agent.ts", "app/api/agent/route.ts", "lib/server/llm.ts"]) {
       const code = src(file).replace(/^\s*\/\/.*$/gm, "");
       expect(code, file).not.toMatch(/updateNote|updateCell|saveCellNotes|saveLastRun|createCells|note_before\s*:|note_after\s*:|outcome:\s*["{]|\.from\(|lib\/run\/runner|runInBrowser/);

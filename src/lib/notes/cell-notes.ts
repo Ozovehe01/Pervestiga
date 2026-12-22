@@ -1,5 +1,5 @@
 // Cell notes: per code cell, a "Note before run" (directly above the cell) and a "Note after run"
-// (directly below its run output). Markdown, written only by the user, edited with the same live
+// (directly below its run output). Markdown, written by the user or the Assistant, edited with the same live
 // editor as the note body; stored in cells.note_before / cells.note_after
 // (supabase/migrations/20261106200000_cell_notes.sql), where their [[links]] count for backlinks,
 // the map and search like the body's. Cases shared with Android: tests/fixtures/cell-notes.ts.

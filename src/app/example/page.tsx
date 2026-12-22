@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { NotePreview } from "@/components/notes/note-preview";
 import { SampleNoteTag } from "@/components/notes/note-parts";
+import { CopyExample } from "@/components/share/shared-actions";
 import { SiteFooter } from "@/components/app/site-footer";
 import { ButtonLink, Logo, TextLink } from "@/components/ui";
 import { sampleOutputPath } from "@/lib/web/paths";
@@ -27,6 +28,9 @@ export default function ExampleNote() {
           <SampleNoteTag />
           A real run{ran ? ` · ${new Date(ran).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" })}` : ""}
         </p>
+        <div className="mt-4">
+          <CopyExample />
+        </div>
         <div className="mt-6">
           <NotePreview note={SAMPLE_NOTE} cells={SAMPLE_CELLS} outputs={OUTPUTS} />
         </div>

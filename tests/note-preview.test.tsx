@@ -98,11 +98,12 @@ describe("landing note preview", () => {
     expect(html).toContain("whitespace-pre ");
   });
 
-  it("has nothing editable and no actions (only the fold toggles)", () => {
+  it("has nothing editable and no actions but Copy and the fold toggle on each cell", () => {
     expect(html).not.toMatch(/<(textarea|input|select)\b/);
-    expect(html.match(/<button\b/g)).toHaveLength(SAMPLE_CELLS.length);
+    expect(html.match(/<button\b/g)).toHaveLength(SAMPLE_CELLS.length * 2);
+    for (const c of SAMPLE_CELLS) expect(html).toContain(`aria-label="Copy the code of ${c.filename}"`);
     expect(html).not.toMatch(/contenteditable/i);
-    expect(html).not.toMatch(/>(Run|Stop|Copy|Clear|Remove|Download run)</);
+    expect(html).not.toMatch(/>(Run|Stop|Clear|Remove|Download run)</);
   });
 
   it("uses the note screen's own pieces (no second copy of the markup)", () => {

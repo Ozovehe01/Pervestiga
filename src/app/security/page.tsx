@@ -38,7 +38,7 @@ export default function SecurityPage() {
           <p>That text goes to our AI provider, currently Anthropic, which doesn&apos;t train on it. You need no AI account of your own.</p>
         </Topic>
         <Topic title="What the AI can change">
-          <p>When you ask for work, the assistant adds, changes and runs code cells in that note, as you would. It edits the note&apos;s text only when asked, and never touches cell notes or the outcome.</p>
+          <p>When you ask for work, the assistant adds, changes and runs code cells in that note, as you would. It writes a short note before and after each cell it adds, edits the note&apos;s text only when asked, never writes over your own words in a cell&apos;s notes, and never touches the outcome.</p>
           <p>New work starts only after you approve a plan. The server refuses any run past that plan&apos;s compute budget. Stop halts it, Undo reverses everything, and other notes change only when you tap Apply.</p>
           <p>It can&apos;t start runs on your own Hugging Face account. The server refuses them.</p>
         </Topic>

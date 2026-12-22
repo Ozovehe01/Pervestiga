@@ -23,8 +23,16 @@ describe("Undo after deleting a note", () => {
 
   it("is offered by the note's Delete (which restores and reopens the note) and shown in the app frame", () => {
     const view = read("components/notes/note-view.tsx");
-    expect(view).toMatch(/await deleteNote\(id\);\s*offerUndo\("Note moved to Recently deleted\.", async \(\) => \{\s*await restoreNote\(id\);\s*router\.push\(notePath\(id\)\);/);
+    expect(view).toMatch(/await deleteNote\(id\);\s*\} catch \(e\) \{[\s\S]{0,260}?return;\s*\}\s*offerUndo\("Note moved to Recently deleted\.", async \(\) => \{\s*await restoreNote\(id\);\s*router\.push\(notePath\(id\)\);/);
     expect(read("components/app/app-shell.tsx")).toContain("<UndoToast />");
+  });
+
+  it("Delete asks first, and the deleted note's Restore / Delete now never flash up on the way out", () => {
+    const view = read("components/notes/note-view.tsx");
+    expect(view).toContain("onClick={() => setAsking(true)}");
+    expect(view.match(/onClick=\{\(\) => void remove\(\)\}/g)).toHaveLength(1);
+    expect(view).toContain("if (note.deleted_at && leaving !== note.id) return <DeletedNote");
+    expect(view.indexOf("onLeaving(true)")).toBeLessThan(view.indexOf("await deleteNote(id)"));
   });
 });
 

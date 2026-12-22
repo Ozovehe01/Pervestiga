@@ -7,7 +7,8 @@
 // errors, no invented numbers. Each step is one request to Claude through /api/agent, which answers
 // with native tool calls (AGENT_TOOLS; older apps' JSON replies are still read). The server proposes
 // new work before it starts and holds back changes the user didn't ask for (lib/ai/proposal.ts).
-// Everything it changes can be undone in one tap; it never touches cell notes or the outcome.
+// Everything it changes can be undone in one tap. It writes its cells' "Note before run" and "Note after
+// run" (write_cell_note), never over the user's own words, and never touches the outcome.
 //
 // No network or React here: the loop (runAgent) is given the note's cells and the step request as
 // functions, so it is tested with fakes and shared by the Assistant panel.
@@ -17,6 +18,7 @@ import { ASK_RULE, ASK_TOOL_DESCRIPTION, askBlock, readAsk, withoutAsk } from ".
 import { AGENT_LIMITS, ASSISTANT_LIMITS, GPU_RUNS } from "../../config/app";
 import { DEFAULT_LANGUAGE, isLanguageId, languageConfig, type LanguageId } from "../code/languages";
 import type { Cell } from "../notes/schemas";
+import { CELL_NOTE_LABELS, type CellNoteSide } from "../notes/cell-notes";
 import { firstObject, readJsonReply } from "./fix";
 import { codeHash } from "../run/last-run";
 import type { ChatMessage } from "../server/llm-types";
@@ -77,6 +79,8 @@ const phoneCalls = (maxText: number) =>
     z.object({ tool: z.literal("copy_to_data"), path: phonePath.min(1) }),
     z.object({ tool: z.literal("connect_folder"), why: z.string().trim().max(300).default("") }),
   ] as const;
+/** A cell's "Note before run" or "Note after run" (CELL_NOTE_TOOLS): made by an app that says it can (agentRequest.cellNotes). */
+const cellNoteCall = z.object({ tool: z.literal("write_cell_note"), cell: cellNumber, side: z.enum(["before", "after"]), text: z.string().trim().min(1).max(4_000) });
 /** Paper search (PAPER_TOOLS): made by an app that says it can (agentRequest.papers), so an older one isn't asked to. */
 const paperCall = z.object({ tool: z.literal("find_papers"), query: z.string().trim().min(1).max(200), since: z.number().int().min(1800).max(2100).optional().catch(undefined) });
 const agentCall = z.discriminatedUnion("tool", [
@@ -90,6 +94,7 @@ const agentCall = z.discriminatedUnion("tool", [
   z.object({ tool: z.literal("run_cell"), cell: cellNumber, where: runWhere, minutes: runMinutes }),
   z.object({ tool: z.literal("try_code"), language: z.string().max(40), code, where: runWhere }),
   z.object({ tool: z.literal("delete_cell"), cell: cellNumber }),
+  cellNoteCall,
   z.object({ tool: z.literal("write_note"), after: z.string().max(400).default(""), text: noteText }),
   z.object({ tool: z.literal("replace_note"), find: z.string().min(1).max(AGENT_LIMITS.maxCodeChars), replace: noteText.default("") }),
 ]);
@@ -115,6 +120,7 @@ const agentStep = z.object({
         z.object({ tool: z.literal("run_cell"), cell: cellNumber, where: runWhere, minutes: runMinutes }),
         z.object({ tool: z.literal("try_code"), language: z.string().max(40), code: z.string().max(AGENT_LIMITS.maxHistoryCodeChars), where: runWhere }),
         z.object({ tool: z.literal("delete_cell"), cell: cellNumber }),
+        cellNoteCall,
         z.object({ tool: z.literal("write_note"), after: z.string().max(400), text: z.string().max(AGENT_LIMITS.maxHistoryCodeChars) }),
         z.object({ tool: z.literal("replace_note"), find: z.string().max(AGENT_LIMITS.maxHistoryCodeChars), replace: z.string().max(AGENT_LIMITS.maxHistoryCodeChars) }),
       ]),
@@ -201,6 +207,8 @@ export const agentRequest = z
     phone: z.object({ folders: z.array(z.object({ name: z.string().max(200), canEdit: z.boolean() })).max(30) }).optional(),
     /** This app can make find_papers. Old apps leave it out and keep to web_search. */
     papers: z.boolean().optional(),
+    /** This app can make write_cell_note. Old apps leave it out and aren't asked to. */
+    cellNotes: z.boolean().optional(),
     title: z.string().max(200),
     note: z.string().max(ASSISTANT_LIMITS.maxContextChars, TOO_LONG),
     steps: z.array(agentStep).max(AGENT_LIMITS.steps),
@@ -370,7 +378,7 @@ export function agentRules(language: string): string {
     "After a run, read its output before going on. Don't run a cell again without changing it, unless asked. When a run fails, first say in one line what caused it, from the error and the code, and why your fix addresses that cause (for a library call, read the installed API with try_code first); then fix it. Never patch the symptom (a try/except, a skipped row, a smaller test) to make an error go away. If the same error comes back twice, stop and say what's wrong. Build on what holds up, never start over: fix the cell that's wrong and keep the rest; a model, dataset or result an earlier cell made and saved is loaded from /lab in a new cell rather than made again.",
     "Each step's results end with a Status line: the step you're on, and the user's AI requests and GPU runs left today. Plan the work to fit them, and when they are short, finish what matters most and say what is left.",
     libraryGuide(language),
-    "Writing in the note's text: when asked to write, add or fill in something (a result, a summary, a method), use write_note under the line it belongs to, or replace_note to fill a placeholder or change what's there. Never add a second copy of something the note already has: change it instead. To take back text you wrote, use replace_note with an empty replace. Say in message what you changed and where. You never change cell notes or the outcome.",
+    "Writing in the note's text: when asked to write, add or fill in something (a result, a summary, a method), use write_note under the line it belongs to, or replace_note to fill a placeholder or change what's there. Never add a second copy of something the note already has: change it instead. To take back text you wrote, use replace_note with an empty replace. Say in message what you changed and where. You never change the outcome.",
     `You have up to ${AGENT_LIMITS.callsPerStep} calls a step, and as many steps as the work needs. Make the calls that don't depend on each other in the same step (add a cell and run it; write in the note and run a cell); they are made in order, each done before the next starts.`,
     "Each reply is one short line saying what you're doing, with the tool calls that do it. Never say you will do something without making its call in the same reply: an announced action with no call is a failure. The app lists what you did in the note by itself, so don't list it or write \"Done in the note\".",
     "Only when the request is finished, and every cell you wrote or changed has run cleanly with its current code, call finish with your answer: what you did and what the results show, with the numbers, and plainly what is left undone, if anything. The user can undo everything you changed in one tap.",
@@ -469,7 +477,20 @@ export const PAPER_TOOLS = [
 ] as const;
 
 /** The tools for a request: the phone's files and paper search too when its app has them. */
-export const toolsFor = (input: { phone?: PhoneFolders; papers?: boolean }) => [...AGENT_TOOLS, ...(input.papers ? PAPER_TOOLS : []), ...(input.phone ? PHONE_TOOLS : [])];
+/** The notes around a cell, offered to an app that can write them (agentRequest.cellNotes). */
+const CELL_NOTE_TOOLS = [
+  tool("write_cell_note", "Writes a cell's Note before run (shown above its code) or Note after run (shown below its output). Every cell you add gets both: before, in the same reply that adds the cell and before run_cell; after, once you've read what the run gave. Text the user wrote there is kept and yours goes under it; writing the same note again replaces only your own words.", {
+    cell: num("The cell's number"),
+    side: { type: "string", enum: ["before", "after"], description: "before: above the code. after: below the output" },
+    text: str("One to three short sentences of Markdown. before: what the cell does and why, and what you expect to see. after: what it showed, with the numbers, whether that was expected, and what it means for the next step"),
+  }, ["cell", "side", "text"]),
+];
+
+/** Said with the rules to an app that can write cell notes. */
+export const CELL_NOTES_RULE =
+  "Every cell has two notes the user reads around it: Note before run, above the code, and Note after run, below the output. They are the experiment's record, a required part of the work and not an extra: write both, with write_cell_note, for every cell you add. Before: in the same reply that adds the cell, ahead of run_cell, say what the cell does and why and what you expect, so it is a real prediction and not one written after seeing the result. After: once you have read the output, say what it showed with its numbers, whether it matched what you expected, and what follows. When you change and run such a cell again, bring its Note after run up to date. Plain words, one to three sentences, only what the note shows. If a cell has already run when you write its Note before run, say what it does and leave the prediction out. For the user's own cells, write these notes only when asked. Read them too: what the user wrote there is their expectation and their reading of the result.";
+
+export const toolsFor = (input: { phone?: PhoneFolders; papers?: boolean; cellNotes?: boolean }) => [...AGENT_TOOLS, ...(input.cellNotes ? CELL_NOTE_TOOLS : []), ...(input.papers ? PAPER_TOOLS : []), ...(input.phone ? PHONE_TOOLS : [])];
 
 /** The results of a step's calls, as the model reads them in the next. */
 function resultsText(results: readonly string[]): string {
@@ -492,9 +513,9 @@ function historyTurns(history: AssistantHistory) {
 }
 
 /** Chat messages for one step: the rules, the conversation so far, the request, each earlier step and its results, then the note as it is now. */
-export function agentMessages({ request, language, title, note, steps, history = NO_HISTORY, phone }: z.output<typeof agentRequest>): ChatMessage[] {
+export function agentMessages({ request, language, title, note, steps, history = NO_HISTORY, phone, cellNotes }: z.output<typeof agentRequest>): ChatMessage[] {
   const now = `${earlierBlock(history.summary)}${noteBlock(title, note)}\n\nCode language for this note: ${languageConfig(language).label}`;
-  const out: ChatMessage[] = [{ role: "system", content: [agentRules(language), phoneRule(phone)].filter(Boolean).join("\n\n") }, ...historyTurns(history), { role: "user", content: `Request: ${request}` }];
+  const out: ChatMessage[] = [{ role: "system", content: [agentRules(language), cellNotes ? CELL_NOTES_RULE : "", phoneRule(phone)].filter(Boolean).join("\n\n") }, ...historyTurns(history), { role: "user", content: `Request: ${request}` }];
   steps.forEach((s, i) => {
     const plan = s.plan ? `\n[Plan: ${s.plan.join("; ")}]` : "";
     if (s.calls.length) {
@@ -737,15 +758,16 @@ export function keptChanges(undo: AgentUndo): AgentChanges {
     added: [...undo.added],
     changed: undo.changed.map((c) => ({ id: c.id, code: c.code })),
     note: undo.note.map((e) => ({ wrote: e.wrote, ...(e.replaced !== undefined ? { replaced: e.replaced } : {}) })),
+    ...(undo.cellNotes?.length ? { cellNotes: undo.cellNotes.map((e) => ({ ...e })) } : {}),
   };
 }
 
 /** Undo from what was kept with the turn: text changes are taken back by what was written (the whole text before isn't kept). */
 export function undoFromKept(c: AgentChanges): AgentUndo {
-  return { added: [...c.added], changed: c.changed.map((x) => ({ ...x })), note: c.note.map((e) => ({ before: "\u0000", after: "\u0000", wrote: e.wrote, replaced: e.replaced })) };
+  return { added: [...c.added], changed: c.changed.map((x) => ({ ...x })), note: c.note.map((e) => ({ before: "\u0000", after: "\u0000", wrote: e.wrote, replaced: e.replaced })), ...(c.cellNotes?.length ? { cellNotes: c.cellNotes.map((e) => ({ ...e })) } : {}) };
 }
 
-export const hasChanges = (c: AgentChanges | undefined) => !!c && c.added.length + c.changed.length + c.note.length > 0;
+export const hasChanges = (c: Pick<AgentChanges, "added" | "changed" | "note" | "cellNotes"> | undefined) => !!c && c.added.length + c.changed.length + c.note.length + (c.cellNotes?.length ?? 0) > 0;
 
 /** `# timeout:` (or `// timeout:`) in the code, in seconds: 600, 600s, 90m, 1.5h or 6h; null when none or unreadable. */
 export function timeoutLine(code: string): number | null {
@@ -853,6 +875,8 @@ export interface AgentNote {
   remove(id: string): Promise<void>;
   /** Replaces the note's text (write_note, replace_note, and Undo); saved like typing. */
   setBody(text: string): Promise<void>;
+  /** Replaces a cell's Note before run or Note after run (write_cell_note, and Undo); saved like typing. Absent where it can't. */
+  setCellNote?(id: string, side: CellNoteSide, text: string): Promise<void>;
   /**
    * The seer: has a vision model look at the pictures of the cell's last run that it hasn't described
    * yet and keeps what it says with that run. Best effort: resolves either way.
@@ -1124,6 +1148,8 @@ export interface AgentUndo {
   added: string[];
   changed: { id: string; code: string }[];
   note: NoteEdit[];
+  /** What it wrote in cells' notes (write_cell_note): taken out again by what was written, the user's own words kept. */
+  cellNotes?: { id: string; side: CellNoteSide; wrote: string }[];
 }
 
 /** One step's request: the body to send to /api/agent, answered by the reply. */
@@ -1210,6 +1236,8 @@ export async function runAgent(
   const sent: AgentStep[] = from ? [...from.sent] : [];
   let checks = from?.checks ?? 0;
   let nudges = from?.nudges ?? 0;
+  /** Whether its cells' missing notes were asked for (once a request). */
+  let askedNotes = from?.askedNotes ?? false;
   const loops = loopGuard(from?.loops);
   let plan: AgentPlan | undefined = from?.plan;
   /** Working steps since the plan was last set or ticked (planNudge). */
@@ -1240,7 +1268,7 @@ export async function runAgent(
   const checkpoint = (step: number, doneShown: readonly AgentDone[], inStep?: AgentMidStep) => {
     if (!opts.onCheckpoint) return;
     const keptLive = live && liveLanguage && jsonSize(live) <= LIVE.maxKeptChars ? { live: { transcript: [...live], language: liveLanguage, pending: pend } } : {};
-    opts.onCheckpoint({ step, sent: [...sent], shown: [...doneShown], checks, nudges, ...(plan ? { plan: { ...plan } } : {}), ...keptLive, ...(gpuOk ? { gpuOk } : {}), loops: loops.kept(), ...(reach?.refs.size ? { refs: [...reach.refs], asks: reach.budget.left } : {}), ...(untickedSteps ? { unticked: untickedSteps } : {}), ...(inStep ? { mid: inStep } : {}) });
+    opts.onCheckpoint({ step, sent: [...sent], shown: [...doneShown], checks, nudges, ...(askedNotes ? { askedNotes } : {}), ...(plan ? { plan: { ...plan } } : {}), ...keptLive, ...(gpuOk ? { gpuOk } : {}), loops: loops.kept(), ...(reach?.refs.size ? { refs: [...reach.refs], asks: reach.budget.left } : {}), ...(untickedSteps ? { unticked: untickedSteps } : {}), ...(inStep ? { mid: inStep } : {}) });
   };
   const report = (s: AgentState) => {
     const withPlan: AgentState = plan ? { ...s, plan: { ...plan } } : s;
@@ -1264,7 +1292,7 @@ export async function runAgent(
       const last = step === maxSteps - 1;
       // Its last step: it's told to finish, so it ends with an answer rather than a "go on".
       const steps = last ? [...recent.slice(-(AGENT_LIMITS.steps - 2)), sentStep({ message: "", calls: [], results: [LAST_STEP_RESULT] })] : recent;
-      const body: AgentRequest = { request, language, ...(note.id ? { noteId: note.id } : {}), ...(note.papers ? { papers: true } : {}), title: now.title, note: [graph, noteContext(now.body, agentCells(now.cells, own), room).text].filter(Boolean).join("\n\n"), steps, history };
+      const body: AgentRequest = { request, language, ...(note.id ? { noteId: note.id } : {}), ...(note.papers ? { papers: true } : {}), ...(note.setCellNote ? { cellNotes: true } : {}), title: now.title, note: [graph, noteContext(now.body, agentCells(now.cells, own), room).text].filter(Boolean).join("\n\n"), steps, history };
       if (live && !mid) {
         // Live: the system prompt stays the same for the whole request (a cell in another language changes nothing).
         liveLanguage ??= language;
@@ -1334,7 +1362,7 @@ export async function runAgent(
         // It stopped without calling finish. A plain answer to a question (nothing changed, nothing
         // wrong) is taken as it is; anything else, above all an announced action with no call (the
         // reported failure: "Running cell 2 again…" and then nothing), is sent back to be done.
-        const acted = undo.added.length + undo.changed.length + undo.note.length > 0 || sent.some((x) => x.calls.length > 0);
+        const acted = hasChanges(undo) || sent.some((x) => x.calls.length > 0);
         if (!reply.finished && (acted || problems.length || !reply.message) && nudges < AGENT_CHECKS.nudges) {
           nudges++;
           keep(sentStep({ message: reply.message, calls: [], results: [...problems, NO_CALL_RESULT] }));
@@ -1348,6 +1376,14 @@ export async function runAgent(
           // Its "done" isn't shown yet: the work isn't, and the user reads the answer it gives after checking.
           report({ status: "working", steps: [...shown], doing: "Checking its work…", step: sent.length + 1 });
           keep(sentStep({ message: reply.message, calls: [], results: [open] }));
+          continue;
+        }
+        // Its cells' notes are part of the work: missing ones are asked for once, before the answer is shown.
+        const bare = !open && note.setCellNote && !askedNotes ? cellsWithoutNotes((await note.read()).cells, undo) : null;
+        if (bare) {
+          askedNotes = true;
+          report({ status: "working", steps: [...shown], doing: "Writing the cells’ notes…", step: sent.length + 1 });
+          keep(sentStep({ message: reply.message, calls: [], results: [bare] }));
           continue;
         }
         // Still not finished after every check: said plainly with its answer, never passed off as done.
@@ -1429,6 +1465,7 @@ function doingText(call: AgentCall): string {
   if (call.tool === "delete_cell") return `Deleting cell ${call.cell}…`;
   if (call.tool === "try_code") return call.where === "server" ? "Trying code on the server…" : "Trying code…";
   if (call.tool === "write_note" || call.tool === "replace_note") return "Writing in the note…";
+  if (call.tool === "write_cell_note") return `Writing the note ${call.side} cell ${call.cell}’s run…`;
   if (call.tool === "run_cell") return `Running cell ${call.cell}…`;
   return "Working on the phone’s files…"; // made by the Android app, which has its own words (PHONE_TOOLS)
 }
@@ -1468,6 +1505,16 @@ export function unfinishedCells(cells: readonly AgentCell[], undo: AgentUndo): s
     return [];
   });
   return bad.length ? `Not finished: ${bad.join("; ")}. Run and fix ${bad.length === 1 ? "it" : "them"}, or if it can't work here, say so plainly and why.` : null;
+}
+
+/** Said to the agent when it tries to finish with a cell it added that ran but has no Note before run or no Note after run. */
+export function cellsWithoutNotes(cells: readonly AgentCell[], undo: Pick<AgentUndo, "added">): string | null {
+  const bare = cells.flatMap((c, i) => {
+    if (!undo.added.includes(c.id) || !c.last_run) return [];
+    const none = [...(c.note_before.trim() ? [] : ["Note before run"]), ...(c.note_after.trim() ? [] : ["Note after run"])];
+    return none.length ? [`cell ${i + 1} has no ${none.join(" and no ")}`] : [];
+  });
+  return bare.length ? `Before you finish: ${bare.join("; ")}. Write ${bare.length === 1 ? "it" : "them"} with write_cell_note from what the cell does and what its output shows (it has already run, so a Note before run says what it does and why, not a prediction), then call finish with your whole answer again: the user hasn't seen it.` : null;
 }
 
 /**
@@ -1560,7 +1607,7 @@ export function stuckMessage(why: string, steps: readonly AgentDone[]): string {
  * Where a request is between steps: enough to go on from there when the page was left mid-request
  * (the step it reached, what went back and forth, what the user was shown, the plan, the checks used).
  */
-export type AgentCheckpoint = { step: number; sent: AgentStep[]; shown: AgentDone[]; checks: number; nudges: number; plan?: AgentPlan; live?: { transcript: LiveMessage[]; language: string; pending: LivePending }; gpuOk?: boolean; loops?: KeptLoops; refs?: [string, NoteSummary][]; asks?: number; unticked?: number; mid?: AgentMidStep };
+export type AgentCheckpoint = { step: number; sent: AgentStep[]; shown: AgentDone[]; checks: number; nudges: number; askedNotes?: boolean; plan?: AgentPlan; live?: { transcript: LiveMessage[]; language: string; pending: LivePending }; gpuOk?: boolean; loops?: KeptLoops; refs?: [string, NoteSummary][]; asks?: number; unticked?: number; mid?: AgentMidStep };
 
 /** Between a step's calls: its reply (its turns already in the conversation), what the calls made gave, and the cells there before the next one. */
 export type AgentMidStep = { reply: AgentReply; results: string[]; actions: AgentAction[]; loopWhy: string | null; cells: string[] };
@@ -1605,6 +1652,12 @@ async function halfMade(call: AgentCall, note: AgentNote, undo: AgentUndo, known
     if (!wrote || !(await note.read()).body.includes(wrote)) return null;
     if (!undo.note.some((e) => e.wrote === wrote)) undo.note.push({ before: "\u0000", after: "\u0000", wrote });
     return { result: "Wrote it into the note's text.", action: { text: "Wrote in the note", tone: "plain", detail: { kind: "text", text: clip(wrote) } } };
+  }
+  if (call.tool === "write_cell_note") {
+    const cell = (await note.read()).cells[call.cell - 1];
+    if (!cell || !cellNoteOf(cell, call.side).includes(call.text)) return null;
+    keepCellNote(undo, cell.id, call.side, call.text);
+    return cellNoteWritten(call, cell.id);
   }
   return null;
 }
@@ -1738,11 +1791,23 @@ export async function makeCall(call: AgentCall, note: AgentNote, undo: AgentUndo
     if (call.tool === "write_note" || call.tool === "replace_note") return await noteCall(call, note, undo);
     if (call.tool === "try_code") return await tryCode(call, note, signal);
     // A tool this copy of the app doesn't know (the server was updated while the page stayed open).
-    if (call.tool !== "edit_cell" && call.tool !== "run_cell" && call.tool !== "delete_cell")
+    if (call.tool !== "edit_cell" && call.tool !== "run_cell" && call.tool !== "delete_cell" && call.tool !== "write_cell_note")
       return { result: `This copy of the app can't make the ${String((call as { tool?: unknown }).tool)} call: it was opened before an update. Do the step another way (with run_cell); the user can reload the page to get it.`, action: { text: "A call this page can't make yet (reload for it)", tone: "fail" } };
     const cells = (await note.read()).cells;
     const cell = cells[call.cell - 1];
     if (!cell) return { result: `There is no cell ${call.cell}; the note has ${cells.length} code cell${cells.length === 1 ? "" : "s"}.`, action: { text: `No cell ${call.cell}`, tone: "fail" } };
+    if (call.tool === "write_cell_note") {
+      if (!note.setCellNote) return { result: "This cell's notes can't be written here.", action: { text: "Cell notes not reachable", tone: "fail" } };
+      const now = cellNoteOf(cell, call.side);
+      const own = undo.cellNotes?.find((e) => e.id === cell.id && e.side === call.side)?.wrote;
+      // Only its own words from this request are replaced; anything else there is kept, with the new text under it.
+      const rest = own && now.trimEnd().endsWith(own) ? now.trimEnd().slice(0, -own.length).trimEnd() : now.trimEnd();
+      if (!rest.includes(call.text)) await note.setCellNote(cell.id, call.side, rest ? `${rest}\n\n${call.text}` : call.text);
+      else if (rest !== now.trimEnd()) await note.setCellNote(cell.id, call.side, rest);
+      else return { result: `Cell ${call.cell}'s ${CELL_NOTE_LABELS[call.side]} already says that.`, action: { text: `Left cell ${call.cell}’s ${CELL_NOTE_LABELS[call.side]} as it is`, tone: "plain", cellId: cell.id } };
+      keepCellNote(undo, cell.id, call.side, call.text);
+      return cellNoteWritten(call, cell.id);
+    }
     if (call.tool === "edit_cell") {
       if (!undo.added.includes(cell.id) && !undo.changed.some((c) => c.id === cell.id)) undo.changed.push({ id: cell.id, code: cell.content });
       await note.setCode(cell.id, call.code);
@@ -1784,6 +1849,9 @@ export async function makeCall(call: AgentCall, note: AgentNote, undo: AgentUndo
       result += "\nHint: a string in the code has a real line break inside it. In the JSON you send, a newline inside a Python string must be written \\\\n (backslash-backslash-n), or use a triple-quoted string or separate strings joined with +.";
     // Opened, a run shows what the agent read back: its output, what it made, its error.
     const detail: ActionDetail = { kind: "output", text: clip(result.split("\n").slice(1).join("\n").trim() || result) };
+    // Said where it is acted on: its own cell has run, so its Note after run is due (or was written for another run).
+    if (after && run?.outcome === "ok" && note.setCellNote && undo.added.includes(cell.id))
+      result += after.note_after.trim() ? `\n${NOTE_AFTER_AGAIN}` : `\n${NOTE_AFTER_DUE}`;
     if (!run) return { result, action: { text: `Ran cell ${call.cell} · no result`, tone: "fail", cellId: cell.id, detail } };
     const onServer = run.where === "server" || where === "server" ? " on the server" : "";
     if (run.outcome === "ok") return { result, action: { text: `Ran cell ${call.cell}${onServer} · ${secs(run.ms)}`, tone: "ok", cellId: cell.id, detail } };
@@ -1795,6 +1863,21 @@ export async function makeCall(call: AgentCall, note: AgentNote, undo: AgentUndo
     return { result: `That call failed: ${why}`, action: { text: `${doingText(call).replace(/…$/, "")} failed: ${shortLine(why)}`, tone: "fail", detail: { kind: "text", text: why } } };
   }
 }
+
+/** Told with a clean run of a cell it added: its Note after run is due, or was written for the run before. */
+export const NOTE_AFTER_DUE = "This cell's Note after run is empty: once you've read this, write it with write_cell_note.";
+export const NOTE_AFTER_AGAIN = "This cell's Note after run was written for an earlier run: if this one says something else, write it again with write_cell_note.";
+
+const cellNoteOf = (cell: Pick<AgentCell, "note_before" | "note_after">, side: CellNoteSide) => cell[`note_${side}`];
+
+function keepCellNote(undo: AgentUndo, id: string, side: CellNoteSide, wrote: string): void {
+  undo.cellNotes = [...(undo.cellNotes ?? []).filter((e) => e.id !== id || e.side !== side), { id, side, wrote }];
+}
+
+const cellNoteWritten = (call: Extract<AgentCall, { tool: "write_cell_note" }>, cellId: string): { result: string; action: AgentAction } => ({
+  result: `Wrote cell ${call.cell}'s ${CELL_NOTE_LABELS[call.side]}.`,
+  action: { text: `Wrote cell ${call.cell}’s ${CELL_NOTE_LABELS[call.side]}`, tone: "plain", cellId, detail: { kind: "text", text: clip(call.text) } },
+});
 
 /**
  * Code refused before a run, once: the same code asked for again runs anyway, so a check that is
@@ -1877,6 +1960,13 @@ export async function undoAgent(note: AgentNote, undo: AgentUndo): Promise<void>
     // A cell the user has deleted since: nothing to put back.
     if (ids.has(c.id)) await note.setCode(c.id, c.code);
     undo.changed.shift();
+  }
+  while (undo.cellNotes?.length) {
+    const e = undo.cellNotes[0]!;
+    const cell = (await note.read()).cells.find((c) => c.id === e.id);
+    // Only its own words go; what the user wrote there, before or since, stays.
+    if (cell && cellNoteOf(cell, e.side).includes(e.wrote)) await note.setCellNote?.(e.id, e.side, removeNoteText(cellNoteOf(cell, e.side), e.wrote).trim());
+    undo.cellNotes.shift();
   }
   while (undo.note.length) {
     const e = undo.note.at(-1)!;

@@ -9,7 +9,7 @@
 // step and reads all but the newest part from the prompt cache. Old apps send `steps` instead: the
 // request is rebuilt from them each time.
 import { NextResponse } from "next/server";
-import { agentMessages, agentRequest, agentRules, cutNativeReply, liveAnswer, parseAgentReply, phoneRule, readNativeReply, salvageAgentReply, toolsFor, type LiveMessage } from "@/lib/ai/agent";
+import { CELL_NOTES_RULE, agentMessages, agentRequest, agentRules, cutNativeReply, liveAnswer, parseAgentReply, phoneRule, readNativeReply, salvageAgentReply, toolsFor, type LiveMessage } from "@/lib/ai/agent";
 import { AGENT_STYLE, ASSISTANT_LONG } from "@/config/app";
 import { CHECK, askModel, modelFrom, toClaude, type ClaudeChat } from "@/lib/server/llm";
 import { readBody, requireSession, type Session } from "@/lib/server/session";
@@ -133,7 +133,7 @@ async function step(request: Request, session: Session, input: AgentInput, ctx: 
   const gpu = gpuOk
     ? "GPU for this request: the user agreed, within the plan's budget below. Use one where it helps."
     : "GPU for this request: not agreed. Write the server code for the CPU (# gpu: none); if the work truly needs a GPU, call finish and propose it, ending with a Budget line (GPU minutes in total, longest run).";
-  const system = [agentRules(input.language), phoneRule(input.phone), gpu, contractSection(contract.reqs, contract.active, contract.used), ctx.decision.note ?? "", ctx.said, memorySection(memory)].filter(Boolean).join("\n\n");
+  const system = [agentRules(input.language), input.cellNotes ? CELL_NOTES_RULE : "", phoneRule(input.phone), gpu, contractSection(contract.reqs, contract.active, contract.used), ctx.decision.note ?? "", ctx.said, memorySection(memory)].filter(Boolean).join("\n\n");
   // The finalize gate applies while an approved plan has open items the user plainly asked for.
   const gated = () => !!contract.owner && contract.owner.status === "approved" && contract.reqs.some((r) => r.hard && r.status !== "met" && r.status !== "dropped");
   let standards = standardsIn(memory);

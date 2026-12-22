@@ -46,7 +46,7 @@ export const lastRun = z.object({
 });
 export type LastRun = z.output<typeof lastRun>;
 
-/** A cell note ("Note before run" / "Note after run"), Markdown; the user's own words only. */
+/** A cell note ("Note before run" / "Note after run"), Markdown, written by the user or the Assistant. */
 const cellNote = z.string().max(MAX_CELL_NOTE, "Cell note is over 100k characters");
 
 export const cellPatch = cellInput
