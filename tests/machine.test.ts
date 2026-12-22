@@ -6,7 +6,7 @@ import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { agentRequest, agentRules, hasChanges, keptChanges, makeCall, rulesFor, toolsFor, undoAgent, undoFromKept, readNativeReply, type AgentNote, type AgentUndo } from "@/lib/ai/agent";
-import { agentChanges } from "@/lib/ai/assistant";
+import { actionDetail, agentChanges } from "@/lib/ai/assistant";
 import { machineOver, machineRequest, middleCut, plainOutput, shortFolder, type Machine } from "@/lib/ai/machine";
 import type { CloudMachine } from "@/lib/server/sandbox";
 import { askMachine, machineName, MachineRefused, MachineSaid } from "@/lib/server/machine";
@@ -58,6 +58,29 @@ describe("what the agent is offered", () => {
     expect(rules).not.toContain("try_code");
     expect(rules).toContain(`/lab/work/${NOTE}`);
     expect(rulesFor({ language: "python" })).toBe(agentRules("python"));
+  });
+  it("an app with a machine of its own says where each command runs; the others are offered what they were", () => {
+    const shell = (i: Parameters<typeof toolsFor>[0]) => toolsFor(i).find((t) => t.function.name === "shell")!.function;
+    const two = { machine: true, phoneMachine: true, phone: { folders: [{ name: "Thesis", canEdit: true }] } };
+    expect(shell(two).parameters.required).toEqual(["where", "command", "about"]);
+    expect(JSON.stringify(toolsFor({ machine: true }))).not.toMatch(/this phone/);
+    expect(shell({ machine: true }).parameters.required).toEqual(["command", "about"]);
+    expect(names(two)).toHaveLength(new Set(names(two)).size);
+    const rules = rulesFor({ language: "python", noteId: NOTE, ...two });
+    expect(rules).toContain("/work/Thesis");
+    expect(rules).not.toContain("You can't delete, move or rename files");
+    expect(rules).not.toContain("The phone's files are not on this machine");
+    expect(rulesFor({ language: "python", noteId: NOTE, machine: true, phone: two.phone })).toContain("The phone's files are not on this machine");
+  });
+  it("the phone's jobs and side are read back, and what its Undo needs is kept untouched", () => {
+    const call = (name: string, a: object) => readNativeReply("python", "", [{ id: "a", type: "function", function: { name, arguments: JSON.stringify(a) } }]).calls[0];
+    expect(call("shell", { where: "phone", command: "ls", about: "" })).toEqual({ tool: "shell", where: "phone", command: "ls", about: "" });
+    expect(call("shell", { where: "moon", command: "ls", about: "" })).not.toHaveProperty("where", "moon");
+    expect(call("shell_more", { job: "p12" })).toEqual({ tool: "shell_more", job: "p12" });
+    const phoneMachine = { mark: "7", files: ["a.csv"] };
+    expect(agentChanges.parse({ added: [], changed: [], note: [], phoneMachine }).phoneMachine).toEqual(phoneMachine);
+    // Android leaves out what is null: a command still running has no exit code.
+    expect(actionDetail.parse({ kind: "terminal", command: "ls", output: "" })).toEqual({ kind: "terminal", command: "ls", output: "", exit: null });
   });
   it("its calls are read, and a step with them can be sent back", () => {
     const reply = readNativeReply("python", "Looking", [{ id: "a", type: "function", function: { name: "shell", arguments: JSON.stringify({ command: " ls ", about: "Listing" }) } }]);

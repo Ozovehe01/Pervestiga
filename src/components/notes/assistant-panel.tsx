@@ -717,6 +717,8 @@ function askOf(e: ThreadItem): UserAsk | null {
 /** A reply read back from the conversation kept with the note. */
 function SavedReply({ turn, onInsert, onUndo, undoing, onDelete, onGoToCell }: { turn: SavedTurn; onInsert: (code: string, language: string) => void; onUndo: () => void; undoing?: "working" | "failed"; onDelete: () => void; onGoToCell: (id: string) => void }) {
   const a = turn.answer;
+  // What it changed on the user's phone is undone there, where the originals are.
+  const onPhone = a.kind === "prose" && (!!a.changes?.files?.length || !!a.changes?.phoneMachine?.files.length);
   if (a.kind === "prose" && a.log) {
     // A request the agent carried out: shown as it was when it finished, Undo included.
     return (
@@ -726,8 +728,8 @@ function SavedReply({ turn, onInsert, onUndo, undoing, onDelete, onGoToCell }: {
         actions={a.log.actions}
         plan={a.log.plan}
         answer={a.answer ?? ""}
-        canUndo={hasChanges(a.changes) && !a.changes?.files?.length && !a.undone}
-        undoElsewhere={!!a.changes?.files?.length && !a.undone}
+        canUndo={hasChanges(a.changes) && !onPhone && !a.undone}
+        undoElsewhere={onPhone && !a.undone}
         undone={a.undone ? "done" : undoing}
         onUndo={onUndo}
         onDelete={onDelete}

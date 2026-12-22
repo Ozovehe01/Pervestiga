@@ -350,6 +350,8 @@ export const agentChanges = z.object({
   cellNotes: z.array(z.object({ id: z.string().max(80), side: z.enum(["before", "after"]), wrote: z.string() })).max(120).optional(),
   /** The cloud machine: its files as kept before the request's first change, and the ones it changed. */
   machine: z.object({ mark: z.string().regex(/^[0-9a-f]{40}$/), files: z.array(z.string().max(1_000)).max(400) }).optional(),
+  /** The phone's own Linux (the Android app), the same way: undone there, kept here untouched. */
+  phoneMachine: z.object({ mark: z.string().max(40), files: z.array(z.string().max(1_000)).max(400) }).optional(),
   /** Files it changed on the user's phone (the Android app): undone there, where the originals are; kept here untouched. */
   files: z.array(z.object({ path: z.string().max(1_000), original: z.string().max(80).optional(), wrote: z.string().max(80) })).max(600).optional(),
 });
@@ -361,7 +363,7 @@ export const actionDetail = z.discriminatedUnion("kind", [
   z.object({ kind: z.literal("code"), language: z.string().max(40), code: detailText }),
   z.object({ kind: z.literal("diff"), before: detailText, after: detailText }),
   z.object({ kind: z.literal("output"), text: detailText }),
-  z.object({ kind: z.literal("terminal"), command: detailText, output: detailText, exit: z.number().int().nullable(), cwd: z.string().max(1_000).optional() }),
+  z.object({ kind: z.literal("terminal"), command: detailText, output: detailText, exit: z.number().int().nullish().transform((x) => x ?? null), cwd: z.string().max(1_000).optional() }),
   z.object({ kind: z.literal("text"), text: detailText }),
   // A change proposed to another note: applied only when the user taps Apply (`applied` then).
   z.object({ kind: z.literal("proposal"), noteId: z.uuid(), title: z.string().max(300), after: z.string().max(400), text: z.string().max(4_000), applied: z.boolean().optional() }),
