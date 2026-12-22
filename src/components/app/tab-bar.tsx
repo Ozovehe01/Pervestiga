@@ -4,7 +4,7 @@
 // screen. Desktop has the sidebar instead (lg and up hide this).
 import Link from "next/link";
 import { cn } from "@/lib/ui/format";
-import { IconCube, IconDatabase, IconImage, IconMap, IconNote, Struck } from "../ui";
+import { IconCube, IconDatabase, IconImage, IconMap, IconNote } from "../ui";
 
 const TABS = [
   { href: "/", label: "Notes", icon: IconNote, on: (p: string) => p === "/" || p.startsWith("/p/") },
@@ -30,7 +30,6 @@ export function TabBar({ path }: { path: string }) {
                 aria-current={on ? "page" : undefined}
                 className={cn("relative flex h-full flex-col items-center justify-center gap-1 text-[11px] transition-colors active:bg-tint/60", on ? "font-medium text-fg" : "text-faint")}
               >
-                {on && <Struck from="top" />}
                 <t.icon className="size-[22px]" />
                 {t.label}
               </Link>

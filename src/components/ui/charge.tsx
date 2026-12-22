@@ -24,21 +24,6 @@ export function Mark({ worked, className }: { worked: boolean | null; className?
   );
 }
 
-/** Where you are: a branch in from the edge of the screen to the place that is open. Its link is `relative`. */
-export function Struck({ from }: { from: "left" | "top" }) {
-  return from === "left" ? (
-    <svg aria-hidden viewBox="0 0 22 16" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinejoin="bevel" className="struck absolute -left-3 top-1/2 h-4 w-[22px] -translate-y-1/2">
-      <path pathLength="1" d="M0 3.6 4.6 4.8 7 9 11.6 7.4 14.4 10.4 21 8" />
-      <path pathLength="1" strokeWidth=".8" d="M7 9 9.6 13.4 13 14.6" />
-    </svg>
-  ) : (
-    <svg aria-hidden viewBox="0 0 16 10" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinejoin="bevel" className="struck absolute left-1/2 top-0 h-[7px] w-[11px] -translate-x-1/2">
-      <path pathLength="1" d="M10.4 0 9 3 5.8 4 8.4 6.8 7.6 10" />
-      <path pathLength="1" strokeWidth=".8" d="M9 3 12.4 5 13.2 7.4" />
-    </svg>
-  );
-}
-
 /** How far something has got: a channel, lit as far as it has reached. The numbers beside it say it in words. */
 export function Channel({ part, tone = "fg", className, ...rest }: { part: number; tone?: "fg" | "fail" | "run" } & Omit<React.ComponentProps<"div">, "part">) {
   return (

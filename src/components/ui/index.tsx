@@ -193,6 +193,6 @@ export function PageHead({ title, sub, actions, className }: { title: React.Reac
   );
 }
 export const PAGE_TITLE = "mighty text-[38px] leading-[0.95] lg:text-[56px]";
-export { Arc, Channel, Mark, Struck } from "./charge";
+export { Arc, Channel, Mark } from "./charge";
 export { Notice, type NoticeAction } from "./notice";
 export * from "./icons";

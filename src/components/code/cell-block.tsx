@@ -29,6 +29,8 @@ import { RunPlaceDialog } from "./run-place";
 import { SpendDialog } from "./spend-dialog";
 import { placeLabel, readPlace } from "@/lib/run/place";
 import { keepRunCode } from "@/lib/data/run-code";
+import { CellEdge } from "./cell-edge";
+import { edgeOf } from "@/lib/run/edge";
 import { CELL_FRAME } from "../notes/note-parts";
 import { copyText } from "@/lib/ui/copy";
 import { FoldedCode } from "./folded-code";
@@ -532,17 +534,18 @@ export function CellBlock({ cell, index, outcome = null, before, after, onBefore
     if (previous) void outputStore().then((m) => m.deleteOutputs(previous)).catch(() => {});
   }
 
-  // At a glance, on the line that joins the cells: running, how its last run ended, or that the code changed since.
+  // At a glance, on the cell's edge: running, how its last run ended, or that the code changed since.
   const place = serverable ? placeLabel(readPlace(language, content)) : "";
   const ended = result?.outcome ?? (hideSaved ? null : cell.last_run?.outcome) ?? null;
-  const edge = running ? "running" : stale ? "stale" : ended === "ok" ? "ok" : ended === "error" || ended === "timeout" ? "failed" : null;
+  const edge = running ? "running" : stale ? "stale" : edgeOf(ended);
 
   return (
-    <div id={`cell-${cell.id}`} data-row className={cn(CELL_FRAME, "relative scroll-mt-24")}>
+    <div id={`cell-${cell.id}`} className={cn(CELL_FRAME, "relative scroll-mt-24")}>
+      <CellEdge state={edge} />
       <div data-cell-note="before" className="scroll-mt-24 [&_.cm-line]:scroll-mt-24 [&_h1]:scroll-mt-24 [&_h2]:scroll-mt-24 [&_h3]:scroll-mt-24">{before}</div>
       <CellHeader
         filename={cell.filename}
-        knot={edge ?? "none"}
+        number={index + 1}
         language={
           <>
           <select

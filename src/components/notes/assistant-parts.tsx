@@ -14,7 +14,6 @@ import { StaticCode } from "../code/static-code";
 import { IconCheck, IconChevron, IconCopy, IconDatabase, IconMic, IconPen, IconSend, IconStop, IconTrash, IconUndo, IconX, Notice, Arc, Mark } from "../ui";
 import { Markdown } from "../ui/markdown";
 import { inOrder } from "@/lib/ai/agent-answer";
-import { Conductor } from "../ui/conductor";
 import { WithReferee } from "./referee-card";
 import { TerminalBlock } from "./terminal";
 import { useApplyProposal } from "./proposal-context";
@@ -38,13 +37,13 @@ export function UserMessage({ text, voice }: { text: string; voice: boolean }) {
   );
 }
 
-/** Each thing done in the note, hung from the line beside it (ui/conductor.tsx): what ran cleanly at full strength, what failed broken off. Each opens to show what it was: the code, the change, what the run gave, the text. */
+/** Each thing done in the note, one under the other; what failed carries its mark. Each opens to show what it was: the code, the change, what the run gave, the text. */
 export function ActivityList({ actions, onGoToCell }: { actions: readonly AgentAction[]; onGoToCell: (id: string) => void }) {
   if (!actions.length) return null;
   return (
     <ul aria-label="Done in the note" className="space-y-0.5">
       {actions.map((a, i) => (
-        <li key={i} data-row>
+        <li key={i}>
           <ActivityRow action={a} onGoToCell={onGoToCell} />
         </li>
       ))}
@@ -56,11 +55,12 @@ export function ActivityRow({ action: a, onGoToCell }: { action: AgentAction; on
   const [open, setOpen] = useState(false);
   const line = (
     <>
-      <span data-knot={a.tone === "ok" ? "ok" : a.tone === "fail" ? "failed" : "none"} className="min-w-0 flex-1 truncate">
+      <span className="min-w-0 truncate">
         {a.tone === "fail" && <span className="sr-only">Failed: </span>}
         {a.text}
       </span>
-      {a.detail && a.detail.kind !== "proposal" && a.detail.kind !== "delete_data" && <IconChevron aria-hidden className={cn("size-3 shrink-0 text-faint transition-transform", open && "rotate-90")} />}
+      {a.tone === "fail" && <Mark worked={false} className="text-fail" />}
+      {a.detail && a.detail.kind !== "proposal" && a.detail.kind !== "delete_data" && <IconChevron aria-hidden className={cn("ml-auto size-3 shrink-0 text-faint transition-transform", open && "rotate-90")} />}
     </>
   );
   const rowClass = "flex min-h-8 w-full items-center gap-2 text-left font-mono text-xs text-muted";
@@ -327,12 +327,12 @@ export function PlanList({ plan, working = false }: { plan: AgentPlan; working?:
   );
 }
 
-/** What it said and what it did, in the order it happened, down one line. */
+/** What it said and what it did, in the order it happened. */
 export function Told({ narration, actions, onGoToCell }: { narration: readonly string[]; actions: readonly AgentAction[]; onGoToCell: (id: string) => void }) {
   return (
-    <Conductor className="space-y-3 pl-6" trunk={6}>
+    <div className="space-y-3">
       {inOrder(narration, actions).map((x, i) => (typeof x === "string" ? <Narration key={i} text={x} /> : <ActivityList key={i} actions={x} onGoToCell={onGoToCell} />))}
-    </Conductor>
+    </div>
   );
 }
 

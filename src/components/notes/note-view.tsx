@@ -48,7 +48,7 @@ import { ShareSheet, type ShareSheetHandle } from "../share/share-sheet";
 import { useShare } from "@/lib/data/shares";
 import type { ExportNote } from "@/lib/files/note-export";
 import { LiveTextBlock, type TextBlockHandle } from "./live-text-block";
-import { CELLS_CLASS, NOTE_TITLE_CLASS, RenderedBody } from "./note-parts";
+import { NOTE_TITLE_CLASS, RenderedBody } from "./note-parts";
 import { ParentPicker } from "./parent-picker";
 import { NoteOutline } from "./note-outline";
 import { SaveIndicator } from "./save-indicator";
@@ -64,7 +64,6 @@ import { cellState, firstFailed } from "@/lib/notes/cell-status";
 import { runsInBrowser } from "@/lib/run/types";
 import { runsOnServer } from "@/lib/run/server-languages";
 import { userMessage } from "@/lib/ui/user-message";
-import { Conductor } from "../ui/conductor";
 
 const NO_NOTES: NoteIndexItem[] = [];
 
@@ -594,7 +593,6 @@ function Editor({ note, back, onLeaving }: { note: Note; back: React.ReactNode; 
           />
         )}
         {cells && <NoteOutline body={notes} cells={cells} onGo={goToCell} />}
-        <Conductor className={CELLS_CLASS} trunk={9}>
         {cells?.map((s, i) => (
           <div key={s.id}>
             {agentAt?.id === s.id && (
@@ -605,7 +603,6 @@ function Editor({ note, back, onLeaving }: { note: Note; back: React.ReactNode; 
             <CodeCell key={afresh[s.id] ?? 0} cell={s} index={i} outcome={outcome} notes={notesIndex} selfId={note.id} preview={preview} onControls={onControls} />
           </div>
         ))}
-        </Conductor>
         <div className="mt-4 flex gap-6">
           <TextButton onClick={() => void createEmptyCell(note.id, endPosition(cells ?? []))}>Add code</TextButton>
           <FilePicker label="Upload file" onError={setUploadError} onFiles={async (files) => void (await createCells(note.id, endPosition(cells ?? []), files))} />

@@ -5,12 +5,8 @@ import type { NoteRef } from "@/lib/notes/links";
 import { Markdown } from "../ui/markdown";
 
 /** The note title's type and spacing; the editor applies it to its textarea. */
-/** A code cell's frame, in the note and in its read-only preview: a raised card. */
-// Generous inner padding and a steady gap between its parts (note, header, code, output), so a
-// cell reads as one calm block rather than a stack of controls.
+/** A code cell, in the note and in its read-only preview: a steady gap between its parts (note, header, code, output), a wider one between cells, and its edge (code/cell-edge.tsx) from top to bottom. */
 export const CELL_FRAME = "mt-14 space-y-3 first:mt-4";
-/** The cells together, with room at the left for the line that joins them (ui/conductor.tsx). */
-export const CELLS_CLASS = "-ml-5 pl-8 lg:-ml-12 lg:pl-12";
 
 export const NOTE_TITLE_CLASS = "mt-10 block w-full mighty text-[30px] leading-tight sm:text-[36px]";
 

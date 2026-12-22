@@ -15,12 +15,11 @@ import { FilePicker } from "../code/file-picker";
 import { AccountLink } from "../app/account-link";
 import { BackLink } from "../app/back-link";
 import { Button, Column, IconChevron, IconCode, IconFolder, IconPlus, IconSearch, Notice, Segmented, TextButton, TextLink, TopBar, PAGE_TITLE } from "../ui";
-import { Conductor } from "../ui/conductor";
 import { errorFacts, userMessage, userText } from "@/lib/ui/user-message";
 
 /** Rows drawn at a time; more follow as the end of the list comes into view. */
 const ROWS_PAGE = 60;
-const row = "-mr-4 flex items-start justify-between gap-6 rounded-lg py-4 pr-4 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-fg/40";
+const row = "-mx-4 flex items-start justify-between gap-6 rounded-lg px-4 py-4 transition-colors hover:bg-tint/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-fg/40";
 
 /**
  * The list in sections, as Apple Notes has it: Pinned first, then by when each note was last
@@ -321,7 +320,7 @@ export function NoteList({ project }: { project?: Project }) {
             </div>
           ))}
         {!notes && !loadError && <ListSkeleton />}
-        <Conductor className="pl-9 lg:pl-12" trunk={9}>
+        <>
           {(searching ? [{ heading: null, rows: notes?.slice(0, shownRows) ?? [] }] : listSections(notes?.slice(0, shownRows) ?? [])).map((section) => (
             <Fragment key={section.heading ?? "all"}>
               {section.heading && <h2 className="eyebrow mt-10 first:mt-0">{section.heading}</h2>}
@@ -331,10 +330,10 @@ export function NoteList({ project }: { project?: Project }) {
                   const pid = projectOf.get(e.id);
                   const hit = hits?.get(e.id) ?? null;
                   return (
-                    <li key={e.id} data-row>
+                    <li key={e.id}>
                       <Link href={hit?.cellId ? `/n/${e.id}#cell-${hit.cellId}` : `/n/${e.id}`} className={row}>
                         <span className="min-w-0 flex-1">
-                          <span data-knot={e.outcome === "success" ? "ok" : (e.outcome ?? "none")} className={e.title.trim() ? "block truncate text-[16px] font-medium leading-snug text-fg" : "block truncate text-[16px] leading-snug text-faint"}>
+                          <span className={e.title.trim() ? "block truncate text-[16px] font-medium leading-snug text-fg" : "block truncate text-[16px] leading-snug text-faint"}>
                             {e.parent_id && titleOf.has(e.parent_id) && <span className="text-faint">{titleOf.get(e.parent_id)} › </span>}
                             {displayTitle(e.title)}
                           </span>
@@ -347,7 +346,7 @@ export function NoteList({ project }: { project?: Project }) {
                             <span className="tabular-nums">{listDate(e.updated_at)}</span>
                           </span>
                         </span>
-                        {/* How it went is the branch that reaches it (Conductor); said in words for a screen reader. */}
+                        {/* The filters above sort by how it went; the row itself says it to a screen reader only. */}
                         {e.outcome && <span className="sr-only">{OUTCOME_LABEL[e.outcome]}</span>}
                       </Link>
                     </li>
@@ -356,7 +355,7 @@ export function NoteList({ project }: { project?: Project }) {
               </ul>
             </Fragment>
           ))}
-        </Conductor>
+        </>
         <ul>
           {hasMore && (
             <li ref={more} className="py-6 text-center text-sm text-faint">
