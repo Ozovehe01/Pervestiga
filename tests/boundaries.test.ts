@@ -18,6 +18,7 @@ describe("provider boundaries", () => {
       "src/lib/data/experiments.ts", // experiment tracking: the runs that logged values
       "src/lib/data/figures.ts", // the Figures page: the latest runs' visuals
       "src/lib/data/index.ts",
+      "src/lib/data/run-code.ts", // the exact code of every run
       "src/lib/data/shares.ts", // a note's share link, read and changed by its owner
       "src/lib/data/supabase/client.ts",
       "src/lib/data/supabase/server.ts",

@@ -6,7 +6,7 @@ import { useMemo, useState } from "react";
 import type { ExperimentRun } from "@/lib/data/experiments";
 import { chartDefault, differences, formatLogged, loggedColumns, numericColumn, series, sortRuns } from "@/lib/run/logged";
 import { cn, listDate } from "@/lib/ui/format";
-import { IconTrash } from "../ui";
+import { IconCode, IconTrash } from "../ui";
 
 type CellRef = { id: string; filename?: string | null; content: string; language: string };
 
@@ -17,7 +17,7 @@ const day = (iso: string) => (new Date(iso).toDateString() === new Date().toDate
 const when = (iso: string) => `${day(iso)} ${clock(iso)}`;
 
 /** The note's runs as the note shows them: the chart and the table, sortable, two runs comparable. Draws only (RunsTable loads them); the landing's showcase draws the same. */
-export function RunsView({ runs, cells, onGoToCell, onRemove, className = "mt-12" }: { runs: readonly ExperimentRun[]; cells: readonly CellRef[]; onGoToCell?: (id: string) => void; onRemove?: (id: string) => void; className?: string }) {
+export function RunsView({ runs, cells, onGoToCell, onCode, onRemove, className = "mt-12" }: { runs: readonly ExperimentRun[]; cells: readonly CellRef[]; onGoToCell?: (id: string) => void; /** Opens the code a run ran. */ onCode?: (run: ExperimentRun) => void; onRemove?: (id: string) => void; className?: string }) {
   const [sortBy, setSortBy] = useState<string | null>(null);
   const [desc, setDesc] = useState(true);
   const [picked, setPicked] = useState<string[]>([]);
@@ -113,9 +113,16 @@ export function RunsView({ runs, cells, onGoToCell, onRemove, className = "mt-12
                         <button type="button" onClick={() => setConfirmRemove(null)} className="rounded px-1.5 py-0.5 text-muted hover:bg-tint hover:text-fg">Cancel</button>
                       </span>
                     ) : (
+                      <span className="inline-flex items-center">
+                      {onCode && cell && (
+                        <button type="button" title="Code of this run" aria-label={`Code of the run of ${when(r.ranAt)}`} onClick={() => onCode(r)} className="grid size-7 place-items-center rounded-md text-faint hover:bg-tint hover:text-fg">
+                          <IconCode className="size-3.5" />
+                        </button>
+                      )}
                       <button type="button" aria-label={`Remove the run of ${when(r.ranAt)}`} onClick={() => setConfirmRemove(r.id)} className="grid size-7 place-items-center rounded-md text-faint hover:bg-tint hover:text-fg">
                         <IconTrash className="size-3.5" />
                       </button>
+                      </span>
                     )}
                   </td>
                 </tr>

@@ -22,6 +22,8 @@ import { outputPagePath } from "@/lib/web/paths";
 import { saveBlob, saveText } from "@/lib/files/save-file";
 import { runsInBrowser, type RunHandle, type RunResult, type Stream } from "@/lib/run/types";
 import { FixDiff } from "./fix-diff";
+import { RanCodeDialog } from "./ran-code";
+import { keepRunCode } from "@/lib/data/run-code";
 import { CELL_FRAME } from "../notes/note-parts";
 import { copyText } from "@/lib/ui/copy";
 import { FoldedCode } from "./folded-code";
@@ -74,6 +76,8 @@ export interface CellControls {
   /** Runs it in the browser (moving to the server by itself when it must), or on the server when asked; resolves with how it ended once the run is saved. Rejects when it can't run. */
   run: (where?: "device" | "server", agent?: AgentRun) => Promise<RunResult["outcome"]>;
   stop: () => void;
+  /** Puts back code it ran before, exactly as it was (undoable in the editor, saved like typing). */
+  putBack: (code: string) => void;
 }
 
 
@@ -84,6 +88,7 @@ export function CellBlock({ cell, index, outcome = null, before, after, onBefore
   // A language counts as chosen once the user picks it, or once the block was saved with code in it.
   const [chosen, setChosen] = useState(languageChosen(initial, cell.content));
   const [copied, setCopied] = useState(false);
+  const [ranCode, setRanCode] = useState(false);
   const [fixable, setFixable] = useState(0);
   const [running, setRunning] = useState(false);
   const [status, setStatus] = useState("");
@@ -227,6 +232,7 @@ export function CellBlock({ cell, index, outcome = null, before, after, onBefore
     setLive(null);
     setHideSaved(true);
     setRanHash(codeHash(code));
+    void keepRunCode(cell.id, code);
     setResult(null);
     setFix(null);
     setRunning(true);
@@ -328,6 +334,7 @@ export function CellBlock({ cell, index, outcome = null, before, after, onBefore
         return (await latest.current.run(onServer ? "server" : "browser", agent)) ?? "stopped";
       },
       stop: () => handle.current?.stop(),
+      putBack: (code) => latest.current.edit(code, false),
     });
     return () => onControls(cell.id, null);
     // The controls read the latest render through refs; registered once per cell.
@@ -476,6 +483,7 @@ export function CellBlock({ cell, index, outcome = null, before, after, onBefore
                   { label: "Download code", onSelect: () => saveText(downloadName(cell.filename, language, index), content), disabled: content === "" },
                   ...(canFormat(language) ? [{ label: "Format code", onSelect: () => void format(), disabled: content.trim() === "" }] : []),
                   ...(language === "python" && fixable > 0 ? [{ label: `Tidy (${fixable} ${fixable === 1 ? "fix" : "fixes"})`, onSelect: autofix }] : []),
+                  ...(output !== null || cell.last_run ? [{ label: "Code that ran", onSelect: () => setRanCode(true) }] : []),
                   { label: "Remove cell", onSelect: () => void remove() },
                 ]}
               />
@@ -526,6 +534,7 @@ export function CellBlock({ cell, index, outcome = null, before, after, onBefore
       <div data-cell-note="after" className="scroll-mt-24 [&_.cm-line]:scroll-mt-24 [&_h1]:scroll-mt-24 [&_h2]:scroll-mt-24 [&_h3]:scroll-mt-24">{after}</div>
 
 
+      {ranCode && <RanCodeDialog cellId={cell.id} label={cell.filename?.trim() || `Code ${index + 1}`} current={content} onPutBack={(c) => edit(c, false)} onClose={() => setRanCode(false)} />}
       {fix && <FixDiff before={fix.before} after={fix.code} summary={fix.summary} onAccept={acceptFix} onReject={() => setFix(null)} />}
       {fixError && !fixing && (
         <Notice className="my-2" actions={[{ label: "Try again", onClick: () => void proposeFix() }]} onDismiss={() => setFixError(null)}>

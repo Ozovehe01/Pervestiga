@@ -574,7 +574,7 @@ function Editor({ note, back }: { note: Note; back: React.ReactNode }) {
         )}
       </section>
 
-      <RunsTable noteId={note.id} cells={cells ?? []} onGoToCell={goToCell} />
+      <RunsTable noteId={note.id} cells={cells ?? []} onGoToCell={goToCell} onPutBack={(id, code) => { controls.current.get(id)?.putBack(code); goToCell(id); }} />
 
       <NoteList title="Sub-notes" notes={subNotes} empty={null}>
         <TextButton onClick={() => void newSubNote()}>New sub-note</TextButton>

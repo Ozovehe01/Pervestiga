@@ -2,14 +2,17 @@
 // Experiment tracking in the note: every run whose code called log(), side by side. The columns are
 // the names the runs logged; tap a column to sort by it; pick a number column to see how it moved
 // across runs; tick two runs to see what differs. Only what the code logged: nothing inferred.
-import { deleteRun, useRuns } from "@/lib/data/experiments";
+import { useState } from "react";
+import { deleteRun, useRuns, type ExperimentRun } from "@/lib/data/experiments";
+import { RanCodeDialog } from "../code/ran-code";
 import { Notice } from "../ui";
 import { RunsView } from "./runs-view";
 
 type CellRef = { id: string; filename?: string | null; content: string; language: string };
 
-export function RunsTable({ noteId, cells, onGoToCell }: { noteId: string; cells: readonly CellRef[]; onGoToCell?: (id: string) => void }) {
+export function RunsTable({ noteId, cells, onGoToCell, onPutBack }: { noteId: string; cells: readonly CellRef[]; onGoToCell?: (id: string) => void; onPutBack?: (cellId: string, code: string) => void }) {
   const { data: runs, error, mutate } = useRuns(noteId);
+  const [codeOf, setCodeOf] = useState<ExperimentRun | null>(null);
   if (error) return <Notice className="mt-10" actions={[{ label: "Try again", onClick: () => void mutate() }]}>Couldn’t load this note’s runs.</Notice>;
   if (!runs) return null;
   if (!runs.length) {
@@ -23,6 +26,14 @@ export function RunsTable({ noteId, cells, onGoToCell }: { noteId: string; cells
       </section>
     );
   }
-  return <RunsView runs={runs} cells={cells} onGoToCell={onGoToCell} onRemove={(id) => void deleteRun(noteId, id)} />;
+  const at = codeOf ? cells.findIndex((c) => c.id === codeOf.cellId) : -1;
+  return (
+    <>
+      <RunsView runs={runs} cells={cells} onGoToCell={onGoToCell} onCode={setCodeOf} onRemove={(id) => void deleteRun(noteId, id)} />
+      {codeOf && at >= 0 && (
+        <RanCodeDialog key={codeOf.id} cellId={codeOf.cellId} hash={codeOf.codeHash} label={cells[at]!.filename?.trim() || `Code ${at + 1}`} current={cells[at]!.content} onPutBack={(code) => onPutBack?.(codeOf.cellId, code)} onClose={() => setCodeOf(null)} />
+      )}
+    </>
+  );
 }
 
