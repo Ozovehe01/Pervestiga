@@ -63,6 +63,15 @@ async function main(args) {
         }
       });
   const built = await image.build(app);
+  // The workspace's machine: the same image with a terminal's tools (machineLayers), a layer on top.
+  if (!extra.length) {
+    try {
+      const mb = await image.dockerfileCommands(spec.machine).build(app);
+      console.log(`built the machine's image ${mb.imageId}`);
+    } catch (e) {
+      console.warn("modal-image: WARNING, the machine's image didn't build; its first start will build it.", e);
+    }
+  }
   console.log(`built ${built.imageId} in ${Math.round((Date.now() - started) / 1000)} s`);
   await Promise.all(rest);
 }

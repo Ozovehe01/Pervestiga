@@ -349,6 +349,10 @@
  "tools": [
   "RUN apt-get update && apt-get install -y --no-install-recommends build-essential gfortran cmake pkg-config libopenblas-dev liblapack-dev git curl wget unzip graphviz libgl1 libglib2.0-0 && rm -rf /var/lib/apt/lists/*"
  ],
+ "machine": [
+  "RUN apt-get update && apt-get install -y --no-install-recommends ripgrep fd-find jq tree less file procps lsof zip xz-utils rsync openssh-client sqlite3 poppler-utils pandoc nodejs npm gh && ln -sf /usr/bin/fdfind /usr/local/bin/fd && rm -rf /var/lib/apt/lists/*",
+  "RUN pip install --no-cache-dir uv ruff pytest"
+ ],
  "stan": [
   "RUN (python -c \"import cmdstanpy; cmdstanpy.install_cmdstan(dir='/opt/cmdstan', cores=4, progress=False)\" && ln -sfn \"$(ls -d /opt/cmdstan/cmdstan-* | head -1)\" /opt/cmdstan/current) || true",
   "ENV CMDSTAN=/opt/cmdstan/current"

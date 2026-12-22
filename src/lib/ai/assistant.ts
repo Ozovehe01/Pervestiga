@@ -348,6 +348,8 @@ export const agentChanges = z.object({
   note: z.array(z.object({ wrote: z.string(), replaced: z.string().optional() })).max(60),
   /** What it wrote in cells' notes ("Note before run" / "Note after run"). */
   cellNotes: z.array(z.object({ id: z.string().max(80), side: z.enum(["before", "after"]), wrote: z.string() })).max(120).optional(),
+  /** The cloud machine: its files as kept before the request's first change, and the ones it changed. */
+  machine: z.object({ mark: z.string().regex(/^[0-9a-f]{40}$/), files: z.array(z.string().max(1_000)).max(400) }).optional(),
   /** Files it changed on the user's phone (the Android app): undone there, where the originals are; kept here untouched. */
   files: z.array(z.object({ path: z.string().max(1_000), original: z.string().max(80).optional(), wrote: z.string().max(80) })).max(600).optional(),
 });
@@ -359,6 +361,7 @@ export const actionDetail = z.discriminatedUnion("kind", [
   z.object({ kind: z.literal("code"), language: z.string().max(40), code: detailText }),
   z.object({ kind: z.literal("diff"), before: detailText, after: detailText }),
   z.object({ kind: z.literal("output"), text: detailText }),
+  z.object({ kind: z.literal("terminal"), command: detailText, output: detailText, exit: z.number().int().nullable(), cwd: z.string().max(1_000).optional() }),
   z.object({ kind: z.literal("text"), text: detailText }),
   // A change proposed to another note: applied only when the user taps Apply (`applied` then).
   z.object({ kind: z.literal("proposal"), noteId: z.uuid(), title: z.string().max(300), after: z.string().max(400), text: z.string().max(4_000), applied: z.boolean().optional() }),
@@ -370,7 +373,7 @@ export const actionDetail = z.discriminatedUnion("kind", [
 const agentLog = z.object({
   secs: z.number().int().min(0).max(86_400),
   narration: z.array(z.string().max(4_000)).max(12),
-  actions: z.array(z.object({ text: z.string().max(300), tone: z.enum(["ok", "fail", "plain"]), cellId: z.string().max(80).optional(), detail: actionDetail.optional() })).max(60),
+  actions: z.array(z.object({ text: z.string().max(300), tone: z.enum(["ok", "fail", "plain"]), cellId: z.string().max(80).optional(), detail: actionDetail.optional(), after: z.number().int().min(0).max(11).optional() })).max(60),
   plan: z.object({ steps: z.array(z.string().max(200)).max(6), done: z.number().int().min(0).max(6) }).optional(),
 });
 

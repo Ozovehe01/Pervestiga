@@ -13,7 +13,9 @@ import { cn } from "@/lib/ui/format";
 import { StaticCode } from "../code/static-code";
 import { IconCheck, IconChevron, IconCopy, IconDatabase, IconMic, IconPen, IconSend, IconStop, IconTrash, IconUndo, IconX, Notice, Spinner } from "../ui";
 import { Markdown } from "../ui/markdown";
+import { inOrder } from "@/lib/ai/agent-answer";
 import { WithReferee } from "./referee-card";
+import { TerminalBlock } from "./terminal";
 import { useApplyProposal } from "./proposal-context";
 import { removeDataset } from "@/lib/data/datasets";
 
@@ -280,6 +282,7 @@ export function DetailView({ detail }: { detail: Exclude<ActionDetail, { kind: "
   if (detail.kind === "code") return <div className={cn(box, "px-3")}><StaticCode code={detail.code} language={detail.language} label="Code it added" /></div>;
   if (detail.kind === "text") return <div className={cn(box, "px-3 py-2 text-sm")}><Markdown>{detail.text}</Markdown></div>;
   if (detail.kind === "output") return <pre className={cn(box, "whitespace-pre-wrap break-words px-3 py-2 font-mono text-xs leading-relaxed text-fg")}>{detail.text}</pre>;
+  if (detail.kind === "terminal") return <TerminalBlock command={detail.command} output={detail.output} exit={detail.exit} />;
   const hunks = diffHunks(lineDiff(detail.before, detail.after));
   return (
     <pre aria-label="What it changed" className={cn(box, "py-1.5 font-mono text-xs leading-relaxed")}>
@@ -322,6 +325,11 @@ export function PlanList({ plan, working = false }: { plan: AgentPlan; working?:
 }
 
 /** What it says while it works (its plan, what it's doing): Markdown, quieter than the answer. */
+/** What it said and what it did, in the order it happened. */
+export function Told({ narration, actions, onGoToCell }: { narration: readonly string[]; actions: readonly AgentAction[]; onGoToCell: (id: string) => void }) {
+  return inOrder(narration, actions).map((x, i) => (typeof x === "string" ? <Narration key={i} text={x} /> : <ActivityList key={i} actions={x} onGoToCell={onGoToCell} />));
+}
+
 export function Narration({ text }: { text: string }) {
   return (
     <div className="break-words text-sm leading-relaxed text-muted [&_.prose-notes]:text-muted">
@@ -483,19 +491,22 @@ export function WorkingThoughts({
   plan,
   narration,
   actions,
+  live,
   onGoToCell,
 }: {
   doing: string;
   secs: number;
   plan?: AgentPlan;
-  narration?: string;
+  narration: readonly string[];
   actions: readonly AgentAction[];
+  /** The command running now, and the end of what it has printed. */
+  live?: { command: string; output: string };
   onGoToCell: (id: string) => void;
 }) {
   const [open, setOpen] = useState(false);
   const cards = actions.filter((a) => a.detail?.kind === "proposal" || a.detail?.kind === "delete_data");
   const steps = actions.filter((a) => a.detail?.kind !== "proposal" && a.detail?.kind !== "delete_data");
-  const hasDetails = Boolean(plan || narration || steps.length > 0);
+  const hasDetails = Boolean(plan || narration.length || steps.length > 0);
   const stepBadge = steps.length > 0 ? ` · ${steps.length} ${steps.length === 1 ? "step" : "steps"}` : "";
 
   return (
@@ -521,10 +532,12 @@ export function WorkingThoughts({
       {open && hasDetails && (
         <div className="max-h-[260px] space-y-3 overflow-y-auto border-l border-line pl-3 pr-1">
           {plan && <PlanList plan={plan} working />}
-          {narration && <Narration text={narration} />}
-          <ActivityList actions={steps} onGoToCell={onGoToCell} />
+          <Told narration={narration} actions={steps} onGoToCell={onGoToCell} />
         </div>
       )}
+      {/* What it said it is doing, and the terminal as it moves: read without opening anything. */}
+      {!open && narration.length > 0 && <Narration text={narration.at(-1)!} />}
+      {live && <TerminalBlock command={live.command} output={live.output.split("\n").slice(-12).join("\n")} live />}
       {cards.length > 0 && <ActivityList actions={cards} onGoToCell={onGoToCell} />}
     </div>
   );
@@ -567,10 +580,7 @@ export function Finished({ secs, narration, actions, plan, answer, failed, stopp
           </summary>
           <div className="mt-2 max-h-[320px] space-y-3 overflow-y-auto border-l border-line pl-3 pr-1">
             {plan && <PlanList plan={plan} />}
-            {narration.map((m, i) => (
-              <Narration key={i} text={m} />
-            ))}
-            <ActivityList actions={actions} onGoToCell={onGoToCell} />
+            <Told narration={narration} actions={actions} onGoToCell={onGoToCell} />
           </div>
         </details>
       )}

@@ -4,6 +4,7 @@
 // routes, so every limit, approval and budget holds as it does on the page. A function lives five
 // minutes, so the work is passed on to a fresh one between steps (and while it waits for a run); when
 // the token is about to run out it stops, kept whole, and the note goes on with it when next opened.
+import { machineOver } from "@/lib/ai/machine";
 import { hasChanges, keptChanges, runAgent, type AgentCell, type AgentCheckpoint, type AgentNote, type AgentReply, type AgentState } from "@/lib/ai/agent";
 import { keptAnswer } from "@/lib/ai/agent-answer";
 import { AWAY, type JobState } from "@/lib/ai/agent-job";
@@ -309,6 +310,7 @@ function savedNote(deps: AwayDeps, noteId: string, stop: AbortSignal, sleep: Non
     },
     papers: async (query, since) => said(await deps.call(`/api/papers/search?q=${encodeURIComponent(query)}${since ? `&since=${since}` : ""}`, { signal: stop }), "Couldn’t reach the paper indexes."),
     models: modelLabOf((path, init) => deps.call(path, { ...init, signal: stop })),
+    machine: machineOver(noteId, async (body, signal) => answer("/api/machine", await post("/api/machine", body, signal ?? stop))),
     // try_code, on the server whatever was asked for: there is no device here.
     scratch: async (language, code, _where, signal) => {
       const t0 = now();

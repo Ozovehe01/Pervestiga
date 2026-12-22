@@ -28,6 +28,7 @@ export function proposalReply(text: string, plan: readonly string[] | undefined)
 
 /** The calls that change the note, the user's library or the files on their phone: made on a first step only for a specific instruction. */
 const CHANGES = new Set(["add_cell", "edit_cell", "run_cell", "delete_cell", "write_note", "write_cell_note", "replace_note", "save_data", "write_file", "edit_file"]);
+// A shell command isn't one: looking around (ls, a package's version) comes before a proposal, and what it changes is listed and undone.
 export const changesNote = (reply: Pick<AgentReply, "calls">) => reply.calls.some((c) => CHANGES.has(c.tool));
 
 /**

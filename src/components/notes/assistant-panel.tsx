@@ -20,7 +20,7 @@ import { modelLab } from "@/lib/lab/client";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { aiPerDay, aiUsedText } from "@/lib/ai/budget";
 import { agentSummary, hasChanges, keptChanges, runAgent, undoAgent, undoFromKept, type AgentNote, type AgentPlan, type AgentState, type AgentUndo, type AgentCheckpoint } from "@/lib/ai/agent";
-import { keptAnswer, seconds } from "@/lib/ai/agent-answer";
+import { keptAnswer, seconds, toldInOrder } from "@/lib/ai/agent-answer";
 import { atIt, type AgentJob, type JobState } from "@/lib/ai/agent-job";
 import { dropRun, handOver, keepRun, keptRun, LEAVING } from "@/lib/ai/agent-resume";
 import { ASSISTANT_HISTORY, ASSISTANT_LIMITS, ASSISTANT_SUGGESTIONS, followUps, assistantHistory, type LatestRun, type SavedTurn } from "@/lib/ai/assistant";
@@ -37,7 +37,9 @@ import { askIn, pickText, type UserAsk } from "@/lib/ai/ask";
 import { isLanguageId } from "@/lib/code/languages";
 import { StaticCode } from "../code/static-code";
 import { Actions, Composer, CopyAction, Finished, IconAction, ModelTrigger, AskPrompt, Reply, RoundButton, UserMessage, WorkingThoughts } from "./assistant-parts";
-import { IconCheck, IconChevron, IconStop, IconTrash, IconX, MoreMenu, Notice } from "../ui";
+import { IconCheck, IconChevron, IconStop, IconTrash, IconX, MoreMenu, Notice, Segmented } from "../ui";
+import { machineHere } from "@/lib/machine-client";
+import { Terminal } from "./terminal";
 
 interface Props {
   noteId: string;
@@ -88,6 +90,11 @@ type ThreadItem = { at: string; key: string; saved?: SavedTurn; run?: Run };
 export function AssistantPanel({ noteId, memoryHref = null, open, onClose, latest, agentNote, stopCells, onOpen, onGoToCell, onWorking, ready = true, letGo, onElsewhere }: Props) {
   const router = useRouter();
   const [input, setInput] = useState("");
+  /** The conversation, or the terminal the Assistant and the user share. */
+  const [view, setView] = useState<"chat" | "terminal">("chat");
+  const machine = useMemo(() => machineHere(noteId), [noteId]);
+  const theMachine = useRef(machine);
+  theMachine.current = machine;
   /** The question the user hid (its thread key): it stays answerable by typing. */
   const [hidden, setHidden] = useState<string | null>(null);
   const [saved, setSaved] = useState<SavedTurn[]>([]);
@@ -141,6 +148,9 @@ export function AssistantPanel({ noteId, memoryHref = null, open, onClose, lates
     data: { list: () => listDatasets(), save: (url, name) => addDatasetFromUrl(url, name), find: (q) => findDatasetsForAgent(q) },
     papers: (q, since) => findPapers(q, since),
     models: modelLab,
+    get machine() {
+      return theMachine.current;
+    },
     // Code checked before a Python run (ruff), and try_code's throwaway runs.
     check: (code) => import("@/lib/run/ruff").then((m) => m.guardPython(code)),
     scratch: (language, code, where, signal) => import("@/lib/run/scratch").then((m) => m.scratchRun(language, code, where, signal)),
@@ -598,9 +608,12 @@ export function AssistantPanel({ noteId, memoryHref = null, open, onClose, lates
             <span aria-hidden className="h-1 w-10 rounded-full bg-line" />
           </button>
           <header {...sheet.drag} className="flex min-h-12 shrink-0 touch-none items-center gap-1 px-4 sm:min-h-14 sm:touch-auto">
-            <h2 id="assistant-title" className="min-w-0 flex-1 truncate text-[15px] font-medium text-fg">
+            <h2 id="assistant-title" className="sr-only">
               Assistant
             </h2>
+            <div className="min-w-0 flex-1">
+              <Segmented label="Show" value={view} onChange={setView} options={[{ value: "chat", label: "Assistant" }, { value: "terminal", label: "Terminal" }]} />
+            </div>
             {((!empty && !working) || memoryHref) && (
               <MoreMenu
                 label="Assistant options"
@@ -618,7 +631,8 @@ export function AssistantPanel({ noteId, memoryHref = null, open, onClose, lates
             </span>
           </header>
 
-          <div aria-live="polite" className="min-h-0 flex-1 overflow-y-auto px-4 [overscroll-behavior:contain]">
+          {view === "terminal" && open && <Terminal machine={machine} busy={!!working} />}
+          <div aria-live="polite" hidden={view !== "chat"} className={cn("min-h-0 flex-1 overflow-y-auto px-4 [overscroll-behavior:contain]", view !== "chat" && "hidden")}>
             {empty && (
               <section aria-label="Start" className="flex min-h-full flex-col justify-center py-8">
                 <p className="text-[22px] font-medium leading-snug tracking-[-0.01em] text-fg">What should we do with this note?</p>
@@ -656,7 +670,7 @@ export function AssistantPanel({ noteId, memoryHref = null, open, onClose, lates
             <div ref={end} />
           </div>
 
-          <div className="shrink-0 px-4 pb-[max(env(safe-area-inset-bottom),12px)] pt-2">
+          <div hidden={view !== "chat"} className={cn("shrink-0 px-4 pb-[max(env(safe-area-inset-bottom),12px)] pt-2", view !== "chat" && "hidden")}>
             {notice && <Notice className="mb-2" onDismiss={() => setNotice(null)}>{notice}</Notice>}
             {speech.state.state === "denied" && <Notice className="mb-2" onDismiss={speech.clear}>{speech.state.message}</Notice>}
             {pending && (
@@ -744,8 +758,7 @@ const IconCode = () => <span aria-hidden className="font-mono text-[11px] font-m
 /** A request the agent is working on, or has finished. */
 function RunReply({ run, onUndo, onRetry, onDelete, onGoToCell }: { run: Run; onUndo: () => void; onRetry?: () => void; onDelete: () => void; onGoToCell: (id: string) => void }) {
   const s = run.state;
-  const actions = s.steps.flatMap((st) => st.actions);
-  const said = s.steps.map((st) => st.message.trim()).filter(Boolean);
+  const { narration, actions } = toldInOrder(s);
   const now = useTicker(s.status === "working");
   const secs = seconds(run.at, s.status === "working" ? new Date(now).toISOString() : run.ended);
   if (s.status === "working") {
@@ -754,8 +767,9 @@ function RunReply({ run, onUndo, onRetry, onDelete, onGoToCell }: { run: Run; on
         doing={s.doing}
         secs={secs}
         plan={s.plan}
-        narration={said.at(-1)}
+        narration={narration}
         actions={actions}
+        live={s.live}
         onGoToCell={onGoToCell}
       />
     );
@@ -763,10 +777,10 @@ function RunReply({ run, onUndo, onRetry, onDelete, onGoToCell }: { run: Run; on
   return (
     <Finished
       secs={secs}
-      narration={s.status === "done" ? said.slice(0, -1) : said}
+      narration={narration}
       actions={actions}
       plan={s.plan}
-      answer={s.status === "done" ? (said.at(-1) ?? "") : ""}
+      answer={s.status === "done" ? (s.steps.findLast((st) => st.message.trim())?.message.trim() ?? "") : ""}
       failed={s.status === "failed" ? { message: s.message, offer: s.offer, onRetry } : undefined}
       stopped={s.status === "stopped"}
       canUndo={hasChanges(run.undo)}

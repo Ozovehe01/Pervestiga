@@ -43,6 +43,7 @@ const nextConfig: NextConfig = {
   poweredByHeader: false,
   // Server runs send the browser's capture module along with the code (and the import names for installing what's missing).
   outputFileTracingIncludes: {
+    "/api/machine": ["./src/lib/server/pv_machine.py"],
     "/api/run": ["./public/workers/pv_capture.py", "./public/workers/pypi-names.json"],
     "/api/runs": ["./public/workers/pv_capture.py", "./public/workers/pypi-names.json", "./src/lib/server/pv_job.py", "./src/lib/server/pv_own.py"],
   },

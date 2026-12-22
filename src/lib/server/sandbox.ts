@@ -11,6 +11,9 @@ export {
   startOnModal as startInBackground, // start; the run posts its result to /api/runs/<id>/complete
   listLabOnModal as listLab, // what the user's lab storage holds (the Models library)
   labDownloadOnModal as labDownload, // a short-lived private download of one lab path
+  findMachine, // the user's cloud machine, when it is running (machine.ts asks it)
+  startMachine, // … and one started
+  type CloudMachine,
   deleteUserVolumes, // a deleted account's own storage (lab, download cache)
 } from "./modal";
 /** As startInBackground, on the user's own account. */

@@ -151,7 +151,7 @@ def model_dir(p):
     return None
 def walk(p, rel, depth):
     for name in sorted(os.listdir(p)):
-        if name.startswith(".") or len(out) >= 300: continue
+        if name.startswith(".") or (depth == 0 and name == "work") or len(out) >= 300: continue
         full, r = os.path.join(p, name), (rel + "/" + name if rel else name)
         if os.path.isdir(full):
             m = model_dir(full)

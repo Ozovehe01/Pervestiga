@@ -155,8 +155,9 @@ export function isSerious(transcript: readonly LiveMessage[], request = ""): boo
           if (Array.isArray(input.steps) && input.steps.length >= 3) bigPlan = true;
         } else if (name === "ask_referee" || name === "ask_coach") {
           askedReferee = true;
-        } else if ((name === "add_cell" || name === "edit_cell" || name === "try_code") && typeof input.code === "string") {
-          if (COMPLEX_CODE.test(input.code)) {
+        } else if (["add_cell", "edit_cell", "try_code", "shell", "write_file"].includes(name)) {
+          const written = [input.code, input.command, input.text].find((x) => typeof x === "string") ?? "";
+          if (COMPLEX_CODE.test(written as string)) {
             hasComplexCode = true;
             complexSignal = true;
           }

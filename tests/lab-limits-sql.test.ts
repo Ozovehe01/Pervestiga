@@ -27,6 +27,7 @@ describe("lab_take", () => {
       expect(await take(tx, "push", 2)).toBe(0);
       expect(await take(tx, "get", 2)).toBe(0);
       expect(await take(tx, "fetch", 2)).toBe(0);
+      expect(await take(tx, "machine", 2)).toBe(0);
       await expect(take(tx, "anything", 2)).rejects.toThrow(/Not a lab action/);
       await tx.rollback();
     });

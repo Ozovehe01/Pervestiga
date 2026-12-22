@@ -12,6 +12,8 @@
 //
 // No network or React here: the loop (runAgent) is given the note's cells and the step request as
 // functions, so it is tested with fakes and shared by the Assistant panel.
+import { fileName, isMachineCall, MACHINE_FILE_TOOLS, machineCall, machineRule, machineTools, withShell, type OnLive } from "./agent-machine";
+import type { Machine } from "./machine";
 import { canTry, formatParams, KIND_LABEL, labSize, nameOf, repoNameFor, validRepoName, type FoundModel, type LabEntry } from "@/lib/lab/models";
 import { z } from "zod";
 import { ASK_RULE, ASK_TOOL_DESCRIPTION, askBlock, readAsk, withoutAsk } from "./ask";
@@ -75,16 +77,23 @@ const phoneCalls = (maxText: number) =>
     z.object({ tool: z.literal("find_files"), query: z.string().trim().min(1).max(200), path: phonePath.default("") }),
     z.object({ tool: z.literal("read_file"), path: phonePath.min(1), line: z.number().int().min(1).optional().catch(undefined) }),
     z.object({ tool: z.literal("write_file"), path: phonePath.min(1), text: z.string().max(maxText) }),
-    z.object({ tool: z.literal("edit_file"), path: phonePath.min(1), find: z.string().min(1).max(maxText), replace: z.string().max(maxText).default("") }),
+    z.object({ tool: z.literal("edit_file"), path: phonePath.min(1), find: z.string().min(1).max(maxText), replace: z.string().max(maxText).default(""), all: z.boolean().optional().catch(undefined) }),
     z.object({ tool: z.literal("copy_to_data"), path: phonePath.min(1) }),
     z.object({ tool: z.literal("connect_folder"), why: z.string().trim().max(300).default("") }),
   ] as const;
 /** A cell's "Note before run" or "Note after run" (CELL_NOTE_TOOLS): made by an app that says it can (agentRequest.cellNotes). */
 const cellNoteCall = z.object({ tool: z.literal("write_cell_note"), cell: cellNumber, side: z.enum(["before", "after"]), text: z.string().trim().min(1).max(4_000) });
+/** On the workspace's cloud machine (agent-machine.ts): made by an app that says it can (agentRequest.machine). */
+const shellCalls = [
+  z.object({ tool: z.literal("shell"), command: z.string().trim().min(1).max(AGENT_LIMITS.maxCodeChars), about: z.string().trim().max(200).default(""), background: z.boolean().optional().catch(undefined), minutes: z.number().positive().max(240).optional().catch(undefined) }),
+  z.object({ tool: z.literal("shell_more"), job: z.string().regex(/^\d{1,9}$/) }),
+  z.object({ tool: z.literal("shell_stop"), job: z.string().regex(/^\d{1,9}$/) }),
+] as const;
 /** Paper search (PAPER_TOOLS): made by an app that says it can (agentRequest.papers), so an older one isn't asked to. */
 const paperCall = z.object({ tool: z.literal("find_papers"), query: z.string().trim().min(1).max(200), since: z.number().int().min(1800).max(2100).optional().catch(undefined) });
 const agentCall = z.discriminatedUnion("tool", [
   ...notesCalls,
+  ...shellCalls,
   paperCall,
   ...phoneCalls(AGENT_LIMITS.maxCodeChars),
   ...dataCalls,
@@ -111,6 +120,7 @@ const agentStep = z.object({
     .array(
       z.discriminatedUnion("tool", [
         ...notesCalls,
+        ...shellCalls,
         paperCall,
         ...phoneCalls(AGENT_LIMITS.maxHistoryCodeChars),
         ...dataCalls,
@@ -209,6 +219,8 @@ export const agentRequest = z
     papers: z.boolean().optional(),
     /** This app can make write_cell_note. Old apps leave it out and aren't asked to. */
     cellNotes: z.boolean().optional(),
+    /** This app has the workspace's cloud machine (shell, and files on it). Old apps leave it out and keep try_code. */
+    machine: z.boolean().optional(),
     title: z.string().max(200),
     note: z.string().max(ASSISTANT_LIMITS.maxContextChars, TOO_LONG),
     steps: z.array(agentStep).max(AGENT_LIMITS.steps),
@@ -490,7 +502,19 @@ const CELL_NOTE_TOOLS = [
 export const CELL_NOTES_RULE =
   "Every cell has two notes the user reads around it: Note before run, above the code, and Note after run, below the output. They are the experiment's record, a required part of the work and not an extra: write both, with write_cell_note, for every cell you add. Before: in the same reply that adds the cell, ahead of run_cell, say what the cell does and why and what you expect, so it is a real prediction and not one written after seeing the result. After: once you have read the output, say what it showed with its numbers, whether it matched what you expected, and what follows. When you change and run such a cell again, bring its Note after run up to date. Plain words, one to three sentences, only what the note shows. If a cell has already run when you write its Note before run, say what it does and leave the prediction out. For the user's own cells, write these notes only when asked. Read them too: what the user wrote there is their expectation and their reading of the result.";
 
-export const toolsFor = (input: { phone?: PhoneFolders; papers?: boolean; cellNotes?: boolean }) => [...AGENT_TOOLS, ...(input.cellNotes ? CELL_NOTE_TOOLS : []), ...(input.papers ? PAPER_TOOLS : []), ...(input.phone ? PHONE_TOOLS : [])];
+export const toolsFor = (input: { phone?: PhoneFolders; papers?: boolean; cellNotes?: boolean; machine?: boolean }) => [
+  // The machine's shell does all try_code did, and lasts: one or the other.
+  ...(input.machine ? AGENT_TOOLS.filter((t) => t.function.name !== "try_code") : AGENT_TOOLS),
+  ...(input.machine ? machineTools(!!input.phone) : []),
+  ...(input.cellNotes ? CELL_NOTE_TOOLS : []),
+  ...(input.papers ? PAPER_TOOLS : []),
+  // With both, the three file tools are one set: the path says where.
+  ...(input.phone ? PHONE_TOOLS.filter((t) => !input.machine || !MACHINE_FILE_TOOLS.has(t.function.name)) : []),
+];
+
+/** Everything the model is told before the conversation, for what the app that asked can do. */
+export const rulesFor = (input: { language: string; phone?: PhoneFolders; cellNotes?: boolean; machine?: boolean; noteId?: string }) =>
+  [input.machine ? withShell(agentRules(input.language)) : agentRules(input.language), input.machine ? machineRule(input.noteId, !!input.phone) : "", input.cellNotes ? CELL_NOTES_RULE : "", phoneRule(input.phone)].filter(Boolean).join("\n\n");
 
 /** The results of a step's calls, as the model reads them in the next. */
 function resultsText(results: readonly string[]): string {
@@ -513,9 +537,9 @@ function historyTurns(history: AssistantHistory) {
 }
 
 /** Chat messages for one step: the rules, the conversation so far, the request, each earlier step and its results, then the note as it is now. */
-export function agentMessages({ request, language, title, note, steps, history = NO_HISTORY, phone, cellNotes }: z.output<typeof agentRequest>): ChatMessage[] {
+export function agentMessages({ request, language, title, note, steps, history = NO_HISTORY, phone, cellNotes, machine, noteId }: z.output<typeof agentRequest>): ChatMessage[] {
   const now = `${earlierBlock(history.summary)}${noteBlock(title, note)}\n\nCode language for this note: ${languageConfig(language).label}`;
-  const out: ChatMessage[] = [{ role: "system", content: [agentRules(language), cellNotes ? CELL_NOTES_RULE : "", phoneRule(phone)].filter(Boolean).join("\n\n") }, ...historyTurns(history), { role: "user", content: `Request: ${request}` }];
+  const out: ChatMessage[] = [{ role: "system", content: rulesFor({ language, phone, cellNotes, machine, noteId }) }, ...historyTurns(history), { role: "user", content: `Request: ${request}` }];
   steps.forEach((s, i) => {
     const plan = s.plan ? `\n[Plan: ${s.plan.join("; ")}]` : "";
     if (s.calls.length) {
@@ -759,15 +783,16 @@ export function keptChanges(undo: AgentUndo): AgentChanges {
     changed: undo.changed.map((c) => ({ id: c.id, code: c.code })),
     note: undo.note.map((e) => ({ wrote: e.wrote, ...(e.replaced !== undefined ? { replaced: e.replaced } : {}) })),
     ...(undo.cellNotes?.length ? { cellNotes: undo.cellNotes.map((e) => ({ ...e })) } : {}),
+    ...(undo.machine ? { machine: { mark: undo.machine.mark, files: [...undo.machine.files] } } : {}),
   };
 }
 
 /** Undo from what was kept with the turn: text changes are taken back by what was written (the whole text before isn't kept). */
 export function undoFromKept(c: AgentChanges): AgentUndo {
-  return { added: [...c.added], changed: c.changed.map((x) => ({ ...x })), note: c.note.map((e) => ({ before: "\u0000", after: "\u0000", wrote: e.wrote, replaced: e.replaced })), ...(c.cellNotes?.length ? { cellNotes: c.cellNotes.map((e) => ({ ...e })) } : {}) };
+  return { added: [...c.added], changed: c.changed.map((x) => ({ ...x })), note: c.note.map((e) => ({ before: "\u0000", after: "\u0000", wrote: e.wrote, replaced: e.replaced })), ...(c.cellNotes?.length ? { cellNotes: c.cellNotes.map((e) => ({ ...e })) } : {}), ...(c.machine ? { machine: { mark: c.machine.mark, files: [...c.machine.files] } } : {}) };
 }
 
-export const hasChanges = (c: Pick<AgentChanges, "added" | "changed" | "note" | "cellNotes"> | undefined) => !!c && c.added.length + c.changed.length + c.note.length + (c.cellNotes?.length ?? 0) > 0;
+export const hasChanges = (c: Pick<AgentChanges, "added" | "changed" | "note" | "cellNotes" | "machine"> | undefined) => !!c && c.added.length + c.changed.length + c.note.length + (c.cellNotes?.length ?? 0) + (c.machine?.files.length ?? 0) > 0;
 
 /** `# timeout:` (or `// timeout:`) in the code, in seconds: 600, 600s, 90m, 1.5h or 6h; null when none or unreadable. */
 export function timeoutLine(code: string): number | null {
@@ -895,6 +920,8 @@ export interface AgentNote {
    * no line defines), so a run isn't spent on them. Absent, or [] when it looks runnable.
    */
   check?(code: string): Promise<{ line: number; message: string }[]>;
+  /** The workspace's cloud machine (shell, and files on it); absent where it can't be reached. */
+  machine?: Machine;
   /** try_code: runs throwaway code outside the note and gives back what it printed. Absent where it can't. */
   scratch?(language: LanguageId, code: string, where: RunWhere, signal: AbortSignal): Promise<ScratchRun>;
 }
@@ -1088,6 +1115,8 @@ export type ActionDetail =
   | { kind: "code"; language: string; code: string }
   | { kind: "diff"; before: string; after: string }
   | { kind: "output"; text: string }
+  /** A command in the workspace's terminal: what was typed, what it printed, how it ended (null: still going, or stopped). */
+  | { kind: "terminal"; command: string; output: string; exit: number | null; cwd?: string }
   | { kind: "text"; text: string }
   | ({ kind: "proposal"; applied?: boolean } & NoteProposal)
   /** A Data library file the agent asks to delete: removed only when the user taps Delete. */
@@ -1100,6 +1129,8 @@ export interface AgentAction {
   /** The cell it's about, so the panel can go to it. */
   cellId?: string;
   detail?: ActionDetail;
+  /** Which of the request's narration was said last before it, so what it said and what it did read in order. */
+  after?: number;
 }
 
 /** Details are kept with the turn, so each is cut to this (the whole is in the note). */
@@ -1129,7 +1160,7 @@ export interface AgentPlan {
 }
 
 export type AgentState = (
-  | { status: "working"; steps: AgentDone[]; doing: string; /** The step it is on, from 1. */ step: number }
+  | { status: "working"; steps: AgentDone[]; doing: string; /** The step it is on, from 1. */ step: number; /** The command running now, and the end of what it has printed. */ live?: { command: string; output: string } }
   | { status: "done"; steps: AgentDone[] }
   | { status: "stopped"; steps: AgentDone[] }
   | { status: "failed"; steps: AgentDone[]; message: string; offer?: string }
@@ -1150,6 +1181,8 @@ export interface AgentUndo {
   note: NoteEdit[];
   /** What it wrote in cells' notes (write_cell_note): taken out again by what was written, the user's own words kept. */
   cellNotes?: { id: string; side: CellNoteSide; wrote: string }[];
+  /** The cloud machine: its files as kept before this request's first change, and the ones changed since. */
+  machine?: { mark: string; files: string[] };
 }
 
 /** One step's request: the body to send to /api/agent, answered by the reply. */
@@ -1292,7 +1325,7 @@ export async function runAgent(
       const last = step === maxSteps - 1;
       // Its last step: it's told to finish, so it ends with an answer rather than a "go on".
       const steps = last ? [...recent.slice(-(AGENT_LIMITS.steps - 2)), sentStep({ message: "", calls: [], results: [LAST_STEP_RESULT] })] : recent;
-      const body: AgentRequest = { request, language, ...(note.id ? { noteId: note.id } : {}), ...(note.papers ? { papers: true } : {}), ...(note.setCellNote ? { cellNotes: true } : {}), title: now.title, note: [graph, noteContext(now.body, agentCells(now.cells, own), room).text].filter(Boolean).join("\n\n"), steps, history };
+      const body: AgentRequest = { request, language, ...(note.id ? { noteId: note.id } : {}), ...(note.papers ? { papers: true } : {}), ...(note.setCellNote ? { cellNotes: true } : {}), ...(note.machine ? { machine: true } : {}), title: now.title, note: [graph, noteContext(now.body, agentCells(now.cells, own), room).text].filter(Boolean).join("\n\n"), steps, history };
       if (live && !mid) {
         // Live: the system prompt stays the same for the whole request (a cell in another language changes nothing).
         liveLanguage ??= language;
@@ -1403,7 +1436,7 @@ export async function runAgent(
         known = [...new Set([...known, ...undo.added])];
         checkpoint(step, shown.slice(0, -1), { reply: bare, results: [...results], actions: [...done.actions], loopWhy, cells: known });
         report({ status: "working", steps: [...shown], doing: doingText(call), step: sent.length + 1 });
-        const { result, action } = (mid && (await halfMade(call, acting, undo, known))) || (await makeCall(call, acting, undo, signal, reach));
+        const { result, action } = (mid && (await halfMade(call, acting, undo, known))) || (await makeCall(call, acting, undo, signal, reach, (live) => report({ status: "working", steps: [...shown], doing: doingText(call), step: sent.length + 1, live })));
         mid = undefined;
         // Stopped or left while the call was being made: what it gave isn't its result (a run cut short reads as failed).
         if (signal.aborted) return done.actions.push(action), report({ status: "stopped", steps: [...shown] });
@@ -1445,6 +1478,12 @@ const assistantLanguageOf = (cells: readonly { language: string }[]): LanguageId
 };
 
 function doingText(call: AgentCall): string {
+  if (call.tool === "shell") return call.about || "Running a command…";
+  if (call.tool === "shell_more") return "Waiting for the command…";
+  if (call.tool === "shell_stop") return "Stopping the command…";
+  if (call.tool === "read_file") return `Reading ${fileName(call.path)}…`;
+  if (call.tool === "write_file") return `Writing ${fileName(call.path)}…`;
+  if (call.tool === "edit_file") return `Changing ${fileName(call.path)}…`;
   if (call.tool === "find_notes") return "Looking through your notes…";
   if (call.tool === "read_note") return "Reading another note…";
   if (call.tool === "ask_note") return "Asking another note…";
@@ -1771,8 +1810,9 @@ async function papersCall(query: string, since: number | undefined, note: AgentN
 }
 
 /** Makes one call on the note: what goes back to the agent, and the line the user reads. */
-export async function makeCall(call: AgentCall, note: AgentNote, undo: AgentUndo, signal: AbortSignal = new AbortController().signal, reach?: Reach): Promise<{ result: string; action: AgentAction }> {
+export async function makeCall(call: AgentCall, note: AgentNote, undo: AgentUndo, signal: AbortSignal = new AbortController().signal, reach?: Reach, onLive?: OnLive): Promise<{ result: string; action: AgentAction }> {
   try {
+    if (note.machine && isMachineCall(call)) return await machineCall(call, note.machine, undo, signal, onLive);
     if (call.tool === "find_notes" || call.tool === "read_note" || call.tool === "ask_note" || call.tool === "propose_change") return await notesCall(call, reach, signal);
     if (call.tool === "list_data" || call.tool === "save_data" || call.tool === "delete_data" || call.tool === "find_datasets") return await dataCall(call, note.data);
     if (call.tool === "find_papers") return await papersCall(call.query, call.since, note);
@@ -1830,11 +1870,13 @@ export async function makeCall(call: AgentCall, note: AgentNote, undo: AgentUndo
       await note.setCode(cell.id, limited);
     }
     await note.run(cell.id, where);
+    note.machine?.cellRan(); // what it saved in /lab is there for the shell
     let after = (await note.read()).cells.find((c) => c.id === cell.id);
     // A library the device doesn't have: run again on the server by itself, without the model.
     if (where !== "server" && after?.language === "python" && after.last_run?.outcome === "error" && /ModuleNotFoundError|No module named/.test(after.last_run.error_line ?? after.last_run.stderr)) {
       where = "server";
       await note.run(cell.id, where);
+      note.machine?.cellRan();
       after = (await note.read()).cells.find((c) => c.id === cell.id);
     }
     // The seer looks at what it showed, so the report says what the figure shows, not only that there is one.
@@ -1967,6 +2009,13 @@ export async function undoAgent(note: AgentNote, undo: AgentUndo): Promise<void>
     // Only its own words go; what the user wrote there, before or since, stays.
     if (cell && cellNoteOf(cell, e.side).includes(e.wrote)) await note.setCellNote?.(e.id, e.side, removeNoteText(cellNoteOf(cell, e.side), e.wrote).trim());
     undo.cellNotes.shift();
+  }
+  if (undo.machine) {
+    if (undo.machine.files.length) {
+      if (!note.machine) throw new Error("the cloud machine can’t be reached here");
+      await note.machine.ask({ op: "undo", mark: undo.machine.mark, only: undo.machine.files });
+    }
+    delete undo.machine;
   }
   while (undo.note.length) {
     const e = undo.note.at(-1)!;

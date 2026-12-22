@@ -1,0 +1,171 @@
+"""The workspace's cloud machine (src/lib/server/pv_machine.py), run for real in a folder of its own.
+    python -m unittest tests/pv_machine_test.py"""
+import json
+import os
+import subprocess
+import sys
+import tempfile
+import time
+import unittest
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+PROGRAM = os.path.join(HERE, "../src/lib/server/pv_machine.py")
+
+
+class Machine(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        d = os.path.realpath(self.tmp.name)
+        self.work = os.path.join(d, "work", "note-1")
+        self.env = {**os.environ, "PV_WORK": os.path.join(d, "work"), "PV_MACHINE": os.path.join(d, "machine"), "PV_KEPT": os.path.join(d, "kept"), "PV_IDLE": "2"}
+        os.makedirs(self.work)
+        self.d = d
+        self.addCleanup(self.tmp.cleanup)
+
+    def ask(self, op, space="note-1", **kw):
+        r = subprocess.run([sys.executable, PROGRAM, "ask"], input=json.dumps({"op": op, "space": space, **kw}), env=self.env, cwd=self.d, capture_output=True, text=True, timeout=60)
+        self.assertEqual(r.returncode, 0, r.stderr)
+        return json.loads(r.stdout)
+
+    def sh(self, command, **kw):
+        r = self.ask("run", command=command, **{"wait": 15, **kw})
+        self.assertTrue(r["ok"], r)
+        return r
+
+    def file(self, path, text=None):
+        p = os.path.join(self.work, path)
+        if text is None:
+            with open(p) as f:
+                return f.read()
+        os.makedirs(os.path.dirname(p), exist_ok=True)
+        with open(p, "w") as f:
+            f.write(text)
+
+    def test_one_shell_that_lasts(self):
+        r = self.sh("mkdir -p 'a b' && cd 'a b' && export NAME='it'\"'\"'s\nme' && echo hi; echo oops >&2; false")
+        self.assertEqual((r["text"], r["done"]["exit"], r["cwd"]), ("hi\noops\n", 1, os.path.join(self.work, "a b")))
+        self.assertEqual(self.sh('pwd; echo "$NAME"')["text"], f"{self.work}/a b\nit's\nme\n")
+        self.sh("cd ..; exit 3")
+        self.assertEqual(self.sh("pwd")["text"], self.work + "\n")
+        self.sh("rm -rf 'a b'; mkdir gone; cd gone; rmdir ../gone")
+        self.assertEqual(self.sh("pwd")["done"]["exit"], 0)
+
+    def test_the_first_command_starts_in_the_workspace(self):
+        self.assertEqual(self.sh("pwd")["text"], self.work + "\n")
+
+    def test_each_note_has_its_own_shell_and_files(self):
+        self.sh("mkdir x; cd x; export A=1; echo secret > f")
+        self.env["HF_TOKEN"] = "hf_zz"
+        other = self.sh('pwd; echo "[$A]"; ls', space="note-2")
+        self.assertEqual(other["text"], os.path.join(self.d, "work", "note-2") + "\n[]\n")
+        self.assertFalse(self.ask("run", space="../note-1", command="ls")["ok"])
+        self.assertFalse(self.ask("run", space=None, command="ls")["ok"])
+        self.sh("true")
+        with open(os.path.join(self.d, "machine", "note-1", "env")) as f:
+            self.assertNotIn("hf_zz", f.read())
+
+    def test_storage_is_read_again_only_when_no_job_has_files_open(self):
+        self.assertTrue(self.ask("settle")["free"])
+        r = self.sh("sleep 30", wait=0)
+        self.assertFalse(self.ask("settle", space="note-2")["free"])
+        self.ask("stop", job=r["job"])
+        self.assertTrue(self.ask("settle")["free"])
+
+    def test_the_terminal_shows_every_command_without_keeping_it_awake(self):
+        self.assertEqual(self.ask("jobs")["jobs"], [])
+        self.sh("echo hi; exit 4")
+        r = self.sh("printf 'é%.0s' $(seq 9000); sleep 30", wait=1)
+        before = os.path.getmtime(os.path.join(self.d, "machine", "alive"))
+        time.sleep(0.05)
+        j = self.ask("jobs")
+        self.assertEqual(os.path.getmtime(os.path.join(self.d, "machine", "alive")), before)
+        self.assertEqual([(x["job"], x["text"][-4:], x["cut"], x["done"] and x["done"]["exit"]) for x in j["jobs"]], [("1", "hi\n", False, 4), ("2", "éééé", True, None)])
+        self.ask("stop", job=r["job"])
+
+    def test_a_long_job_is_read_as_it_grows(self):
+        r = self.sh("echo one; sleep 3; echo two", wait=10)
+        self.assertEqual((r["text"], r["done"], r["running"]), ("one\n", None, [r["job"]]))
+        r2 = self.ask("poll", job=r["job"], at=r["at"], wait=10)
+        self.assertEqual((r2["text"], r2["done"]["exit"]), ("two\n", 0))
+
+    def test_stop_ends_everything_it_started(self):
+        r = self.sh("trap '' TERM; (trap '' TERM; sleep 61) & echo up; sleep 62", wait=2)
+        s = self.ask("stop", job=r["job"])
+        self.assertEqual(s["done"]["why"], "stopped")
+        self.assertEqual(subprocess.run(["pgrep", "-fx", "sleep 6[12]"], capture_output=True).stdout, b"")
+        self.assertEqual(self.sh("sleep 63", limit=1)["done"]["why"], "limit")
+
+    def test_output_arrives_whole(self):
+        r = self.sh("python3 -c \"print('é🎉' * 30000)\"")
+        got, n = r["text"], 0
+        while not r["done"] and n < 20:
+            r = self.ask("poll", job=r["job"], at=r["at"], wait=5)
+            got += r["text"]
+            n += 1
+        self.assertEqual(got, "é🎉" * 30000 + "\n")
+        self.assertEqual(self.sh("cat")["done"]["exit"], 0)  # nothing to read: it ends
+
+    def test_a_server_left_running_doesnt_hold_the_shell(self):
+        r = self.sh("nohup sleep 4 >/dev/null 2>&1 & echo started")
+        self.assertEqual((r["text"], r["done"]["exit"]), ("started\n", 0))
+
+    def test_files(self):
+        w = self.ask("write", path="src/a.py", text="x = 1\ny = 1\n")
+        self.assertEqual((w["made"], w["lines"]), (True, 2))
+        self.assertEqual(self.ask("read", path="src/a.py")["text"], "1\tx = 1\n2\ty = 1")
+        e = self.ask("edit", path="src/a.py", find="y = 1", replace="y = 2")
+        self.assertEqual((e["line"], self.file("src/a.py")), (2, "x = 1\ny = 2\n"))
+        self.assertIn("isn't in", self.ask("edit", path="src/a.py", find="z", replace="")["said"])
+        self.assertIn("2 times", self.ask("edit", path="src/a.py", find=" = ", replace="=")["said"])
+        self.assertEqual(self.ask("edit", path="src/a.py", find=" = ", replace="=", all=True)["count"], 2)
+        self.assertIn("Did you mean a.py", self.ask("read", path="src/A.PY")["said"])
+        with open(os.path.join(self.work, "w.txt"), "wb") as f:
+            f.write(b"a\r\nb\r\n\xff")
+        self.ask("edit", path="w.txt", find="a\nb", replace="a\nc")
+        with open(os.path.join(self.work, "w.txt"), "rb") as f:
+            self.assertEqual(f.read(), b"a\r\nc\r\n\xff")  # its line ends and odd bytes stay
+        self.file("long.txt", "\n".join(f"line {i}" for i in range(5000)))
+        r = self.ask("read", path="long.txt")
+        nxt = int(r["text"].rsplit("line ", 1)[1].rstrip("."))
+        self.assertTrue(self.ask("read", path="long.txt", line=nxt)["text"].startswith(f"{nxt}\tline {nxt - 1}\n"))
+
+    def test_undo_takes_back_whatever_did_it(self):
+        self.file("a.txt", "one")
+        self.file("d/b.txt", "b")
+        self.file(".gitignore", "secret.txt\n")
+        self.file("secret.txt", "s")
+        self.sh("git init -q . && git add -A && git -c user.name=u -c user.email=u@x commit -qm mine && chmod +x a.txt")
+        head = self.sh("git rev-parse HEAD; git status --short -- ':!node_modules' | wc -l")["text"]
+        m = self.ask("mark", label="before")["mark"]
+        self.assertEqual(self.ask("diff", mark=m)["count"], 0)
+        self.sh("echo two > a.txt; rm -r d; rm secret.txt; mkdir -p n/m node_modules/x; echo new > 'n/m/é .txt'; echo k > node_modules/x/i.js")
+        d = self.ask("diff", mark=m)
+        self.assertEqual(sorted((f["kind"], f["path"]) for f in d["files"]), [("added", "n/m/é .txt"), ("changed", "a.txt"), ("deleted", "d/b.txt"), ("deleted", "secret.txt")])
+        self.assertIn("-one", d["text"])
+        self.assertEqual(self.ask("undo", mark=m)["count"], 4)
+        self.assertEqual((self.file("a.txt"), self.file("d/b.txt"), self.file("secret.txt"), os.path.exists(os.path.join(self.work, "n"))), ("one", "b", "s", False))
+        self.assertTrue(os.access(os.path.join(self.work, "a.txt"), os.X_OK))
+        self.assertTrue(os.path.exists(os.path.join(self.work, "node_modules/x/i.js")))
+        self.assertEqual(self.sh("git rev-parse HEAD; git status --short -- ':!node_modules' | wc -l")["text"], head)  # the user's own git is untouched
+        self.assertFalse(self.ask("undo", mark="0" * 40)["ok"])
+
+    def test_a_command_says_what_it_changed_and_only_that_is_undone(self):
+        self.file("mine.txt", "1")
+        m = self.ask("mark")["mark"]
+        self.assertEqual(self.sh("ls", mark=m)["files"], [])
+        self.assertEqual(self.sh("echo x > agent.txt", mark=m)["files"], [{"path": "agent.txt", "kind": "added"}])
+        self.file("mine.txt", "2")
+        self.assertEqual(self.ask("undo", mark=m, only=["agent.txt"])["count"], 1)
+        self.assertEqual((self.file("mine.txt"), os.path.exists(os.path.join(self.work, "agent.txt"))), ("2", False))
+
+    def test_it_sleeps_when_nothing_happens_but_not_during_a_job(self):
+        s = subprocess.Popen([sys.executable, PROGRAM, "serve"], env=self.env, cwd=self.d)
+        self.addCleanup(s.kill)
+        self.sh("sleep 5", wait=0)
+        time.sleep(4)
+        self.assertIsNone(s.poll())
+        s.wait(timeout=12)
+
+
+if __name__ == "__main__":
+    unittest.main()

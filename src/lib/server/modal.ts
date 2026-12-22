@@ -10,7 +10,7 @@
 // writes the output to files and sends it back itself, so no stream is involved.
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { ModalClient, type Image, type Sandbox, type Volume } from "modal";
+import { AlreadyExistsError, ModalClient, NotFoundError, type Image, type Sandbox, type Volume } from "modal";
 import {
   autoInstallNote,
   buildCommand,
@@ -22,6 +22,7 @@ import {
   LAB_DIR,
   capturesOutputs,
   imageLayers,
+  machineLayers,
   IMAGES,
   LIMITS,
   pythonImageLayers,
@@ -215,6 +216,63 @@ export async function runOnModal(language: ServerLanguageId, code: string, d: Di
   } finally {
     signal?.removeEventListener("abort", stop);
     stop();
+  }
+}
+
+// ------------------------------------------------------------------ the workspace's machine (machine.ts)
+
+/** Longest one lives, whatever it is doing; it ends by itself long before when nobody uses it. */
+const MACHINE_LIFE_MS = 6 * 3600_000;
+
+/** A machine that stays: what machine.ts needs of it, whoever provides it. */
+export interface CloudMachine {
+  /** Runs a program to its end, with `input` on its standard input. */
+  exec(command: string[], opts?: { input?: string; env?: Record<string, string>; timeoutMs?: number }): Promise<{ out: string; err: string; code: number }>;
+  put(path: string, text: string): Promise<void>;
+  /** Reads the user's storage again: what other machines wrote there. Fails while a file in it is open. */
+  readAgain(): Promise<void>;
+  end(): void;
+}
+
+const machineOf = (sb: Sandbox): CloudMachine => ({
+  async exec(command, { input, env, timeoutMs } = {}) {
+    const p = await sb.exec(command, { mode: "text", ...(env ? { env } : {}), ...(timeoutMs ? { timeoutMs } : {}) });
+    if (input !== undefined) {
+      const w = p.stdin.getWriter();
+      await w.write(input);
+      await w.close();
+    }
+    const [out, err, code] = await Promise.all([p.stdout.readText(), p.stderr.readText(), p.wait()]);
+    return { out, err, code };
+  },
+  put: (path, text) => sb.filesystem.writeText(text, path),
+  readAgain: () => sb.reloadVolumes({ timeoutMs: 15_000 }),
+  end: () => void sb.terminate().catch(() => {}),
+});
+
+/** The machine running under a name, or null. */
+export async function findMachine(name: string): Promise<CloudMachine | null> {
+  try {
+    return machineOf(await modal().sandboxes.fromName(APP_NAME, name));
+  } catch (e) {
+    if (e instanceof NotFoundError) return null;
+    throw e;
+  }
+}
+
+/** Starts the user's cloud machine: the cells' Python with a terminal's tools, their storage, and the whole web. No GPU. "taken" when one of that name started meanwhile. */
+export async function startMachine(userId: string, name: string, command: string[]): Promise<CloudMachine | "taken"> {
+  const m = modal();
+  const app = await m.apps.fromName(APP_NAME, { createIfMissing: true });
+  const kept = await userCache(m, userId, {});
+  // Its files would go with it: better to say it can't start than to lose them.
+  if (!("volumes" in kept) || !kept.volumes?.[LAB_DIR]) throw new Error("the user's storage isn't available");
+  const image = machineLayers().reduce((img, layer) => img.dockerfileCommands(layer), m.images.fromRegistry(IMAGES.python));
+  try {
+    return machineOf(await m.sandboxes.create(app, image, { cpu: 2, cpuLimit: LIMITS.cpu, memoryMiB: 2048, memoryLimitMiB: LIMITS.memoryLimitMiB, timeoutMs: MACHINE_LIFE_MS, name, command, ...kept }));
+  } catch (e) {
+    if (e instanceof AlreadyExistsError) return "taken";
+    throw e;
   }
 }
 

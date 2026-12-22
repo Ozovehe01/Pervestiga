@@ -58,6 +58,9 @@ export function pythonImageLayers(packages: readonly string[] = []): string[][] 
   return [base, ...system, ...(extra.length ? [[`RUN pip install --no-cache-dir ${extra.map((p) => `'${p}'`).join(" ")}`]] : [])];
 }
 
+/** What the workspace's machine has on top of the cells' Python image: the tools a terminal needs (search, git hosting, Node, tests). */
+export const machineLayers = (): string[][] => [...pythonImageLayers(), pythonImage.machine];
+
 /** Server runs return figures, tables and charts inline after this mark on stdout (pv_capture.BUNDLE_MARK). */
 export const BUNDLE_MARK = "\n\u0000PV-OUTPUTS\u0000";
 /**

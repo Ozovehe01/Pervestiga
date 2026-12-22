@@ -2,7 +2,7 @@
 // and never over the user's own words.
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { AGENT_TOOLS, CELL_NOTES_RULE, NOTE_AFTER_AGAIN, NOTE_AFTER_DUE, agentMessages, agentRequest, cellsWithoutNotes, hasChanges, keptChanges, makeCall, readNativeReply, runAgent, toolsFor, undoAgent, undoFromKept, type AgentCell, type AgentNote, type AgentRequest, type AgentReply, type AgentUndo } from "@/lib/ai/agent";
+import { AGENT_TOOLS, CELL_NOTES_RULE, NOTE_AFTER_AGAIN, NOTE_AFTER_DUE, agentMessages, agentRequest, cellsWithoutNotes, hasChanges, keptChanges, makeCall, readNativeReply, runAgent, toolsFor, undoAgent, undoFromKept, type AgentCell, type AgentNote, type AgentRequest, type AgentReply, type AgentUndo, rulesFor } from "@/lib/ai/agent";
 import { agentChanges, noteContext } from "@/lib/ai/assistant";
 import { agentCells } from "@/lib/ai/agent";
 import { codeHash } from "@/lib/run/last-run";
@@ -36,7 +36,9 @@ describe("the Assistant's cell notes", () => {
     expect(toolsFor(asked).at(-1)!.function.name).toBe("write_cell_note");
     expect(agentMessages(asked)[0]!.content).toContain(CELL_NOTES_RULE);
     expect(agentMessages(agentRequest.parse(base))[0]!.content).not.toContain(CELL_NOTES_RULE);
-    expect(readFileSync("src/app/api/agent/route.ts", "utf8")).toContain("input.cellNotes ? CELL_NOTES_RULE");
+    // What the live conversation is told too (the route's own system prompt).
+    expect(rulesFor(asked)).toContain(CELL_NOTES_RULE);
+    expect(readFileSync("src/app/api/agent/route.ts", "utf8")).toContain("rulesFor(input)");
   });
 
   it("are read from Claude's own tool call", () => {
