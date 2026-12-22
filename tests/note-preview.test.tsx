@@ -30,7 +30,8 @@ describe("landing note preview", () => {
       expect(html).toContain(`aria-label="Code ${i + 1}"`);
       expect(html).toContain(`aria-label="Note before run, ${s.filename}"`);
       expect(html).toContain(`aria-label="Note after run, ${s.filename}"`);
-      expect(html).toContain(s.last_run!.stdout.split("\n")[0]);
+      // What it printed, laid out: every word of it is there.
+      for (const word of s.last_run!.stdout.match(/[A-Za-z]{3,}/g) ?? []) expect(html).toContain(word);
     }
     expect(html).toContain('style="color:var(--hl-keyword)">import<'); // highlighted with the editor's colours
     expect(html).not.toContain("[Pervestiga]"); // the app's notes about the machine it ran on then aren't shown
@@ -98,9 +99,9 @@ describe("landing note preview", () => {
     expect(html).toContain("whitespace-pre ");
   });
 
-  it("has nothing editable and no actions but Copy and the fold toggle on each cell", () => {
+  it("has nothing editable and no actions but Copy, the fold toggle and As printed on each cell", () => {
     expect(html).not.toMatch(/<(textarea|input|select)\b/);
-    expect(html.match(/<button\b/g)).toHaveLength(SAMPLE_CELLS.length * 2);
+    expect(html.match(/<button\b/g)).toHaveLength(SAMPLE_CELLS.length * 3);
     for (const c of SAMPLE_CELLS) expect(html).toContain(`aria-label="Copy the code of ${c.filename}"`);
     expect(html).not.toMatch(/contenteditable/i);
     expect(html).not.toMatch(/>(Run|Stop|Clear|Remove|Download run)</);

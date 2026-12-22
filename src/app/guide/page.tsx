@@ -26,6 +26,7 @@ export default function GuidePage() {
             <li><strong>Choose yourself:</strong> <strong>Where it runs</strong>, in a cell&apos;s menu, picks the machine and the time limit, and shows what it costs first.</li>
           </ul>
           <p>A run on the server is watched. If its loss turns into NaN or infinity and stays that way, it&apos;s stopped. If the loss climbs, the GPU sits idle or the output goes quiet, the cell tells you.</p>
+          <p>What a run prints is laid out for reading: tables as tables, each value beside its name, long logs folded. <strong>As printed</strong>, under the output, shows the exact text.</p>
         </Topic>
         <Topic title="Use your own Hugging Face account">
           <p>Python cells can also run on Hugging Face&apos;s machines, billed to you by Hugging Face. They don&apos;t use your GPU runs here.</p>

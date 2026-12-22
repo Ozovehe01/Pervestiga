@@ -1,8 +1,10 @@
 "use client";
 import { copyText } from "@/lib/ui/copy";
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { outputText, type Chunk } from "@/lib/run/last-run";
+import { laidOut, layoutPrinted, sortMessages } from "@/lib/run/printed";
 import type { RunResult } from "@/lib/run/types";
+import { PrintedBlocks, RunMessages, TallOutput } from "./printed-output";
 import { MoreMenu, Notice, Spinner } from "../ui";
 
 function summary(result: RunResult | null, running: boolean, status: string): string {
@@ -21,7 +23,11 @@ function summary(result: RunResult | null, running: boolean, status: string): st
   }
 }
 
-/** Plain monospace output under a code block: stdout, stderr (muted), the error, then time. */
+/**
+ * What a run printed, under a code block. Once it has finished it is laid out to be read (tables,
+ * labelled values, headings; library messages folded); "As printed" shows the plain text. Then the
+ * error and the time.
+ */
 export function RunOutput({
   chunks,
   status,
@@ -47,7 +53,16 @@ export function RunOutput({
 }) {
   const error = result?.error?.text;
   const [copied, setCopied] = useState(false);
+  const [asPrinted, setAsPrinted] = useState(false);
   const text = outputText(chunks, error);
+  const layout = useMemo(() => {
+    if (running) return null;
+    const of = (stream: Chunk["stream"]) => chunks.filter((c) => c.stream === stream).map((c) => c.text).join("");
+    const blocks = layoutPrinted(of("stdout"));
+    const messages = sortMessages(of("stderr"));
+    return { blocks, messages, differs: laidOut(blocks) || messages.others.length > 0 };
+  }, [chunks, running]);
+  const readable = layout && !asPrinted ? layout : null;
 
   async function copy() {
     if (!(await copyText(text))) return;
@@ -56,7 +71,13 @@ export function RunOutput({
   }
   return (
     <section aria-label="Output" className="border-t border-line pt-2">
-      {(chunks.length > 0 || error) && (
+      {readable ? (
+        <TallOutput>
+          <PrintedBlocks blocks={readable.blocks} />
+          <RunMessages messages={readable.messages} open={Boolean(error)} />
+          {error && <pre className="overflow-x-auto whitespace-pre-wrap break-words font-mono text-[13px] leading-relaxed">{error}</pre>}
+        </TallOutput>
+      ) : (chunks.length > 0 || error) && (
         <pre className="max-h-[50vh] overflow-auto whitespace-pre-wrap break-words font-mono text-[13px] leading-relaxed">
           {chunks.map((c, i) => (
             <span key={i} className={c.stream === "stderr" ? "text-muted" : undefined}>
@@ -74,6 +95,12 @@ export function RunOutput({
           </span>
           {stale && <span> · Output from an earlier version</span>}
         </span>
+        <span className="flex items-center gap-1">
+        {layout?.differs && (
+          <button type="button" onClick={() => setAsPrinted((v) => !v)} className="min-h-8 px-1 text-xs text-muted hover:text-fg">
+            {asPrinted ? "Laid out" : "As printed"}
+          </button>
+        )}
         {!running && onClear && (
           <MoreMenu
             label="More for the output"
@@ -84,6 +111,7 @@ export function RunOutput({
             ]}
           />
         )}
+        </span>
       </div>
       {note && <Notice compact className="pb-1 text-xs">{note}</Notice>}
     </section>

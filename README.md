@@ -16,6 +16,7 @@ There's also an [Android app](https://github.com/Ozovehe01/pervestiga-android) t
 - Python and R run in the browser (Pyodide and WebR). Packages load on demand, and most of PyPI works.
 - Code a browser can't run goes to the server on Modal: Python with TensorFlow, PyTorch, JAX and most of PyPI, plus R, Julia, Octave (for MATLAB code), C, C++ and Fortran. A GPU is picked automatically when the code needs one, up to 20 GPU runs a day per account.
 - **Where it runs**, in a cell's menu, picks the machine and the time limit and says what it costs first. A server run is watched: one whose loss stays NaN or infinite is stopped, and the cell warns about a climbing loss, an idle GPU or no output.
+- **What it prints is laid out**: tables as tables, each value beside its name, long logs and library messages folded. "As printed" shows the exact text (`src/lib/run/printed.ts`).
 - Python cells can run on your own Hugging Face account, paid to Hugging Face, once you allow it. You agree to the most a run can cost before it starts, it uses none of your GPU runs here, and the Assistant can't start one.
 - Code written for a GPU (PyTorch `.cuda()`, CuPy) still runs where there's no GPU; it's moved to the CPU.
 - Figures, tables, animations and interactive charts (Plotly, Altair, Bokeh) are saved with the run. Each opens on its own page and downloads: figures and charts as PNG, JPG, WebP, SVG or PDF, tables as CSV, animations as MP4 or GIF, and interactive charts as HTML.
