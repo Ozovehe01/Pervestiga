@@ -5,7 +5,7 @@ export const metadata = { title: "Privacy policy" };
 // What Pervestiga stores and why: the answer up front, each topic in full in its folder.
 export default function PrivacyPage() {
   return (
-    <LegalPage path="/privacy" title="Privacy policy" updated="13 December 2026" lead="We keep what runs your account, and nothing to sell.">
+    <LegalPage path="/privacy" title="Privacy policy" updated="22 December 2026" lead="We keep what runs your account, and nothing to sell.">
       <Glance
         items={[
           { value: "No ads", label: "and no tracking or analytics" },
@@ -18,8 +18,9 @@ export default function PrivacyPage() {
         <Topic title="What we store">
           <ul>
             <li><strong>Account:</strong> your email and username. With Google sign-in, also your Google name.</li>
-            <li><strong>Your work:</strong> notes, code, run output, projects, the Runs table and your Data library files. Only you can read them.</li>
+            <li><strong>Your work:</strong> notes, code (with the exact code of each run), run output, projects, the Runs table and your Data library files. Only you can read them.</li>
             <li><strong>Hugging Face key</strong>, if you connect it: encrypted, never shown again, used only for your requests.</li>
+            <li><strong>Permission to run on your Hugging Face account</strong>, if you allow it: kept apart from that key, encrypted the same way, used only to start, follow and stop your runs.</li>
             <li><strong>Usage counts:</strong> how many AI requests and server runs, and their credit cost. Never what was in them. See them in Settings → Usage.</li>
             <li><strong>Search index</strong> of your notes, so the assistant can find related ones. Only you can search it.</li>
             <li><strong>Assistant records</strong> for a note: its plans and whether you approved them, what you asked for and whether it was delivered, short descriptions of figures it looked at, and the note&apos;s Assistant memory.</li>
@@ -34,13 +35,15 @@ export default function PrivacyPage() {
             <li><strong>Google:</strong> sends account emails</li>
             <li><strong>Modal:</strong> runs your server code</li>
             <li><strong>Anthropic:</strong> our AI provider (see AI below)</li>
-            <li><strong>Hugging Face</strong>, if you connect it: downloads, and models you get or push</li>
+            <li><strong>Hugging Face</strong>, if you connect it: downloads, and models you get or push. If you run a cell on your own account there, its code, links to the data files it opens and your Hugging Face key go to that run, and Hugging Face keeps its own record of it</li>
+            <li><strong>OpenAlex, arXiv and Europe PMC:</strong> the words of a paper search, not who searched</li>
           </ul>
           <p>Speech is turned into text on your device. We only get the text.</p>
         </Topic>
         <Topic title="AI">
           <ul>
             <li><strong>What&apos;s sent:</strong> only what a request needs: the note, its figures, or another of your notes when the request calls for it.</li>
+            <li><strong>Files on your phone:</strong> in the Android app, only from a folder you chose, and only the files a request reads. Pervestiga keeps no copy unless you add one to your Data library; what the assistant read stays in the chat like the rest of it.</li>
             <li><strong>When:</strong> only for a request you made: a message to the Assistant, or Suggest a fix.</li>
             <li><strong>Training:</strong> Anthropic doesn&apos;t train its models on it.</li>
             <li><strong>Web searches:</strong> the Referee searches the public web with words written from your task.</li>

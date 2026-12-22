@@ -23,6 +23,16 @@ export default function GuidePage() {
             <li><strong>Length:</strong> up to an hour. Ask for more with <code>#&nbsp;timeout:&nbsp;6h</code>, up to nearly a day.</li>
             <li><strong>GPU:</strong> {GPU_RUNS.perDay} runs a day; each hour counts as one. Pick a bigger one with <code>#&nbsp;gpu:&nbsp;H100</code>, <code>A100-80GB</code> or <code>L40S</code>.</li>
             <li><strong>Lab:</strong> files saved in <code>/lab</code> stay for your next runs.</li>
+            <li><strong>Choose yourself:</strong> <strong>Where it runs</strong>, in a cell&apos;s menu, picks the machine and the time limit, and shows what it costs first.</li>
+          </ul>
+          <p>A run on the server is watched. If its loss turns into NaN or infinity and stays that way, it&apos;s stopped. If the loss climbs, the GPU sits idle or the output goes quiet, the cell tells you.</p>
+        </Topic>
+        <Topic title="Use your own Hugging Face account">
+          <p>Python cells can also run on Hugging Face&apos;s machines, billed to you by Hugging Face. They don&apos;t use your GPU runs here.</p>
+          <ul>
+            <li><strong>Set up:</strong> add credit on Hugging Face, then tap <strong>Allow</strong> beside <strong>Runs on your own account</strong>, on the Data page under Sources.</li>
+            <li><strong>Use it:</strong> pick <strong>Your Hugging Face account</strong> in <strong>Where it runs</strong>. You see the price and the most the run can cost, and it starts only when you say yes.</li>
+            <li><strong>Not there:</strong> <code>/lab</code> storage and the Assistant, which can&apos;t start these runs. The cell&apos;s output and figures are saved as usual; other files are deleted when the run ends.</li>
           </ul>
         </Topic>
       </Section>
@@ -39,6 +49,12 @@ export default function GuidePage() {
         <Topic title="Track runs and find figures">
           <p>End a cell with <code>log(accuracy=acc, lr=lr)</code> and each run joins the note&apos;s <strong>Runs</strong> table. <strong>Figures</strong> gathers every plot from all your notes.</p>
         </Topic>
+        <Topic title="Compare attempts">
+          <p><strong>New attempt</strong> copies a note so you can try one change. <strong>Attempts</strong> then shows the whole family as a tree, each with its change and its score against the note it came from.</p>
+        </Topic>
+        <Topic title="Go back to code that ran">
+          <p>Every run keeps the exact code it ran. Open it from the cell&apos;s menu to see what changed since, or put it back.</p>
+        </Topic>
       </Section>
       <Section title="AI">
         <Topic title="The assistant">
@@ -49,6 +65,10 @@ export default function GuidePage() {
             <li><strong>Decisions</strong> that are yours, it asks with options to pick (press 1 to 4).</li>
             <li><strong>Limits:</strong> runs past the budget are refused. Stop ends it; Undo reverses it. Other notes change only when you tap <strong>Apply</strong>.</li>
           </ul>
+          <p>You can leave the page. It keeps going for up to about an hour, then waits for you to open the note again.</p>
+        </Topic>
+        <Topic title="Find papers">
+          <p>Ask the assistant for papers on your question. It searches OpenAlex, arXiv and Europe PMC, and cites what it found with links. Retracted papers are marked.</p>
         </Topic>
         <Topic title="The Referee">
           <p>A second AI that reviews serious work. It first looks up the standard to beat for your task, with sources.</p>
@@ -70,6 +90,10 @@ export default function GuidePage() {
         </Topic>
         <Topic title="Android and export">
           <p>The Android app has the same notes and works offline. Get <a href={ANDROID_APK_URL} className="underline underline-offset-4">pervestiga.apk</a> (or <a href={ANDROID_APK_32_URL} className="underline underline-offset-4">the 32-bit one</a>; Android 8+). <strong>Export</strong> gives a Jupyter notebook, web page or Markdown.</p>
+        </Topic>
+        <Topic title="Files on your phone">
+          <p>In the Android app, tap <strong>Phone files</strong> under the chat box and choose a folder. The assistant can then read, create and change files in it, and cells can open them. It can&apos;t see any other folder and never deletes a file. Undo puts changed files back.</p>
+          <p>You can also share a file to Pervestiga from any app.</p>
         </Topic>
       </Section>
       <Section title="Help">

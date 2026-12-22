@@ -4,7 +4,7 @@ export const metadata = { title: "Terms" };
 
 export default function TermsPage() {
   return (
-    <LegalPage path="/terms" title="Terms" updated="13 December 2026" lead="Pervestiga is run by Pervestiga Labs (“we”). By using it you agree to these terms.">
+    <LegalPage path="/terms" title="Terms" updated="22 December 2026" lead="Pervestiga is run by Pervestiga Labs (“we”). By using it you agree to these terms.">
       <Section>
         <Topic title="Your content">
           <p>What you write and upload stays yours. You&apos;re responsible for it and for the code you run.</p>
@@ -17,6 +17,9 @@ export default function TermsPage() {
         </Topic>
         <Topic title="AI results">
           <p>The Assistant, the Referee and Fix are AI and can be wrong: code with bugs, a weak method, a mistaken number or a source misread. The Referee&apos;s review lowers that risk but doesn&apos;t remove it. Check results before you publish them or rely on them for decisions, especially in health, money or safety.</p>
+        </Topic>
+        <Topic title="Runs on your own Hugging Face account">
+          <p>If you choose to run code on your own Hugging Face account, Hugging Face bills you under its own terms. We show the most a run should cost at its current prices before you agree; the bill is Hugging Face&apos;s.</p>
         </Topic>
         <Topic title="No warranty">
           <p>Pervestiga is provided as is. Keep your own copies of important work (Export gives you one); we&apos;re not liable for lost data or downtime. Free limits and features may change.</p>

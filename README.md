@@ -15,17 +15,23 @@ There's also an [Android app](https://github.com/Ozovehe01/pervestiga-android) t
 - Notes have a Markdown body with LaTeX math and any number of code cells. Each cell can have a note before the run (what you expect) and after it (what happened). You mark a note Successful or Failed yourself; nothing else changes that.
 - Python and R run in the browser (Pyodide and WebR). Packages load on demand, and most of PyPI works.
 - Code a browser can't run goes to the server on Modal: Python with TensorFlow, PyTorch, JAX and most of PyPI, plus R, Julia, Octave (for MATLAB code), C, C++ and Fortran. A GPU is picked automatically when the code needs one, up to 20 GPU runs a day per account.
+- **Where it runs**, in a cell's menu, picks the machine and the time limit and says what it costs first. A server run is watched: one whose loss stays NaN or infinite is stopped, and the cell warns about a climbing loss, an idle GPU or no output.
+- Python cells can run on your own Hugging Face account, paid to Hugging Face, once you allow it. You agree to the most a run can cost before it starts, it uses none of your GPU runs here, and the Assistant can't start one.
 - Code written for a GPU (PyTorch `.cuda()`, CuPy) still runs where there's no GPU; it's moved to the CPU.
 - Figures, tables, animations and interactive charts (Plotly, Altair, Bokeh) are saved with the run. Each opens on its own page and downloads: figures and charts as PNG, JPG, WebP, SVG or PDF, tables as CSV, animations as MP4 or GIF, and interactive charts as HTML.
 - Experiment tracking: a cell that ends with `log(accuracy=acc, lr=lr)` adds its run to the note's Runs table and chart, so runs with different settings sit side by side.
+- Attempts: New attempt copies a note to try one change, and the note shows the family as a tree, each attempt with its change and its score against its parent.
+- Every run keeps the exact code it ran, to compare with the code now or put back.
 - The Data library keeps your datasets (50 MB a file, 250 MB in all). Add a file by upload or by its address, or search Hugging Face, Zenodo, OpenML, Harvard Dataverse and figshare at once. A cell opens a library file by name (`pd.read_csv("iris.csv")`) in the browser, on the phone and on the server, and `save_data("file.h5")` keeps a file a cell downloaded or made.
-- Hugging Face can be connected (Data → Sources) for gated and private models and datasets. Nothing else needs connecting.
+- Hugging Face can be connected (Data → Sources) for gated and private models and datasets. Letting Pervestiga start runs on your account there is a separate permission. Nothing else needs connecting.
 - Models: anything a server run saves under `/lab` is kept between runs. The Models page lists the models there (LoRA adapters, transformers, sentence-transformers, GGUF, ONNX, scikit-learn, PyTorch, Keras), searches Hugging Face and gets a model into the lab, tries a text-generation model with a prompt on a GPU, gives the code that loads one, downloads it over a 30-minute private link, and pushes it to a repo on your Hugging Face account (private by default, with a model card). Runs can last up to 6 hours (`# timeout: 6h`), on a T4, L4, A10G, A100, L40S, A100-80GB or H100 (`# gpu:` picks one).
 - While a server cell trains, it draws the numbers it logs (or a Hugging Face Trainer's losses) live, with the progress bar's count, the time left and the GPU's use.
 - Figures collects every figure across your notes in one place, and a note's Contents lists its headings and cells to jump to.
 - Export a whole note as a Jupyter notebook, a single web page or Markdown.
 - Fix proposes a corrected program after an error, as a diff you accept or reject.
-- The Assistant answers questions about a note and can do the work in it: write and run cells until they work, find and fetch real datasets (never stand-ins), find, get, try, download and push models, and write in the note. Type or speak. It shows each step as it goes, and Undo puts everything back.
+- The Assistant answers questions about a note and can do the work in it: write and run cells until they work, find and fetch real datasets (never stand-ins), find, get, try, download and push models, and write in the note. Type or speak. It shows each step as it goes, and Undo puts everything back. Leave the page and it keeps going on the server for up to about an hour.
+- It finds papers in OpenAlex, arXiv and Europe PMC, and cites them with links.
+- The Referee, a second AI, looks up the standard for serious work and reviews the result against it before the Assistant can finish.
 - It works from the note's context graph: a short card for the note and each cell (what it's for, how it last ran, what it printed and showed), built from the saved note. A vision model looks at the figures, charts and animations a run made and its description is kept with that run.
 - Notes connect: the Assistant finds your other notes by words or by meaning (pgvector), reads their graphs, and asks their own agents, which answer read-only and can pass a question on once. It proposes changes to other notes; they're applied only when you tap Apply.
 - Projects, sub-notes, `[[links]]` between notes, and New attempt to start again from an earlier note. The Research Map shows how they connect.
@@ -33,7 +39,7 @@ There's also an [Android app](https://github.com/Ozovehe01/pervestiga-android) t
 - Delete shows Undo for a few seconds, and deleted notes wait in Recently deleted for 30 days. Deleting one for good removes its saved figures and tables too. Notes can be pinned, and the list is grouped by date.
 - Notes, Figures, Data, Models and Map sit in a sidebar on a computer and in a tab bar on a phone.
 
-Everything is free, with no card. Fix and the Assistant run on Claude (Sonnet by default, or Haiku), on Pervestiga's own Anthropic account: 100 AI requests a day and 1,000 credits (US$10 of Claude usage) a month per person. Finding related notes by meaning runs inside Supabase and doesn't count.
+Everything Pervestiga provides is free, with no card. Fix and the Assistant run on Claude (Sonnet by default, or Haiku), on Pervestiga's own Anthropic account: 100 AI requests a day and 1,000 credits (US$10 of Claude usage) a month per person. Finding related notes by meaning runs inside Supabase and doesn't count.
 
 ## Run it locally
 
@@ -70,7 +76,7 @@ Each production build on Vercel also builds the server's Python image on Modal, 
 
 ## How it's built
 
-Next.js 15, React 19, TypeScript and Tailwind CSS v4 on Vercel; pushes to main deploy. Supabase holds the data (Postgres with Row Level Security on every table), sign-in and run outputs. Server runs happen in Modal sandboxes, and AI requests go to Claude through the Anthropic SDK from the server (`ANTHROPIC_API_KEY`), never from the browser. The Assistant keeps one conversation per request: Claude's own turns, thinking included, go back unchanged with each step's tool results, so it keeps its reasoning and reads the earlier part from the prompt cache. Search by meaning uses the gte-small model inside a Supabase Edge Function (`supabase/functions/note-search`) and pgvector; deploy it with `supabase functions deploy note-search`. [ARCHITECTURE.md](ARCHITECTURE.md) has the folder layout and how to swap the database, sandbox or model provider.
+Next.js 15, React 19, TypeScript and Tailwind CSS v4 on Vercel; pushes to main deploy. Supabase holds the data (Postgres with Row Level Security on every table), sign-in and run outputs. Server runs happen in Modal sandboxes, or as Hugging Face Jobs on the user's own account, and AI requests go to Claude through the Anthropic SDK from the server (`ANTHROPIC_API_KEY`), never from the browser. The Assistant keeps one conversation per request: Claude's own turns, thinking included, go back unchanged with each step's tool results, so it keeps its reasoning and reads the earlier part from the prompt cache. Search by meaning uses the gte-small model inside a Supabase Edge Function (`supabase/functions/note-search`) and pgvector; deploy it with `supabase functions deploy note-search`. [ARCHITECTURE.md](ARCHITECTURE.md) has the folder layout and how to swap the database, sandbox or model provider.
 
 The Android app shares this app's rules through JSON fixtures in `tests/fixtures/`, and its CI fails if the two drift apart.
 

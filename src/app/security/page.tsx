@@ -7,7 +7,7 @@ export const metadata = { title: "Security" };
 // does (lib/server/secret-box.ts, the private schema's own-row functions, tests/boundaries.test.ts).
 export default function SecurityPage() {
   return (
-    <LegalPage path="/security" title="Security" updated="13 December 2026" lead="Your notes are private to you, enforced by the database itself.">
+    <LegalPage path="/security" title="Security" updated="22 December 2026" lead="Your notes are private to you, enforced by the database itself.">
       <Glance
         items={[
           { value: "Private", label: "every note, by default" },
@@ -40,6 +40,10 @@ export default function SecurityPage() {
         <Topic title="What the AI can change">
           <p>When you ask for work, the assistant adds, changes and runs code cells in that note, as you would. It edits the note&apos;s text only when asked, and never touches cell notes or the outcome.</p>
           <p>New work starts only after you approve a plan. The server refuses any run past that plan&apos;s compute budget. Stop halts it, Undo reverses everything, and other notes change only when you tap Apply.</p>
+          <p>It can&apos;t start runs on your own Hugging Face account. The server refuses them.</p>
+        </Topic>
+        <Topic title="Files on your phone">
+          <p>The Android app doesn&apos;t ask for access to all your files. It can open only the folders you choose, and you can disconnect one at any time. The assistant can create and change files there but has no way to delete them, and each original is kept on the phone for Undo.</p>
         </Topic>
         <Topic title="What we count">
           <p>We count each account&apos;s AI requests, runs and credits. Numbers and times only. Only you see yours, in Settings → Usage.</p>
@@ -55,8 +59,15 @@ export default function SecurityPage() {
             <li><strong>Yours to revoke:</strong> disconnect on the Data page under Sources, or on Hugging Face under Connected Apps.</li>
           </ul>
         </Topic>
+        <Topic title="Runs on your own Hugging Face account">
+          <ul>
+            <li><strong>A separate permission,</strong> given on Hugging Face, to start, follow and stop runs. It&apos;s encrypted like the key above, and code you run never gets it.</li>
+            <li><strong>Never without you:</strong> a run starts only after you agree to the most it can cost. Hugging Face ends it at the time limit that amount covers.</li>
+            <li><strong>Yours to take back:</strong> tap Stop allowing on the Data page, or remove Pervestiga on Hugging Face. A run already going continues until its limit unless you stop it.</li>
+          </ul>
+        </Topic>
         <Topic title="Code you run">
-          <p>Browser runs stay in your browser. Server runs use an isolated sandbox that is discarded after. Its network reaches common dataset sites unless you ask for more.</p>
+          <p>Browser runs stay in your browser. Server runs use an isolated sandbox that is discarded after. A run on your own Hugging Face account uses a machine there instead, with open internet access. The sandbox&apos;s network reaches common dataset sites unless you ask for more.</p>
         </Topic>
         <Topic title="In transit and at rest">
           <p>All traffic is encrypted (HTTPS). The database is encrypted on disk (AES-256). Passwords are kept only as a one-way hash.</p>

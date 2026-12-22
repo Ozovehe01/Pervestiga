@@ -6,13 +6,14 @@ export const metadata = { title: "Free plan" };
 // What's free: the limits first, as a table; then what each covers, one topic each.
 export default function FreePage() {
   return (
-    <LegalPage path="/free" title="Free plan" lead="Everything in Pervestiga is free, with no card.">
+    <LegalPage path="/free" title="Free plan" lead="Everything Pervestiga provides is free, with no card.">
       <LimitsTable
         rows={[
           { what: "Notes, projects and browser runs", limit: "Unlimited", refills: "—" },
           { what: "Server runs on a CPU", limit: "Unlimited, 3 at once", refills: "—" },
           { what: "GPU runs", limit: `${GPU_RUNS.perDay} a day`, refills: "Rolling 24 hours" },
           { what: "Length of a server run", limit: "1 hour by default, up to nearly a day", refills: "—" },
+          { what: "Runs on your own Hugging Face account", limit: "You pay Hugging Face", refills: "—" },
           { what: "AI requests (Assistant steps, Fix)", limit: `${AI.perDay} a day`, refills: "Rolling 24 hours" },
           { what: "AI credits", limit: `${AI.creditsPerMonth.toLocaleString("en")} a month`, refills: "On the 1st" },
           { what: "Data library", limit: "50 MB a file, 250 MB in all", refills: "—" },
@@ -28,6 +29,9 @@ export default function FreePage() {
         <Topic title="Runs on the server">
           <p>Python, R, Julia, MATLAB, C, C++ and Fortran, with any package. Up to 3 at once.</p>
           <p>Each run lasts up to an hour, or longer with a <code># timeout:</code> line (the Assistant sets it), up to nearly a day. A GPU is picked when the code needs one; each GPU hour counts as one of the day&apos;s {GPU_RUNS.perDay}. CPU runs aren&apos;t counted.</p>
+        </Topic>
+        <Topic title="Runs on your own Hugging Face account">
+          <p>Optional, and the one thing that costs money. Hugging Face bills you for the minutes a run takes; Pervestiga adds nothing. You see the most it can cost, and say yes, before it starts.</p>
         </Topic>
         <Topic title="Models">
           <p>Searching Hugging Face is unlimited. Each hour: 60 lab refreshes, 10 download links, 20 gets and 20 pushes.</p>
