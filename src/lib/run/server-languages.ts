@@ -49,19 +49,20 @@ export const PYTHON_PREINSTALLED_NAMES: readonly string[] = pythonImage.packages
  * The Dockerfile commands on top of the Python base image: the environment, the preinstalled set,
  * then the cell's `# pip:` packages as their own layer. Modal caches each layer by its commands, so a
  * package set is installed once and later runs start from it; sorting keeps one set one layer.
+ * `notebook`: with Jupyter's engine, which the terminal's machine has no use for.
  * Packages are validated by parseDirectives (no quotes, spaces or shell characters).
  */
-export function pythonImageLayers(packages: readonly string[] = []): string[][] {
+export function pythonImageLayers(packages: readonly string[] = [], notebook = true): string[][] {
   const env = Object.entries(pythonImage.env).map(([k, v]) => `ENV ${k}=${v}`);
   const base = [...env, `RUN pip install --no-cache-dir ${pythonImage.packages.map((p) => `'${p}'`).join(" ")}`];
   const extra = [...new Set(packages)].sort();
-  const system: string[][] = [pythonImage.system, pythonImage.datasets, pythonImage.tools, pythonImage.stan, pythonImage.mlops].filter((l) => l.length > 0);
+  const system: string[][] = [pythonImage.system, pythonImage.datasets, pythonImage.tools, pythonImage.stan, pythonImage.mlops, ...(notebook ? [pythonImage.jupyter] : [])].filter((l) => l.length > 0);
   return [base, ...system, ...(extra.length ? [[`RUN pip install --no-cache-dir ${extra.map((p) => `'${p}'`).join(" ")}`]] : [])];
 }
 
 /** What the workspace's machine has on top of the cells' Python image: the tools a terminal needs (search, git hosting, Node, tests). */
 export const machineLayers = (): string[][] => [
-  ...pythonImageLayers(),
+  ...pythonImageLayers([], false),
   pythonImage.machine,
   // The system as it was made, so what is installed later is known and kept (pv_machine.py as_made).
   ["RUN find /usr /etc /opt /var /srv /root /home -xdev \\( -type f -o -type l \\) -printf '%y %s %Ts %p\\t%l\\n' > /opt/pv.system"],

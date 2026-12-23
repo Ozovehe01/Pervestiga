@@ -4,6 +4,7 @@
 // and the user's yes to the most the run can cost. The jobs themselves: hf-jobs.ts.
 import { distributionFor, isStdlib, neededModules } from "@/lib/run/python-imports";
 import image from "@/lib/run/python-image.json";
+import { needsShell } from "@/lib/run/shell-lines";
 import type { Directives, Gpu } from "@/lib/run/server-languages";
 import { timeText, type RunPlan } from "./run-plan";
 
@@ -106,6 +107,8 @@ export const AGENT_OWN_ASK =
 const norm = (p: string) => p.toLowerCase().replace(/[-_.]+/g, "-");
 const nameOf = (spec: string) => norm(spec.replace(/[[<>=!~;].*$/, ""));
 const PINS = new Map(image.packages.map((p) => [nameOf(p), p]));
+/** Reads and runs a cell's notebook commands. */
+const JUPYTER = /'(.+)'/.exec(image.jupyter[0]!)![1]!;
 /** What figures and tables need, always there. */
 const BASE = ["numpy", "pandas", "matplotlib", "pillow"];
 /** Packages some libraries load only when used, which Pervestiga's own server always has. */
@@ -141,6 +144,7 @@ export function ownPackages(code: string, d: Pick<Directives, "packages" | "auto
     const dist = SAME[norm(distributionFor(m))] ?? distributionFor(m);
     if (known.has(norm(dist)) || d.auto.some((a) => norm(a) === norm(dist))) wanted.push(dist);
   }
+  if (needsShell(code)) wanted.push(JUPYTER);
   for (const [re, dist] of LOADED_BY) if (re.test(code)) wanted.push(dist);
   // A Keras cell that brings its own engine doesn't need TensorFlow too.
   const engine = wanted.some((w) => ["torch", "jax"].includes(norm(w)));

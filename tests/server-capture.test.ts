@@ -28,7 +28,7 @@ describe.skipIf(!hasPython)("Python runs through pv_capture, as on the server", 
   it("returns the user's stdout and the files the code wrote, in the contract", () => {
     const r = serverRun('print("hi")\nopen("plot.svg", "w").write("<svg xmlns=\'http://www.w3.org/2000/svg\'/>")\n');
     expect(r.status).toBe(0);
-    expect(r.stdout).toBe("hi\n");
+    expect(r.stdout).toBe("hi\n41\n"); // and what the last line gives, as in Jupyter
     const out = serverOutputs(r.outputs);
     expect(out && manifest.safeParse(out.manifest).success).toBe(true);
     expect(out?.manifest.items[0]).toMatchObject({ kind: "image", source: "file", name: "plot.svg", files: { svg: "0.svg" } });
@@ -37,7 +37,7 @@ describe.skipIf(!hasPython)("Python runs through pv_capture, as on the server", 
   it("returns outputs whose bundle is far over 64 KiB whole, after long user lines", () => {
     const r = serverRun('print("y" * 100_000)\nopen("big.svg", "w").write("<svg xmlns=\'http://www.w3.org/2000/svg\'>" + "<g/>" * 50_000 + "</svg>")\n');
     expect(r.status).toBe(0);
-    expect(r.stdout).toBe("y".repeat(100_000) + "\n");
+    expect(r.stdout).toBe("y".repeat(100_000) + `\n${40 + 4 * 50_000 + 6}\n`);
     const out = serverOutputs(r.outputs);
     expect(new TextDecoder().decode(out!.files["0.svg"]).length).toBe(40 + 4 * 50_000 + 6);
   });

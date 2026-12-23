@@ -32,7 +32,7 @@ import { placeLabel, readPlace } from "@/lib/run/place";
 import { keepRunCode } from "@/lib/data/run-code";
 import { CellEdge } from "./cell-edge";
 import { edgeOf } from "@/lib/run/edge";
-import { terminalCommand } from "@/lib/run/shell-lines";
+import { commandsFor, terminalCommand } from "@/lib/run/shell-lines";
 import { useRunInTerminal } from "../notes/terminal-context";
 import { CELL_FRAME } from "../notes/note-parts";
 import { copyText } from "@/lib/ui/copy";
@@ -180,7 +180,7 @@ export function CellBlock({ cell, index, outcome = null, before, after, onBefore
   const lastError = result?.outcome === "error" ? result.error?.text ?? "" : "";
   const hash = useMemo(() => codeHash(content), [content]);
   const inTerminal = useRunInTerminal();
-  const typed = useMemo(() => (lastError && language === "python" ? terminalCommand(content) : null), [lastError, language, content]);
+  const typed = useMemo(() => (lastError && language === "python" ? commandsFor(content, lastError) : null), [lastError, language, content]);
   const stale = !running && output !== null && ranHash !== null && ranHash !== hash;
 
   /** Saves (or clears) the latest run; a failure shows under the output, the run itself still shows. */
@@ -670,15 +670,12 @@ export function CellBlock({ cell, index, outcome = null, before, after, onBefore
       )}
 
       {lastError && !running && !fix && !fixError && (
-        <div className="flex pb-1">
-          {typed && inTerminal ? (
-            <TextButton onClick={() => inTerminal(typed.commands)}>Run in Terminal</TextButton>
-          ) : (
-            <TextButton onClick={proposeFix} disabled={fixing} aria-busy={fixing || undefined}>
-              {fixing && <Arc className="size-3.5" />}
-              {fixing ? "Preparing fix…" : "Suggest a fix"}
-            </TextButton>
-          )}
+        <div className="flex gap-4 pb-1">
+          {typed && inTerminal && <TextButton onClick={() => inTerminal(typed)}>Run in Terminal</TextButton>}
+          <TextButton onClick={proposeFix} disabled={fixing} aria-busy={fixing || undefined}>
+            {fixing && <Arc className="size-3.5" />}
+            {fixing ? "Preparing fix…" : "Suggest a fix"}
+          </TextButton>
         </div>
       )}
     </div>

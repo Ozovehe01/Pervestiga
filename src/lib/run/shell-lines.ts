@@ -1,38 +1,47 @@
-// Lines of a Python cell that are the shell's. As in Jupyter they are marked: `!git clone …`, `%pip install x`, or a
-// whole %%bash cell. pv_capture.py runs them on the server, where there is a shell, so a cell that has one goes there.
-// A command typed as in a terminal isn't run: the cell says so and hands it to the Terminal (terminalCommand).
+// The lines of a Python cell that are Jupyter's own notation: `!git clone …`, `%pip install x`, `a = !ls`, `print?`, a
+// whole %%bash cell, and `ls` or `pip install x` alone in a cell. Jupyter's engine (IPython) reads and runs them on the
+// server (pv_capture.py _jupyter), so a cell that has one goes there, and which commands exist is for it to say.
+// Among other lines a command with no mark is an error in Jupyter too. It is known by Python's grammar, not by its name:
+// two words side by side are never Python. The cell says so and hands it to the Terminal (terminalCommand).
 // Pure; the Android app's ShellLines.kt.
 
-/** Programs a line is known to be meant for when it has no mark in front. */
-export const SHELL_NAMES = [
-  "pip", "pip3", "python", "python3", "uv", "conda", "mamba", "apt", "apt-get", "sudo", "git", "gh", "ls", "cd", "pwd", "cat", "head", "tail", "mkdir", "rm", "cp", "mv", "touch",
-  "wget", "curl", "unzip", "zip", "tar", "gunzip", "node", "npm", "npx", "yarn", "pnpm", "bash", "sh", "chmod", "chown", "find", "grep", "sed", "awk", "echo", "export", "source",
-  "which", "make", "cmake", "gcc", "g++", "go", "cargo", "rustc", "java", "javac", "ssh", "scp", "rsync", "df", "du", "ps", "whoami", "uname", "wc", "sort", "uniq", "tree", "ln", "diff",
-  "nvidia-smi", "hf", "huggingface-cli", "modal", "vercel", "aws", "wandb", "jupyter", "pytest", "ruff", "black", "ffmpeg", "docker", "kubectl",
-] as const;
-const NAMES = new Set<string>(SHELL_NAMES);
-/** Those a line can be with nothing after: df, say, is more likely a table someone forgot to load. */
-const ALONE = new Set(["ls", "pwd", "whoami", "nvidia-smi", "make", "tree", "ps"]);
-/** Notebook lines that only the shell can do; the others (%matplotlib, %time …) need none. */
-const SHELL_MAGIC = /^%{1,2}(?:pip|conda|mamba|uv|cd|ls|pwd|mkdir|rmdir|rm|cp|mv|cat|run|system|sx|bash|sh|script)\b/;
-const WHOLE = /^%%(?:bash|sh|script|writefile|file)\b/;
+/** The words a line of Python can begin with and have another word after (print and exec: Python 2's, whose error Python explains). */
+const PYTHON = new Set("False None True and as assert async await break class continue def del elif else except finally for from global if import in is lambda nonlocal not or pass raise return try while with yield match case type lazy print exec".split(" "));
+/** A name, perhaps options, then what Python can't have there: a word, a string, ~, $ or a path from here. Python's own words between two names (x in y) can. */
+const COMMAND = /^([A-Za-z]\w*)[\w.+-]*(?:\s+--?\w[\w-]*)*\s+(?!(?:and|as|async|else|for|if|in|is|not|or)(?![\w./-]))(?:[\w"'~$]|\.(?:[/.]|\s*$))/;
+/** Jupyter's notation at the start of a line, in what a name is set to, or a ? for help. */
+const MARKED = /^(?:!(?!=)|%{1,2}[A-Za-z]|\?{1,2}[\w%*.]|[A-Za-z_]\w*\s*=\s*(?:!(?!=)|%[A-Za-z]))|^[\w%*.]+\?{1,2}$/;
+/** What the browser and the phone have in place already: how figures look, code reloading, a variable. */
+const DEVICE = /^%(?:matplotlib|config|load_ext|reload_ext|autoreload|env|set_env)\b/;
+/** Whole cells that are Python all the same. */
+const PYTHON_CELL = /^%%(?:time|timeit|capture|prun|debug|code_wrap)\b/;
+/** All there is in the cell: a name, or a name and what follows it that isn't an assignment or a call. No such line does anything in Python. */
+const ALONE = /^[A-Za-z_]\w*(?:\s+(?![=([]|\S{1,3}=)\S.*)?$/;
 
+/** A sum with a name the cell doesn't have (x - 1): a mistake in Python, not a command. */
+const SUMS = /^\w+\s+[-+*/%<>&|^@]{1,2}\s+\S/;
+
+/** Strings and comments, whichever begins first: quotes in one don't open another. */
+const QUOTED = /("""|''')(?:[^\\]|\\[\s\S])*?(?:\1|$)|"[^"\\\n]*(?:\\[\s\S][^"\\\n]*)*"|'[^'\\\n]*(?:\\[\s\S][^'\\\n]*)*'|#[^\n]*/g;
 /** The code with what is in triple-quoted strings blanked, its lines kept. */
-const outsideStrings = (code: string) => code.replace(/("""|''')[\s\S]*?(?:\1|$)/g, (s) => s.replace(/[^\n]/g, " ").replace(/^ {3}/, "'' "));
+const outsideStrings = (code: string) => code.replace(QUOTED, (s, triple?: string) => (triple ? s.replace(/[^\n]/g, " ").replace(/^ {3}/, "'' ") : s));
 
-const bound = (name: string, code: string) => /^\w+$/.test(name) && new RegExp(`(?:^|[^\\w.])${name}[ \\t]*(?:=(?!=)|,.*=|:)|\\b(?:import|as|for|def|class)[ \\t]+(?:[^\\n]*[ \\t,(])?${name}\\b`, "m").test(code);
+/** The cell's one line, if that is all it has besides comments and it is a command as Jupyter reads one. */
+function aloneLine(code: string): string | null {
+  const said = code.split("\n").map((l) => l.trim()).filter((l) => l && !l.startsWith("#"));
+  return said.length === 1 && ALONE.test(said[0]!) && !PYTHON.has(/^\w+/.exec(said[0]!)![0]) ? said[0]! : null;
+}
 
-/** The line numbers (from 0) of a cell's marked lines, `needs` being those that only a machine with a shell runs; and of the commands `typed` with no mark. */
+/** The line numbers (from 0) of a cell's lines in Jupyter's notation, `needs` being those that only the server runs; and of the commands `typed` with no mark. */
 export function shellLines(code: string): { all: number[]; needs: number[]; typed: number[]; whole: boolean } {
   const plain = outsideStrings(code);
   const lines = plain.split("\n");
   const first = lines.findIndex((l) => l.trim() && !l.trimStart().startsWith("#"));
-  if (first >= 0 && WHOLE.test(lines[first]!)) {
+  if (first >= 0 && lines[first]!.startsWith("%%") && !PYTHON_CELL.test(lines[first]!)) {
     const all = lines.map((_, i) => i).filter((i) => i >= first);
-    return { all, needs: SHELL_MAGIC.test(lines[first]!) ? all : [], typed: [], whole: true };
+    return { all, needs: all, typed: [], whole: true };
   }
-  // After `from x import *` any name may be the code's own.
-  const anyName = /^\s*from\s+\S+\s+import\s+\*/m.test(plain);
+  if (aloneLine(code)) return { all: [first], needs: [first], typed: [], whole: false };
   const all: number[] = [];
   const needs: number[] = [];
   const typed: number[] = [];
@@ -42,10 +51,8 @@ export function shellLines(code: string): { all: number[]; needs: number[]; type
     const text = line.trim();
     const goesOn = i > 0 && lines[i - 1]!.endsWith("\\");
     if (!goesOn) {
-      const marked = /^(?:!|[A-Za-z_]\w*\s*=\s*!(?!=))/.test(text);
-      const name = /^([A-Za-z][\w.+-]*)(?:\s+[^=\s:,)]|$)/.exec(text)?.[1] ?? "";
-      const command = !anyName && NAMES.has(name) && (text !== name || ALONE.has(name)) && !/^\s*[\w.+-]+\s+(?:in|is|if|and|or|not)\b/.test(line) && !bound(name, plain);
-      into = marked || SHELL_MAGIC.test(text) ? [all, needs] : text.startsWith("%") ? [all] : command ? [typed] : [];
+      const command = !PYTHON.has(COMMAND.exec(text)?.[1] ?? "print");
+      into = DEVICE.test(text) ? [all] : MARKED.test(text) ? [all, needs] : command ? [typed] : [];
     }
     into.forEach((of) => of.push(i));
   });
@@ -60,13 +67,27 @@ export function terminalCommand(code: string): { commands: string; line: number;
   const first = lines[typed[0]!]!.trim();
   const shown = first.length > 60 ? `${first.slice(0, 59)}…` : first;
   const here = /^pip3?\s/.test(first) ? "write %pip instead of pip" : "start the line with !";
-  return { commands: typed.map((i) => lines[i]!.trim()).join("\n"), line: typed[0]! + 1, message: `“${shown}” is a terminal command, and a cell runs Python. Run it in the Terminal, or ${here} to run it here.` };
+  return { commands: typed.map((i) => lines[i]!.trim()).join("\n"), line: typed[0]! + 1, message: `“${shown}” isn’t Python. If it’s a command, run it in the Terminal, or ${here} as in Jupyter.` };
 }
 
-/** Whether a cell has a line only a machine with a shell can run. */
+/**
+ * What to hand to the Terminal after a cell failed with `error`: its commands, or the line Python took for sums with
+ * a name it doesn't have (`ls -la`, `cd /tmp`, `nvidia-smi`).
+ */
+export function commandsFor(code: string, error: string): string | null {
+  const typed = terminalCommand(code);
+  if (typed) return typed.commands;
+  const alone = aloneLine(code);
+  if (alone && /(?:Syntax|Name|Usage)Error: /.test(error) && !SUMS.test(alone)) return alone;
+  const name = /NameError: name '(\w+)' is not defined/.exec(error)?.[1];
+  const line = name && outsideStrings(code).split("\n").find((l) => new RegExp(`^${name}(?:[-+]+\\w+)*(?:\\s+[-/~.*][^\\s=].*)?\\s*$`).test(l));
+  return line ? line.trim() : null;
+}
+
+/** Whether a cell has a line only the server can run. */
 export const needsShell = (code: string) => shellLines(code).needs.length > 0;
 
-/** The code as Python for whoever only reads it: its shell and notebook lines as lines that do nothing, each in its place. */
+/** The code as Python for whoever only reads it: its lines in Jupyter's notation as lines that do nothing, each in its place. */
 export function withoutMagics(code: string): string {
   const { all, whole } = shellLines(code);
   if (!all.length) return code;
@@ -78,7 +99,7 @@ export function withoutMagics(code: string): string {
       if (whole) return `# ${line}`;
       const [, indent, text] = /^(\s*)(.*)$/.exec(line)!;
       const time = /^%time\s+(\S.*)$/.exec(text!);
-      const set = /^([A-Za-z_]\w*)\s*=\s*!/.exec(text!);
+      const set = /^([A-Za-z_]\w*)\s*=\s*[!%]/.exec(text!);
       return time ? `${indent}${time[1]}` : set ? `${indent}${set[1]} = []  # ${text}` : `${indent}pass  # ${text}`;
     })
     .join("\n");

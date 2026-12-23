@@ -89,9 +89,9 @@ export function missingDistributions(code: string, explicit: readonly string[] =
  */
 export const DEVICE_PYTHON = new Set(["numpy", "pandas", "scipy", "sklearn", "matplotlib", "mpl_toolkits", "seaborn", "PIL", "plotly", "altair", "bokeh", "IPython"]);
 
-/** The libraries a Python cell imports that only the server has (PyTorch, XGBoost, transformers, …), and "shell commands" when it has some. */
+/** The libraries a Python cell imports that only the server has (PyTorch, XGBoost, transformers, …), and "notebook commands" when it has some. */
 export function serverOnlyImports(code: string): string[] {
-  return [...topLevelImports(code).filter((m) => !isStdlib(m) && !DEVICE_PYTHON.has(m)), ...(needsShell(code) ? ["shell commands"] : [])];
+  return [...topLevelImports(code).filter((m) => !isStdlib(m) && !DEVICE_PYTHON.has(m)), ...(needsShell(code) ? ["notebook commands"] : [])];
 }
 
 /**
