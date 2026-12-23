@@ -49,6 +49,7 @@ export default function GuidePage() {
             <li><strong>Same files:</strong> the Assistant works in the same folder, so each sees what the other did.</li>
             <li><strong>Signing in:</strong> when a program needs your browser, its page opens by itself, or a line offers it to tap. Each note keeps its own sign-ins, so another note asks you again.</li>
             <li><strong>GitHub:</strong> a note&apos;s folder starts empty, so git says there is no repository or remote. Copy one in with <code>git clone</code>, or tap <strong>GitHub</strong> in the Assistant&apos;s ⋮ menu and pick it.</li>
+            <li><strong>Keys on a phone:</strong> the rows above your keyboard have the ones it lacks. Tap <strong>ctrl</strong>, <strong>alt</strong> or <strong>shift</strong>, then the other key; tap it twice to keep it held. <strong>•••</strong> has F1 to F12 and the signs.</li>
             <li><strong>Tabs:</strong> tap <strong>+</strong> for another terminal, and its name to go to it. Closing one stops what runs in it.</li>
             <li><strong>Cells:</strong> a cell runs Python. Jupyter&apos;s commands work as they do there: <code>!git clone …</code>, <code>%pip install …</code>, <code>%timeit</code>, a whole <code>%%bash</code> cell, and <code>pip install …</code> or <code>ls</code> alone in a cell. Any other command goes in the Terminal, and the cell offers to run it there.</li>
             <li><strong>Size:</strong> up to 16 CPUs and 64 GB of memory. CPU work has no daily limit; one machine runs for up to 24 hours.</li>
@@ -61,6 +62,7 @@ export default function GuidePage() {
           <p><strong>Terminal</strong> opens in that folder, on the phone. Switch it to <strong>Cloud</strong> for the note&apos;s cloud computer.</p>
           <ul>
             <li><strong>Choose:</strong> Settings → <strong>Where the Assistant works</strong>: this phone and the cloud, or the cloud only.</li>
+            <li><strong>A server</strong> you start on the phone, such as <code>python -m http.server</code>, gets a line with its address. <strong>Open page</strong> shows it over the app; close it and you&apos;re back in the terminal.</li>
             <li><strong>Heavy work</strong> belongs in the cloud. Android ends a command that uses too much memory or starts too many programs, and the terminal says so.</li>
             <li><strong>Leaving the app:</strong> a running command keeps going, with a notification that can stop it.</li>
           </ul>

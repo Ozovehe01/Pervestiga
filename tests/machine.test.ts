@@ -194,6 +194,8 @@ curses.wrapper(main)
   it("keys are sent as a terminal sends them", () => {
     expect(typed("a\nb", ["enter", "Ctrl+C", "up", "tab", "x"])).toBe("a\rb\r\u0003\u001b[A\tx");
     expect(typed("", ["down", "Esc"], true)).toBe("\u001bOB\u001b");
+    expect(typed("", ["shift-tab", "Alt+Enter", "ctrl-left", "End", "PgUp", "F5", "ctrl shift up", "alt-b", "space", "shift-a"])).toBe("\u001b[Z\u001b\r\u001b[1;5D\u001b[F\u001b[5~\u001b[15~\u001b[1;6A\u001bb A");
+    expect(() => typed("", ["continue"])).toThrow("There is no key “continue”");
     // Scrolled and clicked as the program takes it.
     const s = new Screen(20, 5);
     expect(typed("", ["scroll-up"], false, s)).toBe("\u001b[5~");
@@ -243,11 +245,11 @@ describe("output as a person reads it", () => {
 describe("the server's side", () => {
   const USER = "9f000000-0000-4000-8000-0000000000f1";
   const fake = (log: string[]): CloudMachine => ({
-    put: async (p) => void log.push(`put ${p}`),
+    put: async (p) => void log.push(`put ${p.replace(/\.\w{8}$/, "")}`),
     readAgain: async () => void log.push("reload"),
     end: () => void log.push("end"),
     exec: async (cmd, opts) => {
-      if (cmd[0] === "mv") return { out: "", err: "", code: 0 };
+      if (!opts?.input) return void log.push(cmd.join(" ").includes(" update") ? "update" : "place"), { out: "", err: "", code: 0 };
       const asked = JSON.parse(opts!.input!) as { op: string };
       log.push(`${asked.op}${opts?.env?.HF_TOKEN ? " +key" : ""}`);
       return { out: JSON.stringify(await inside(asked)), err: "", code: 0 };
@@ -273,7 +275,31 @@ describe("the server's side", () => {
   it("starts one when there is none, as often as it takes", async () => {
     const log: string[] = [];
     await askMachine(USER, ask({ op: "read", path: "x" }), deps({ find: none, start: async () => fake(log) })).catch((e: unknown) => expect(e).toBeInstanceOf(MachineSaid));
-    expect(log).toEqual(["put /opt/pv/pv_shell.sh", "put /opt/pv/pv_complete.sh", "put /opt/pv/pv_get.sh", "put /opt/pv/machine.py.part", "read"]);
+    expect(log).toEqual(["put /opt/pv/pv_shell.sh", "put /opt/pv/pv_complete.sh", "put /opt/pv/pv_get.sh", "put /opt/pv/machine.py", "place", "read"]);
+  });
+  it("a deploy's new program is given to the machine that runs, which goes on; its name doesn't change", async () => {
+    const log: string[] = [];
+    let has = "old";
+    const m = fake(log);
+    const find = async () => ({
+      ...m,
+      exec: async (cmd: string[], opts?: { input?: string }) => {
+        const wants = /= (\w{12}) \]/.exec(cmd.join(" "))?.[1];
+        if (opts?.input && has !== wants) return { out: "", err: "", code: 97 };
+        if (!opts?.input) has = /printf %s (\w{12}) > /.exec(cmd.join(" "))![1]!;
+        return m.exec(cmd, opts);
+      },
+    });
+    const start = vi.fn();
+    const r = await askMachine(USER, ask({ op: "run", command: "echo hi", wait: 10 }), deps({ find, start }));
+    expect(r).toMatchObject({ text: "hi\n", done: { exit: 0 } });
+    expect(log.slice(-2)).toEqual(["update", "run +key"]);
+    log.length = 0;
+    await askMachine(USER, ask({ op: "jobs" }), deps({ find, start }));
+    expect(log).toEqual(["jobs"]);
+    expect(start).not.toHaveBeenCalled();
+    // What runs on machines of now is found by this name. Another ends it for everyone: see FORM.
+    expect(machineName(USER)).toBe(`machine-${USER}-6cf21c44`);
   });
   it("a machine beside the user's own: its jobs say so, it starts in the same folder, and it is ended by its name", async () => {
     const own: string[] = [];

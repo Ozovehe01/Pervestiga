@@ -5,7 +5,7 @@ import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useStat
 import { commandShown } from "@/lib/ai/github";
 import { machineHere } from "@/lib/machine-client";
 import { cells, type ScreenLine, type TextStyle } from "@/lib/run/screen";
-import { asksSecret, type Block, going, HELD, isHandBack, keyBytes, placeName, retyped, signInOf, tabName, type Terminal, Terminals, unfinished } from "@/lib/run/terminal";
+import { asksSecret, type Block, edited, going, HELD, isHandBack, keyBytes, placeName, retyped, signInOf, tabName, type Terminal, Terminals, unfinished } from "@/lib/run/terminal";
 import { cn } from "@/lib/ui/format";
 import { MOST, useDrawer } from "@/lib/ui/use-drawer";
 import { useKeyboardInset } from "@/lib/ui/use-keyboard-inset";
@@ -21,9 +21,18 @@ const BARS = 20 + 44 + 8;
 const SHOWN = 400;
 const BAR = "min-h-11 shrink-0 rounded-md px-2 text-[13px] text-muted outline-none transition-colors hover:text-fg focus-visible:ring-2 focus-visible:ring-fg/40";
 
-/** The keys a phone's keyboard doesn't have, and the marks it hides. */
-const KEYS = ["esc", "tab", "ctrl", "^C", "↑", "↓", "←", "→", "|", "/", "-", "~", "$", "&", ">", "*", "'", '"', "\\"] as const;
-const NAMED: Record<string, { key: string; ctrlKey?: boolean }> = { esc: { key: "Escape" }, tab: { key: "Tab" }, "^C": { key: "c", ctrlKey: true }, "↑": { key: "ArrowUp" }, "↓": { key: "ArrowDown" }, "←": { key: "ArrowLeft" }, "→": { key: "ArrowRight" } };
+/** The keys a phone's keyboard doesn't have, all in view, the arrows as they lie on a real one; and the rarer ones, with the marks it hides. */
+const KEYS = ["esc", "ctrl", "alt", "shift", "home", "↑", "end", "pgup", "tab", "^C", "/", "more", "←", "↓", "→", "pgdn"] as const;
+const MORE = ["|", "-", "~", "_", "$", "&", ">", "<", "*", "'", '"', "`", "\\", "=", ":", ";", "{", "}", "[", "]", "del", "ins", "F1", "F2", "F3", "F4", "F5", "F6", "F7", "F8", "F9", "F10", "F11", "F12"] as const;
+/** The height of the two rows of keys. */
+const KEYS_TALL = 81;
+type Key = { key: string; ctrlKey?: boolean; altKey?: boolean; shiftKey?: boolean };
+const NAMED: Record<string, Key> = { esc: { key: "Escape" }, tab: { key: "Tab" }, "^C": { key: "c", ctrlKey: true }, "↑": { key: "ArrowUp" }, "↓": { key: "ArrowDown" }, "←": { key: "ArrowLeft" }, "→": { key: "ArrowRight" }, home: { key: "Home" }, end: { key: "End" }, pgup: { key: "PageUp" }, pgdn: { key: "PageDown" }, del: { key: "Delete" }, ins: { key: "Insert" }, ...Object.fromEntries(Array.from({ length: 12 }, (_, i) => [`F${i + 1}`, { key: `F${i + 1}` }])) };
+const SPOKEN: Record<string, string> = { "↑": "Up", "↓": "Down", "←": "Left", "→": "Right", "^C": "Control C", esc: "Escape", pgup: "Page up", pgdn: "Page down", del: "Delete", ins: "Insert", more: "More keys" };
+/** Held down, these go on. */
+const REPEATS = new Set(["↑", "↓", "←", "→", "pgup", "pgdn", "del"]);
+/** A key held for the next one (tapped), or for all until it is tapped again (tapped twice). */
+type Held = { ctrl?: "next" | "all"; alt?: "next" | "all"; shift?: "next" | "all" };
 
 export function TerminalDock({ under, noteId, working, given, onTaken, onClose }: { /** What it opens under: it, and the cells above it, stay in view. */ under: React.RefObject<HTMLElement | null>; noteId: string; /** The Assistant is at work: its commands show as they come. */ working: boolean; /** A command from a cell, to run as soon as the terminal is there. */ given: string | null; onTaken: () => void; onClose: () => void }) {
   const machine = useMemo(() => machineHere(noteId), [noteId]);
@@ -73,7 +82,11 @@ export function TerminalDock({ under, noteId, working, given, onTaken, onClose }
   const inset = useKeyboardInset();
   const [mine, setMine] = useState(false);
   const touch = useTouch();
-  const size = useDrawer({ key: "pervestiga-terminal-height", first: 0.45, least: 0.2, onClose, whole: whole && touch });
+  const screen = useRef({ width: 0, height: 0 });
+  /** The height of the window without a keyboard, as far as it has been seen. */
+  const [without, setWithout] = useState(0);
+  const size = useDrawer({ key: "pervestiga-terminal-height", first: 0.45, least: 0.2, onClose, whole: whole && touch, room: () => Math.max(window.innerHeight, screen.current.height) });
+  useOnKeyboard(touch);
   const lifted = mine ? inset : 0;
 
   // The page keeps room for it, so all of the note can scroll above it.
@@ -103,7 +116,6 @@ export function TerminalDock({ under, noteId, working, given, onTaken, onClose }
   const log = useRef<HTMLDivElement>(null);
   const letter = useRef<HTMLSpanElement>(null);
   const least = useRef<HTMLSpanElement>(null);
-  const screen = useRef({ width: 0, height: 0 });
   useEffect(() => {
     const [el, around] = [log.current, dock.current];
     if (!el || !around) return;
@@ -114,7 +126,8 @@ export function TerminalDock({ under, noteId, working, given, onTaken, onClose }
       const width = window.innerWidth;
       const height = least.current?.offsetHeight ?? 0;
       screen.current = { width, height: screen.current.width === width ? Math.max(screen.current.height, height) : height };
-      const room = touch ? screen.current.height * MOST - BARS - 45 : around.clientHeight - BARS;
+      setWithout(screen.current.height);
+      const room = touch ? screen.current.height * MOST - BARS - KEYS_TALL : around.clientHeight - BARS;
       tabs.resize(clamp(Math.floor((el.clientWidth - pad) / (one.width / 20)), 20, 400), clamp(Math.floor(room / one.height), 5, 200), onLight(el));
     };
     const seen = new ResizeObserver(measure);
@@ -195,7 +208,7 @@ export function TerminalDock({ under, noteId, working, given, onTaken, onClose }
       aria-label="Terminal"
       onFocus={() => setMine(true)}
       onBlur={(e) => !e.currentTarget.contains(e.relatedTarget) && setMine(false)}
-      style={{ bottom: lifted, height: `min(${size.height * 100}dvh, calc(100dvh - ${lifted}px - 0.5rem))` }}
+      style={{ bottom: lifted, height: `min(max(${size.height * 100}dvh, ${Math.round(size.height * without)}px), calc(100dvh - ${lifted}px - 0.5rem))` }}
       data-drawer
       className={cn("terminal-dock fixed inset-x-0 z-[35] flex flex-col border-t border-line bg-shell font-mono text-[13px] leading-[1.5] [font-variant-ligatures:none] lg:left-64", size.moving && "transition-[height] duration-200 ease-out motion-reduce:transition-none")}
     >
@@ -243,6 +256,7 @@ export function TerminalDock({ under, noteId, working, given, onTaken, onClose }
       )}
       <div
         ref={log}
+        data-log
         onScroll={({ currentTarget: el }) => void (up.current = whole ? Math.abs(el.scrollTop - put.current) > 2 : el.scrollHeight - el.scrollTop - el.clientHeight > 40)}
         onClick={(e) => {
           if ((e.target as HTMLElement).closest("a,button") || window.getSelection()?.toString()) return;
@@ -288,13 +302,13 @@ const Ran = memo(function Ran({ t, block: b, live, onAgain, onPick }: { t: Termi
   const [copied, setCopied] = useState(false);
   const on = going(b);
   const lines = b.screen.show(live);
-  const failed = !on && (b.done ? b.done.exit !== 0 : !!b.problem);
+  const failed = !on && (b.done ? b.done.exit !== 0 && b.done.why !== RESTARTED : !!b.problem);
   const shown = all ? lines : lines.slice(-SHOWN);
   const copy = () => void navigator.clipboard.writeText(b.screen.text()).then(() => (setCopied(true), setTimeout(() => setCopied(false), 1_500)), () => {});
   return (
     <article className="group/ran pt-1.5" data-live={on || undefined}>
       <div className="flex items-start gap-2">
-        <span aria-hidden className={cn("select-none", on ? "text-run" : failed ? "text-fail" : "text-ok")}>❯</span>
+        <span aria-hidden className={cn("select-none", on ? "text-run" : failed ? "text-fail" : b.done?.why === RESTARTED ? "text-faint" : "text-ok")}>❯</span>
         <pre className="min-w-0 flex-1 whitespace-pre-wrap break-words text-fg [overflow-wrap:anywhere]">{commandShown(b.command)}</pre>
         <span className="flex shrink-0 items-center gap-3 font-sans text-xs leading-[19.5px] text-faint">
           {!on && (
@@ -315,18 +329,36 @@ const Ran = memo(function Ran({ t, block: b, live, onAgain, onPick }: { t: Termi
       {b.cut && <p className="font-sans text-xs text-faint">The start of this isn’t kept.</p>}
       {lines.length > shown.length && <button type="button" onClick={() => setAll(true)} className="min-h-9 font-sans text-xs text-muted underline underline-offset-4">Show {lines.length - shown.length} earlier lines</button>}
       <Lines lines={shown} onPick={live ? onPick : undefined} />
+      {b.done?.why === RESTARTED && <p className="font-sans text-muted">The cloud computer restarted, so this ended. Your files are kept.</p>}
       {b.problem && <p className="font-sans text-fail">{b.problem}</p>}
     </article>
   );
 });
 
+/** Why something ended that was on a machine that is no more. */
+const RESTARTED = "restarted";
 /** How it ended, in a word: nothing for a quick one that worked. */
 function ending(b: Block): string {
   const d = b.done;
   if (!d) return b.problem ? "" : "Not run";
   const time = d.seconds < 1 ? "" : d.seconds < 60 ? `${d.seconds.toFixed(1)} s` : `${Math.floor(d.seconds / 60)} min ${Math.round(d.seconds % 60)} s`;
-  const how = d.why === "stopped" || d.exit === 130 ? "stopped" : d.why === "limit" ? "out of time" : d.why === "output" ? "too much output" : d.exit ? `exit ${d.exit}` : d.why;
+  const how = d.why === RESTARTED ? "ended" : d.why === "stopped" || d.exit === 130 ? "stopped" : d.why === "limit" ? "out of time" : d.why === "output" ? "too much output" : d.exit ? `exit ${d.exit}` : d.why;
   return [how, time].filter(Boolean).join(" · ");
+}
+
+/**
+ * While the terminal is there, a phone's keyboard makes the page shorter instead of covering its end: what is at
+ * the end then lies on the keyboard by the browser's own doing. Measured from here (useKeyboardInset, still used
+ * where a browser doesn't know of this), its address bar coming back left a gap as tall as that bar.
+ */
+function useOnKeyboard(touch: boolean) {
+  useEffect(() => {
+    const meta = touch && document.querySelector<HTMLMetaElement>('meta[name="viewport"]');
+    if (!meta || meta.content.includes("interactive-widget")) return;
+    const was = meta.content;
+    meta.content = `${was}, interactive-widget=resizes-content`;
+    return () => void (meta.content = was);
+  }, [touch]);
 }
 
 /** The cell of a whole-screen program that is at a point of the page. */
@@ -445,7 +477,17 @@ function Typing({ t, live, whole, field, filled, onSend, onExit }: { t: Terminal
     held.current = v;
     if (field.current && field.current.value !== v) field.current.value = v;
   }, [field]);
-  const [ctrl, setCtrl] = useState(false);
+  const [mods, setMods] = useState<Held>({});
+  const [more, setMore] = useState(false);
+  const lastMod = useRef({ k: "", at: 0 });
+  /** What Ctrl W, U and K took out, for Ctrl Y. */
+  const cutOut = useRef("");
+  /** The key with what is held on the row of keys. */
+  const withHeld = (k: Key): Key => ({ key: k.key, ctrlKey: k.ctrlKey || !!mods.ctrl, altKey: k.altKey || !!mods.alt, shiftKey: k.shiftKey || !!mods.shift });
+  const letGo = () => {
+    lastMod.current.at = 0;
+    setMods((m) => (Object.values(m).includes("next") ? Object.fromEntries(Object.entries(m).filter(([, v]) => v === "all")) : m));
+  };
   const [options, setOptions] = useState<string[]>([]);
   // Going back through what was given before: the place in it, and what had been typed.
   const [past, setPast] = useState<{ at: number; typed: string } | null>(null);
@@ -525,7 +567,9 @@ function Typing({ t, live, whole, field, filled, onSend, onExit }: { t: Terminal
   function submit() {
     if (isHandBack(line)) return passOn(line), change("");
     if (live) {
-      t.type(`${line.replace(/\n/g, "\r")}\r`);
+      // Several lines go as one, to a program that can tell.
+      if (line.includes("\n")) t.paste(line);
+      t.type(line.includes("\n") ? "\r" : `${line}\r`);
       change("");
       return onSend();
     }
@@ -558,13 +602,15 @@ function Typing({ t, live, whole, field, filled, onSend, onExit }: { t: Terminal
     toEnd();
   }
 
-  /** A key that means something; false: it is only text. */
-  function key(k: Parameters<typeof keyBytes>[0]): boolean {
+  /** A key that means something; false: it is only text. `at`: where the cursor is, when the field has moved on already. */
+  function key(k: Parameters<typeof keyBytes>[0], at?: number): boolean {
     const name = k.ctrlKey ? k.key.toLowerCase() : "";
     if (live) {
-      const own = !whole && line && !k.ctrlKey && ["ArrowLeft", "ArrowRight", "Home", "End", "Backspace", "Delete"].includes(k.key);
+      const own = !whole && line && !k.ctrlKey && !k.altKey && ["ArrowLeft", "ArrowRight", "Home", "End", "Backspace", "Delete"].includes(k.key);
       if (own || (!whole && name === "v")) return false;
-      if (!whole && k.key === "Enter") return submit(), true;
+      // Shift and Enter: another line in what is being written here.
+      if (!whole && k.key === "Enter") return k.shiftKey ? false : (submit(), true);
+      if (!whole && k.shiftKey && page(k.key)) return true;
       const bytes = keyBytes(k, app);
       if (bytes === null) return false;
       // What was typed so far goes first, so the program can complete it, or go back in it.
@@ -582,29 +628,49 @@ function Typing({ t, live, whole, field, filled, onSend, onExit }: { t: Terminal
     if (name === "p") return earlier(1), true;
     if (name === "n") return earlier(-1), true;
     const el = field.current;
-    const [from, to] = [el?.selectionStart ?? 0, el?.selectionEnd ?? 0];
-    if (name === "u") return change(line.slice(to)), true;
-    if (name === "k") return change(line.slice(0, from)), true;
-    if (name === "w") return change(line.slice(0, from).replace(/\S+\s*$/, "") + line.slice(to)), true;
+    const [from, to] = at === undefined ? [el?.selectionStart ?? 0, el?.selectionEnd ?? 0] : [at, at];
+    if (name === "d" && !line) return onExit(), true;
+    if (name === "j" || name === "m") return submit(), true;
+    if (page(k.key)) return true;
     if (k.key === "ArrowUp" && !line.slice(0, from).includes("\n")) return earlier(1), true;
     if (k.key === "ArrowDown" && !line.slice(to).includes("\n")) return earlier(-1), true;
     if ((k.key === "ArrowRight" || k.key === "End" || name === "e") && ghost && to === line.length) return change(line + ghost), toEnd(), true;
     if (k.key === "Escape") return setOptions([]), true;
-    return false;
+    // The plain ones are the browser's own to do, and Ctrl V, X and Z are.
+    return !!(k.ctrlKey || k.altKey) && edit(k, at);
+  }
+  /** Moves in the line, or changes it, as bash does. */
+  function edit(k: Key, at?: number): boolean {
+    const el = field.current;
+    const next = edited(line, at ?? el?.selectionStart ?? line.length, at ?? el?.selectionEnd ?? line.length, k, cutOut.current);
+    if (!next) return false;
+    if (next.cut) cutOut.current = next.cut;
+    if (next.line !== line) change(next.line);
+    requestAnimationFrame(() => field.current?.setSelectionRange(next.at, next.at));
+    return true;
+  }
+  /** A page up or down in what is written here. */
+  function page(name: string): boolean {
+    if (name !== "PageUp" && name !== "PageDown") return false;
+    const el = field.current?.closest("[data-drawer]")?.querySelector("[data-log]");
+    el?.scrollBy({ top: (name === "PageUp" ? -0.9 : 0.9) * el.clientHeight });
+    return true;
   }
 
   /** From the row of keys: the same as pressed, or put in where the cursor is. */
-  function press(k: (typeof KEYS)[number]) {
-    if (k === "ctrl") return setCtrl((c) => !c);
-    const named = NAMED[k];
-    setCtrl(false);
-    if (named) {
-      if (key(named) || !line) return;
-      const el = field.current;
-      const at = clamp((el?.selectionStart ?? 0) + (k === "←" ? -1 : 1), 0, line.length);
-      return el?.setSelectionRange(at, at);
+  function press(k: string) {
+    if (k === "more") return setMore((m) => !m);
+    if (k === "ctrl" || k === "alt" || k === "shift") {
+      const twice = lastMod.current.k === k && performance.now() - lastMod.current.at < 400;
+      lastMod.current = { k, at: performance.now() };
+      return setMods((m) => ({ ...m, [k]: twice ? "all" : m[k] ? undefined : "next" }));
     }
-    if (whole) return hold(HELD), t.type(ctrl ? (keyBytes({ key: k, ctrlKey: true }) ?? k) : k);
+    const named = NAMED[k];
+    letGo();
+    if (named) return void (key(withHeld(named)) || edit(withHeld(named)));
+    const held = withHeld({ key: k });
+    if ((held.ctrlKey || held.altKey) && key(held)) return;
+    if (whole) return hold(HELD), t.type(k);
     const el = field.current;
     const at = el?.selectionStart ?? line.length;
     change(line.slice(0, at) + k + line.slice(el?.selectionEnd ?? at));
@@ -623,23 +689,31 @@ function Typing({ t, live, whole, field, filled, onSend, onExit }: { t: Terminal
           onSend();
           const { back, text } = retyped(held.current, v);
           if (isHandBack(text)) return hold(HELD), passOn(text);
-          const code = ctrl && !back && text.length === 1 ? keyBytes({ key: text, ctrlKey: true }) : null;
+          const one = !back && text.length === 1 ? withHeld({ key: text === "\r" ? "Enter" : text }) : null;
+          const code = one && (keyBytes(one, app) ?? (one.shiftKey ? text.toUpperCase() : null));
           t.type(code ?? back + text);
           hold(code || !v || text.includes("\r") ? HELD : v);
-          return setCtrl(false);
+          return letGo();
         }
-        if (ctrl && v.length === line.length + 1) {
+        if (v.length === line.length + 1 && Object.values(mods).some(Boolean)) {
           const at = e.target.selectionStart - 1;
-          setCtrl(false);
-          return void key({ key: v[at]!, ctrlKey: true });
+          const k = withHeld({ key: v[at]! });
+          letGo();
+          if (k.ctrlKey || k.altKey) return void (key(k, at) || requestAnimationFrame(() => field.current?.setSelectionRange(at, at)));
+          change(v.slice(0, at) + v[at]!.toUpperCase() + v.slice(at + 1));
+          return requestAnimationFrame(() => field.current?.setSelectionRange(at + 1, at + 1));
         }
         change(v);
       }}
       onKeyDown={(e) => {
-        if (e.nativeEvent.isComposing || e.key === "Unidentified") return;
+        if (e.nativeEvent.isComposing || e.metaKey || e.key === "Unidentified") return;
         if (e.ctrlKey && !e.altKey && e.key.toLowerCase() === "c" && window.getSelection()?.toString()) return; // copying
         if (e.ctrlKey && e.shiftKey) return;
-        if (key(e)) e.preventDefault();
+        const k = withHeld(e);
+        // A letter with one held on the row of keys comes with the change, as a phone's keyboard gives it.
+        if (e.key.length === 1 && !e.ctrlKey && !e.altKey) return;
+        if (key(k)) e.preventDefault();
+        if (!["Control", "Shift", "Alt", "Meta"].includes(e.key)) letGo();
       }}
       onPaste={(e) => {
         if (!live) return;
@@ -708,15 +782,52 @@ function Typing({ t, live, whole, field, filled, onSend, onExit }: { t: Terminal
           </div>
         </div>
       {touch && (
-        <div role="toolbar" aria-label="Terminal keys" onMouseDown={(e) => e.preventDefault()} className="flex overflow-x-auto border-t border-line text-[15px] [scrollbar-width:none]">
-          {KEYS.map((k) => (
-            <button key={k} type="button" aria-label={({ "↑": "Up", "↓": "Down", "←": "Left", "→": "Right", "^C": "Control C" } as Record<string, string>)[k] ?? k} aria-pressed={k === "ctrl" ? ctrl : undefined} onClick={() => press(k)} className={cn("h-11 min-w-11 shrink-0 px-2.5 text-muted active:bg-tint active:text-fg", k === "ctrl" && ctrl && "bg-fg text-bg")}>
-              {k}
-            </button>
-          ))}
+        <div role="toolbar" aria-label="Terminal keys" onMouseDown={(e) => e.preventDefault()} className="select-none border-t border-line [-webkit-touch-callout:none]">
+          {more && (
+            <div className="flex overflow-x-auto border-b border-line text-[15px] [scrollbar-width:none]">
+              {MORE.map((k) => <KeyCap key={k} k={k} onPress={press} className="min-w-11 px-2.5" />)}
+            </div>
+          )}
+          <div className="grid grid-cols-8 text-[13px]">
+            {KEYS.map((k) => (
+              <KeyCap key={k} k={k} onPress={press} on={k === "more" ? more : k === "ctrl" || k === "alt" || k === "shift" ? !!mods[k] : undefined} stays={(k === "ctrl" || k === "alt" || k === "shift") && mods[k] === "all"} />
+            ))}
+          </div>
         </div>
       )}
     </div>
+  );
+}
+/** One key of the row. Held down, an arrow goes on; `stays`: held for more than the next key. */
+function KeyCap({ k, on, stays, onPress, className }: { k: string; on?: boolean; stays?: boolean; onPress: (k: string) => void; className?: string }) {
+  const latest = useRef(onPress);
+  useEffect(() => void (latest.current = onPress));
+  const going = useRef<{ timer?: ReturnType<typeof setTimeout>; went: boolean }>({ went: false });
+  const end = () => clearTimeout(going.current.timer);
+  useEffect(() => end, []);
+  const again = () => {
+    going.current.went = true;
+    latest.current(k);
+    going.current.timer = setTimeout(again, 70);
+  };
+  return (
+    <button
+      type="button"
+      aria-label={SPOKEN[k] ?? k}
+      aria-pressed={on}
+      onPointerDown={() => {
+        going.current.went = false;
+        if (REPEATS.has(k)) going.current.timer = setTimeout(again, 420);
+      }}
+      onPointerUp={end}
+      onPointerCancel={end}
+      onPointerLeave={end}
+      onContextMenu={(e) => e.preventDefault()}
+      onClick={() => going.current.went || onPress(k)}
+      className={cn("h-10 shrink-0 text-muted outline-none active:bg-tint active:text-fg focus-visible:bg-tint", /^[↑↓←→]$/.test(k) && "text-[17px]", on && "bg-fg! text-bg!", stays && "underline underline-offset-4", className)}
+    >
+      {k === "more" ? "•••" : k}
+    </button>
   );
 }
 /** The end of a sign-in: the browser is sent to an address only the machine can open, so it is pasted here. */

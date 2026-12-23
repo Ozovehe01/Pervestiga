@@ -1,6 +1,7 @@
 // The note's terminals: the commands of each one's lasting shell, each with its screen, and what is typed to
 // the ones still going. The first is the Assistant's too. Pure; what it shows: components/notes/terminal-dock.tsx.
 // The Android app's core/Terminal.kt is the same.
+export { edited, keyBytes } from "./keys";
 import type { Machine, MachineAnswers, ShellOutput } from "../ai/machine";
 import { inTab, TERMINAL_LIMIT_S, Unreached } from "../ai/machine";
 import { Screen, screenOf } from "./screen";
@@ -416,22 +417,6 @@ export function completed(line: string, word: string, options: string[]): { line
 }
 
 const said = (e: unknown) => (e instanceof Error && e.message ? e.message : "The machine didn’t answer.");
-
-/** What a key press sends to a program in a terminal; null when it is only text (or the browser's own). */
-export function keyBytes(k: { key: string; ctrlKey?: boolean; altKey?: boolean; metaKey?: boolean; shiftKey?: boolean }, app = false): string | null {
-  if (k.metaKey) return null;
-  const arrow = ({ ArrowUp: "A", ArrowDown: "B", ArrowRight: "C", ArrowLeft: "D", Home: "H", End: "F" } as Record<string, string>)[k.key];
-  const held = 1 + (k.shiftKey ? 1 : 0) + (k.altKey ? 2 : 0) + (k.ctrlKey ? 4 : 0);
-  if (arrow) return held > 1 ? `\u001b[1;${held}${arrow}` : `\u001b${app ? "O" : "["}${arrow}`;
-  const plain = ({ Enter: "\r", Tab: k.shiftKey ? "\u001b[Z" : "\t", Escape: "\u001b", Backspace: "\u007f", Delete: "\u001b[3~", Insert: "\u001b[2~", PageUp: "\u001b[5~", PageDown: "\u001b[6~", F1: "\u001bOP", F2: "\u001bOQ", F3: "\u001bOR", F4: "\u001bOS", F5: "\u001b[15~", F6: "\u001b[17~", F7: "\u001b[18~", F8: "\u001b[19~", F9: "\u001b[20~", F10: "\u001b[21~", F11: "\u001b[23~", F12: "\u001b[24~" } as Record<string, string>)[k.key];
-  if (plain) return k.altKey ? `\u001b${plain}` : plain;
-  if (k.key.length !== 1) return null;
-  if (k.ctrlKey) {
-    const c = k.key.toUpperCase().charCodeAt(0);
-    return k.key === " " || k.key === "@" ? "\u0000" : c >= 64 && c < 96 ? String.fromCharCode(c & 31) : null;
-  }
-  return k.altKey ? `\u001b${k.key}` : null;
-}
 
 /** The program asks for something that shouldn't show while it is typed. */
 export const asksSecret = (b: Block | null) => !!b && /(?:pass(?:word|phrase|code)|token|secret|api key|pin)[^\n:?]*[:?]\s*$/i.test(b.screen.text().slice(-300));

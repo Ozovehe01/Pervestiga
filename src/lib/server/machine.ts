@@ -6,7 +6,7 @@
 // CPU work has no allowance and no time limit of ours: a machine lives for a day at most, the provider's
 // longest. A command may start with another machine's name (elsewhere): `on test1 …` is a separate one
 // with a system of its own, `gpu …` one with a card, which counts against the day's GPU hours.
-import { createHash } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import type { z } from "zod";
@@ -15,6 +15,7 @@ import { cacheEnv, GPUS, LAB_DIR } from "../run/server-languages";
 import { findMachine, MACHINE_LIFE_S, otherMachines, startMachine, type CloudMachine } from "./sandbox";
 
 const PROGRAM = "/opt/pv/machine.py";
+const VERSION = "/opt/pv/version";
 /** What the program is told: where the storage is. */
 const MACHINE_ENV = { PV_LAB: LAB_DIR, PV_WORK: `${LAB_DIR}/work`, PV_KEPT: `${LAB_DIR}/.kept`, PV_VOLUME: LAB_DIR, PV_ENVS: `${LAB_DIR}/env`, PV_GITCONFIG: "/etc/gitconfig" };
 /** The program last: what waits for it finds the rest there. */
@@ -22,8 +23,18 @@ const PARTS = [["/opt/pv/pv_shell.sh", "pv_shell.sh"], ["/opt/pv/pv_complete.sh"
 let sources: string[] | undefined;
 const parts = () => (sources ??= PARTS.map(([, file]) => readFileSync(join(process.cwd(), "src/lib/server", file), "utf8")));
 
-/** A machine's name: the user's, the program's version, so a deploy's change starts a new one, and which of theirs it is. */
-export const machineName = (userId: string, on = "") => `machine-${userId}-${createHash("sha256").update(parts().join("\0")).digest("hex").slice(0, 8)}${on && `-${on}`}`;
+/**
+ * What a machine keeps on its own disk (its jobs, its shells) is of this form. A machine of another form isn't found
+ * any more, and what runs on it is lost to its user: changed only when the program can't read what an earlier one left.
+ */
+const FORM = "6cf21c44";
+/** A machine's name: the user's, and which of theirs it is. */
+export const machineName = (userId: string, on = "") => `machine-${userId}-${FORM}${on && `-${on}`}`;
+/** The program's version. A machine that has another is given this one as it runs (update): what runs on it goes on. */
+const version = () => (versionIs ??= createHash("sha256").update(parts().join("\0")).digest("hex").slice(0, 12));
+let versionIs: string | undefined;
+/** The machine's program is of another version. */
+const OLD = 97;
 
 /** A GPU for this long, when the command doesn't say; and the longest it may ask for. */
 const GPU_TIME_S = { default: 3600, max: 12 * 3600 } as const;
@@ -63,8 +74,18 @@ interface Deps {
   gpu: (want: { note: string; card: string; seconds: number; agent: { gpuOk: boolean } | null }) => Promise<{ seconds: number; back: () => Promise<void> } | Response>;
 }
 
+/** Puts the program there, each file whole at once: a machine that is starting waits for the last, one that runs goes on with the new ones. */
+async function give(m: CloudMachine, running: boolean): Promise<void> {
+  const tag = randomUUID().slice(0, 8);
+  await Promise.all(PARTS.map(([to], i) => m.put(`${to}.${tag}`, parts()[i]!)));
+  const placed = PARTS.map(([to]) => `mv ${to}.${tag} ${to}`);
+  const said = `printf %s ${version()} > ${VERSION}`;
+  const { code, err } = await m.exec(["sh", "-c", (running ? [...placed, `python3 ${PROGRAM} update`, said] : [...placed.slice(0, -1), said, placed.at(-1)!]).join(" && ")]);
+  if (code !== 0) throw new Error(`the machine's program wasn't put there (${code}): ${err.slice(-500)}`);
+}
+
 /** Waits for the program to be there, and gives up when it never comes: a machine nobody finished starting must not stay. */
-const whenThere = (then: string) => ["sh", "-c", `n=0; while [ ! -f ${PROGRAM} ]; do n=$((n+1)); [ $n -gt 6000 ] && exit 1; sleep 0.1; done; exec python3 ${PROGRAM} ${then}`];
+const whenThere = (then: string) => ["sh", "-c", `n=0; while [ ! -f ${PROGRAM} ]; do n=$((n+1)); [ $n -gt 6000 ] && exit 1; sleep 0.1; done; ${then === "serve" ? "" : `[ "$(cat ${VERSION} 2>/dev/null)" = ${version()} ] || { cat >/dev/null; exit ${OLD}; }; `}exec python3 ${PROGRAM} ${then}`];
 
 /** One of the user's machines: the one running, or a new one. */
 async function theMachine(userId: string, { find = findMachine, start = startMachine }: Deps, on = "", lifeSec: number = MACHINE_LIFE_S, gpu?: string): Promise<CloudMachine> {
@@ -79,9 +100,7 @@ async function theMachine(userId: string, { find = findMachine, start = startMac
     return other;
   }
   try {
-    // Moved into place whole: `serve` starts as soon as the program is there.
-    await Promise.all(PARTS.map(([to], i) => made.put(to === PROGRAM ? `${to}.part` : to, parts()[i]!)));
-    await made.exec(["mv", `${PROGRAM}.part`, PROGRAM]);
+    await give(made, false);
     return made;
   } catch (e) {
     made.end();
@@ -94,7 +113,13 @@ const hidden = (env: Record<string, string>) => ({ ...env, PV_PRIVATE: Object.ke
 
 /** One question to the program inside, answered by its one line. */
 async function askIn(m: CloudMachine, body: unknown, env: Record<string, string>, on = ""): Promise<Record<string, unknown>> {
-  const { out, err, code } = await m.exec(whenThere("ask"), { input: JSON.stringify(body), env: { ...cacheEnv(), ...settings(on, MACHINE_LIFE_S), ...env }, timeoutMs: (MACHINE_WAIT_S + 120) * 1000 });
+  const once = () => m.exec(whenThere("ask"), { input: JSON.stringify(body), env: { ...cacheEnv(), ...settings(on, MACHINE_LIFE_S), ...env }, timeoutMs: (MACHINE_WAIT_S + 120) * 1000 });
+  let answer = await once();
+  if (answer.code === OLD) {
+    await give(m, true);
+    answer = await once();
+  }
+  const { out, err, code } = answer;
   if (code !== 0) throw new Error(`the machine's program ended with ${code}: ${err.slice(-500)}`);
   return JSON.parse(out.trim().split("\n").at(-1) ?? "") as Record<string, unknown>;
 }

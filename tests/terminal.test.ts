@@ -1,7 +1,7 @@
 // The note's terminal (lib/run/terminal.ts) over a machine that is only told here.
 import { describe, expect, it, vi } from "vitest";
 import { type Machine, type ShellOutput, Unreached } from "@/lib/ai/machine";
-import { completed, going, HELD, retyped, isHandBack, keyBytes, placeName, signInOf, tabName, Terminal, Terminals } from "@/lib/run/terminal";
+import { completed, edited, going, HELD, retyped, isHandBack, keyBytes, placeName, signInOf, tabName, Terminal, Terminals } from "@/lib/run/terminal";
 
 const wait = (ms = 0) => new Promise((r) => setTimeout(r, ms));
 /** Commands end when told to; what was asked is kept. */
@@ -226,5 +226,17 @@ describe("the note's terminal", () => {
   });
   it("keys as a terminal sends them", () => {
     expect([keyBytes({ key: "ArrowUp" }), keyBytes({ key: "ArrowUp" }, true), keyBytes({ key: "c", ctrlKey: true }), keyBytes({ key: "ArrowLeft", ctrlKey: true }), keyBytes({ key: "Tab", shiftKey: true }), keyBytes({ key: "a" }), keyBytes({ key: "v", metaKey: true }), keyBytes({ key: "b", altKey: true })]).toEqual(["\u001b[A", "\u001bOA", "\u0003", "\u001b[1;5D", "\u001b[Z", null, null, "\u001bb"]);
+  });
+  it("keys held with others, as every terminal sends them", () => {
+    const k = (key: string, ...held: string[]) => keyBytes({ key, ctrlKey: held.includes("ctrl"), altKey: held.includes("alt"), shiftKey: held.includes("shift") });
+    expect([k("Home"), k("End"), k("End", "shift"), k("PageUp"), k("PageDown", "ctrl"), k("Delete", "ctrl"), k("F1"), k("F1", "shift"), k("F5"), k("F5", "ctrl"), k("Enter", "shift"), k("Enter", "alt"), k("Backspace", "alt"), k("Tab", "shift")]).toEqual(["\u001b[H", "\u001b[F", "\u001b[1;2F", "\u001b[5~", "\u001b[6;5~", "\u001b[3;5~", "\u001bOP", "\u001b[1;2P", "\u001b[15~", "\u001b[15;5~", "\u001b\r", "\u001b\r", "\u001b\u007f", "\u001b[Z"]);
+  });
+  it("a line is edited as in bash", () => {
+    const e = (key: string, held = "", line = "git commit -m fix", at = 10, kept = "") => {
+      const r = edited(line, at, at, { key, ctrlKey: held === "ctrl", altKey: held === "alt" }, kept);
+      return r && `${r.line.slice(0, r.at)}|${r.line.slice(r.at)}${r.cut === undefined ? "" : ` cut ${r.cut}`}`;
+    };
+    expect([e("Home"), e("End"), e("a", "ctrl"), e("e", "ctrl"), e("ArrowLeft"), e("ArrowRight"), e("b", "alt"), e("ArrowRight", "ctrl")]).toEqual(["|git commit -m fix", "git commit -m fix|", "|git commit -m fix", "git commit -m fix|", "git commi|t -m fix", "git commit |-m fix", "git |commit -m fix", "git commit -m| fix"]);
+    expect([e("w", "ctrl"), e("u", "ctrl"), e("k", "ctrl"), e("d", "alt"), e("Delete"), e("d", "ctrl"), e("h", "ctrl"), e("y", "ctrl", "ab", 1, "X"), e("End", "", "ab\ncd", 0), e("q", "ctrl")]).toEqual(["git | -m fix cut commit", "| -m fix cut git commit", "git commit| cut  -m fix", "git commit| fix cut  -m", "git commit|-m fix", "git commit|-m fix", "git commi| -m fix", "aX|b", "ab|\ncd", null]);
   });
 });

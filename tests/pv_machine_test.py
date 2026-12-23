@@ -2,6 +2,7 @@
     python -m unittest tests/pv_machine_test.py"""
 import json
 import os
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -359,6 +360,26 @@ open("said", "w").write(repr([ask(q) for q in [[E+"[c"], [E+"[>c"], [E+"[?2026$p
             f.write("mine = 1\n")
         self.sh("true", tty=tty)
         self.assertEqual(text(), "mine = 1\n")
+
+    def test_a_program_goes_on_through_an_update_and_one_of_a_machine_gone_is_over(self):
+        mine = os.path.join(self.d, "opt")
+        os.makedirs(mine)
+        for name in ("pv_machine.py", "pv_shell.sh", "pv_complete.sh", "pv_get.sh"):
+            shutil.copy(os.path.join(os.path.dirname(PROGRAM), name), mine)
+        s = subprocess.Popen([sys.executable, os.path.join(mine, "pv_machine.py"), "serve"], env=self.env, cwd=self.d)
+        self.addCleanup(s.kill)
+        time.sleep(1)
+        got = os.path.join(self.env["PV_MACHINE"], "tools", ".get")
+        job = self.sh("read x; echo got $x", wait=0, tty={"columns": 60, "lines": 10})["job"]
+        with open(os.path.join(mine, "pv_get.sh"), "a") as f:
+            f.write("# newer\n")
+        subprocess.run([sys.executable, os.path.join(mine, "pv_machine.py"), "update"], env=self.env, check=True)
+        self.assertTrue(open(got).read().endswith("# newer\n"))  # noqa: SIM115
+        self.ask("type", job=job, text="it\r")
+        self.assertIn("got it", self.ask("poll", job=job, at=0, wait=5)["text"] + self.ask("poll", job=job, at=4, wait=5)["text"])
+        # Read from before, and not here: it ended with its machine. One never read from is only a wrong number.
+        self.assertEqual(self.ask("poll", job="99", at=120, wait=5)["done"], {"exit": None, "why": "restarted", "seconds": 0})
+        self.assertFalse(self.ask("poll", job="99", at=0)["ok"])
 
     def test_it_sleeps_when_nothing_happens_but_not_during_a_job(self):
         s = subprocess.Popen([sys.executable, PROGRAM, "serve"], env=self.env, cwd=self.d)

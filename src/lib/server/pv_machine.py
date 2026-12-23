@@ -282,7 +282,7 @@ def job_dir(job):
         raise Said("There is no such job.")
     d = os.path.join(JOBS, job)
     if not os.path.isdir(d):
-        raise Said(f"There is no job {job}: it ended with an earlier machine.")
+        raise Said(f"Job {job} isn't on this machine. If it was running, it ended when the machine restarted.")
     return d
 
 
@@ -499,6 +499,9 @@ def run(command, wait=20, limit=0, mark=None, git=None, tty=None, tab=1, cwd=Non
 
 
 def poll(job, at=0, wait=20, mark=None, **_):
+    if at and str(job).isalnum() and not os.path.isdir(os.path.join(JOBS, str(job))):
+        # It has been read from, so it was there: on a machine that has ended since.
+        return {"job": job, "text": "", "at": at, "cwd": "", "running": running(), "done": {"exit": None, "why": "restarted", "seconds": 0}}
     d = job_dir(job)
     until = time.time() + min(max(float(wait or 0), 0), 50)
     at = max(int(at or 0), 0)
@@ -865,6 +868,17 @@ def ask(request):
         return {"ok": False, "said": f"The machine couldn't do that: {e.strerror or e}"}
 
 
+def tools():
+    """The programs that install themselves when called, and what stands for another machine."""
+    if not os.path.exists(GET):
+        return
+    subprocess.run(["bash", GET, "--setup", TOOLS], check=False)
+    # They stand for a machine only at the start of a line (lib/server/machine.ts reads them there).
+    for name in ("gpu", "on"):
+        put(os.path.join(TOOLS, name), f"#!/bin/sh\necho 'Put {name} first on the line, before everything else in it.' >&2\nexit 2\n")
+        os.chmod(os.path.join(TOOLS, name), 0o755)
+
+
 def serve():
     """The machine's own command: it ends (and stops costing) when nothing runs and nobody has asked for a while."""
     os.makedirs(WORKS, exist_ok=True)
@@ -876,12 +890,7 @@ def serve():
     if LIFE:
         put(os.path.join(ROOT, "until"), str(time.time() + LIFE))
     put(os.path.join(ROOT, "gpu"), os.environ.get("PV_GPU", ""))
-    if os.path.exists(GET):
-        subprocess.run(["bash", GET, "--setup", TOOLS], check=False)
-        # They stand for a machine only at the start of a line (lib/server/machine.ts reads them there).
-        for name in ("gpu", "on"):
-            put(os.path.join(TOOLS, name), f"#!/bin/sh\necho 'Put {name} first on the line, before everything else in it.' >&2\nexit 2\n")
-            os.chmod(os.path.join(TOOLS, name), 0o755)
+    tools()
     last, kept = None, os.path.join(SYSTEM, fits() + ".tar") if SYSTEM else ""
     if SYSTEM:
         last = put_back(kept)
@@ -917,5 +926,7 @@ def commands():
 if __name__ == "__main__":
     if sys.argv[1:2] == ["serve"]:
         serve()
+    elif sys.argv[1:2] == ["update"]:
+        tools()  # the rest of this program is read anew with each request
     else:
         print(json.dumps(ask(json.load(sys.stdin))))

@@ -10,7 +10,7 @@ export const MOST = 0.98;
  * bottom it closes. A tap on its bar is full height and back. A program that takes the `whole` screen has all
  * of it, and it stays so until the user makes it shorter.
  */
-export function useDrawer({ key, first, least, onClose, whole = false, only }: { key: string; first: number; least: number; onClose: () => void; whole?: boolean; /** A media query: elsewhere it isn't a drawer, and dragging does nothing. */ only?: string }) {
+export function useDrawer({ key, first, least, onClose, whole = false, only, room = () => window.innerHeight }: { key: string; first: number; least: number; onClose: () => void; whole?: boolean; /** A media query: elsewhere it isn't a drawer, and dragging does nothing. */ only?: string; /** The height it has its share of. */ room?: () => number }) {
   const [chosen, setChosen] = useState(() => {
     const kept = Number(typeof window === "undefined" ? 0 : safely(() => localStorage.getItem(key)));
     return kept >= least && kept <= MOST ? kept : first;
@@ -47,7 +47,7 @@ export function useDrawer({ key, first, least, onClose, whole = false, only }: {
     setDragging(false);
     if (!s?.moved) return;
     dragged.current = true;
-    const h = s.h - (e.clientY - s.y) / window.innerHeight;
+    const h = s.h - (e.clientY - s.y) / room();
     if (h < least * 0.6) {
       setHeight(s.was);
       onClose();
@@ -59,7 +59,7 @@ export function useDrawer({ key, first, least, onClose, whole = false, only }: {
       if ((e.target as HTMLElement).closest("button") && e.currentTarget.tagName !== "BUTTON") return;
       dragged.current = false;
       // With the keyboard up it can be shorter than it asks to be: it follows the finger from where it is.
-      const seen = (e.currentTarget.closest("[data-drawer]")?.getBoundingClientRect().height ?? Infinity) / window.innerHeight;
+      const seen = (e.currentTarget.closest("[data-drawer]")?.getBoundingClientRect().height ?? Infinity) / room();
       start.current = { y: e.clientY, h: Math.min(height, seen), was: height, moved: false };
       e.currentTarget.setPointerCapture?.(e.pointerId);
     },
@@ -68,7 +68,7 @@ export function useDrawer({ key, first, least, onClose, whole = false, only }: {
       if (!s || (!s.moved && Math.abs(e.clientY - s.y) < 5)) return;
       s.moved = true;
       setDragging(true);
-      setHeight(clamp(s.h - (e.clientY - s.y) / window.innerHeight, 0.08, MOST));
+      setHeight(clamp(s.h - (e.clientY - s.y) / room(), 0.08, MOST));
     },
     onPointerUp: end,
     onPointerCancel: end,
