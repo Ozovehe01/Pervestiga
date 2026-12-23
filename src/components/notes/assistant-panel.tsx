@@ -985,7 +985,7 @@ function useTicker(on: boolean): number {
 
 /** The phone sheet's heights, as a share of the screen: half, full, and below which letting go closes it. */
 const HALF = 0.55;
-const FULL = 0.94;
+const FULL = 0.98;
 const CLOSE_BELOW = 0.35;
 
 /**
@@ -1018,7 +1018,7 @@ function useSheetSize(onClose: () => void) {
       if (!s.moved && Math.abs(dy) < 6) return; // a tap, not a drag
       s.moved = true;
       setDragging(true);
-      setHeight(Math.min(0.97, Math.max(0.15, s.h - dy / window.innerHeight)));
+      setHeight(Math.min(FULL, Math.max(0.15, s.h - dy / window.innerHeight)));
     },
     onPointerUp: (e: React.PointerEvent<HTMLElement>) => {
       const s = start.current;

@@ -14,7 +14,8 @@ import { Arc, IconChevron, IconPlus, IconX, Notice } from "../ui";
 /** Lines of one command shown until all are asked for. */
 const SHOWN = 400;
 const HEIGHT_KEY = "pervestiga-terminal-height";
-const [LEAST, MOST] = [0.2, 0.9];
+/** Shares of the screen: at its tallest only an edge of the note is left, to pull it down by. */
+const [LEAST, MOST] = [0.2, 0.98];
 const BAR = "min-h-11 shrink-0 rounded-md px-2 text-[13px] text-muted outline-none transition-colors hover:text-fg focus-visible:ring-2 focus-visible:ring-fg/40";
 
 /** The keys a phone's keyboard doesn't have, and the marks it hides. */
@@ -579,7 +580,7 @@ function useHeight(onClose: () => void) {
     onPointerUp: end,
     onPointerCancel: end,
   };
-  const tall = height > 0.8;
+  const tall = height > MOST - 0.05;
   return {
     height,
     dragging,
