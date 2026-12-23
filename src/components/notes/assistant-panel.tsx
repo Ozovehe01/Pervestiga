@@ -33,6 +33,7 @@ import { AI_MODEL_NAMES } from "@/config/app";
 import { clearAssistant, deleteAssistantTurn, loadAssistantHistory, resaveAssistantTurn, saveAssistantTurn } from "@/lib/data";
 import { claimJob, JobKeeper, readJob, readJobState, stopJob, WATCH_MS } from "@/lib/data/agent-jobs";
 import { cn } from "@/lib/ui/format";
+import { MOST, useDrawer } from "@/lib/ui/use-drawer";
 import { useKeyboardInset } from "@/lib/ui/use-keyboard-inset";
 import { canListen, useSpeech } from "@/lib/ui/use-speech";
 import { userMessage } from "@/lib/ui/user-message";
@@ -126,7 +127,7 @@ export function AssistantPanel({ noteId, memoryHref = null, open, onClose, lates
   const field = useRef<HTMLTextAreaElement>(null);
   const end = useRef<HTMLDivElement>(null);
   const inset = useKeyboardInset();
-  const sheet = useSheetSize(onClose);
+  const sheet = useDrawer({ key: "pervestiga-assistant-height", first: MOST, least: 0.35, onClose, only: "(max-width: 639px)" });
   // The day's allowance, so a long request doesn't use it up unseen: this account's AI requests in
   // the last 24 hours (Pervestiga's own count).
   const [aiUsed, setAiUsed] = useState<{ used: number; perDay: number } | null>(null);
@@ -197,11 +198,15 @@ export function AssistantPanel({ noteId, memoryHref = null, open, onClose, lates
     return () => document.documentElement.classList.remove("assistant-open");
   }, [open]);
   // Below full height on a phone, the page gets room at its end, so all of the note can scroll above the sheet.
-  const half = open && sheet.height < FULL;
+  const [part, share, dragging] = [open && !sheet.tall, sheet.height, sheet.dragging];
   useEffect(() => {
-    document.documentElement.classList.toggle("assistant-half", half);
-    return () => document.documentElement.classList.remove("assistant-half");
-  }, [half]);
+    const root = document.documentElement;
+    root.classList.toggle("assistant-part", part);
+    return () => root.classList.remove("assistant-part");
+  }, [part]);
+  useEffect(() => {
+    if (!dragging) document.documentElement.style.setProperty("--assistant", `${Math.round(share * 100)}dvh`);
+  }, [share, dragging]);
   const tell = useRef(onWorking);
   tell.current = onWorking;
   const isWorking = !!working;
@@ -698,27 +703,27 @@ export function AssistantPanel({ noteId, memoryHref = null, open, onClose, lates
           </RoundButton>
         </div>
       )}
-      <div hidden={!open} className={cn("fixed inset-0 z-40 sm:pointer-events-none sm:left-auto sm:w-[clamp(340px,32vw,440px)]", sheet.height < FULL && "pointer-events-none")}>
+      <div hidden={!open} className={cn("fixed inset-0 z-40 sm:pointer-events-none sm:left-auto sm:w-[clamp(340px,32vw,440px)]", !sheet.tall && "pointer-events-none")}>
         {/* On a phone the sheet covers the note; on a wider screen it sits beside it, so you watch it work. */}
         {/* Below full height the note stays fully usable above the sheet (read it, scroll it, watch the
             assistant work in it); at full height it's dimmed and a tap on it closes the sheet. */}
-        {sheet.height >= FULL && <div aria-hidden className="absolute inset-0 bg-bg/60 sm:hidden" onClick={onClose} />}
+        {sheet.tall && <div aria-hidden className="absolute inset-0 bg-bg/60 sm:hidden" onClick={onClose} />}
         <div
           role="dialog"
           aria-labelledby="assistant-title"
-          style={{ bottom: inset, ["--sheet-h" as string]: `calc(${sheet.height * 100}% - ${inset}px)` }}
+          data-drawer
+          style={{ bottom: inset, ["--sheet-h" as string]: `min(${sheet.height * 100}dvh, calc(100dvh - ${inset}px - 0.5rem))` }}
           className={cn(
             "pointer-events-auto absolute inset-x-0 flex h-[var(--sheet-h)] max-h-full flex-col rounded-t-3xl border-t border-line bg-bg shadow-float sm:pointer-events-auto sm:inset-x-0 sm:bottom-0 sm:top-0 sm:h-auto sm:rounded-none sm:border-l sm:border-t-0",
             !sheet.dragging && "transition-[height] duration-200 ease-out motion-reduce:transition-none",
           )}
         >
-          {/* The handle: drag it (or the header) up or down to size the sheet; it settles at half or full
-              height, and dragged well down it closes. A tap, or the arrow keys, switch half and full. */}
+          {/* The handle: drag it (or the header) to any height; dragged well down it closes. A tap is full height and back. */}
           <button
             type="button"
-            aria-label={sheet.height < FULL ? "Make the panel taller" : "Make the panel shorter"}
-            onClick={sheet.toggle}
-            onKeyDown={(e) => (e.key === "ArrowUp" ? (e.preventDefault(), sheet.set(FULL)) : e.key === "ArrowDown" ? (e.preventDefault(), sheet.set(HALF)) : undefined)}
+            aria-label={sheet.tall ? "Make the panel shorter" : "Make the panel taller"}
+            onClick={sheet.tap}
+            onKeyDown={sheet.onKeyDown}
             {...sheet.drag}
             className="flex h-6 w-full shrink-0 touch-none items-center justify-center rounded-t-3xl outline-none focus-visible:ring-2 focus-visible:ring-fg/40 sm:hidden"
           >
@@ -728,15 +733,14 @@ export function AssistantPanel({ noteId, memoryHref = null, open, onClose, lates
             <h2 id="assistant-title" className="min-w-0 flex-1 text-[15px] font-medium">
               Assistant
             </h2>
-            {((!empty && !working) || memoryHref) && (
-              <MoreMenu
-                label="Assistant options"
-                items={[
-                  ...(memoryHref ? [{ label: "Assistant memory", onSelect: () => router.push(memoryHref) }] : []),
-                  ...(!empty && !working ? [{ label: "Clear conversation", onSelect: () => void clearAll() }] : []),
-                ]}
-              />
-            )}
+            <MoreMenu
+              label="Assistant options"
+              items={[
+                { label: "GitHub", onSelect: () => setHub(true) },
+                ...(memoryHref ? [{ label: "Assistant memory", onSelect: () => router.push(memoryHref) }] : []),
+                ...(!empty && !working ? [{ label: "Clear conversation", onSelect: () => void clearAll() }] : []),
+              ]}
+            />
             {/* Close: top left on a phone's sheet (Apple's sheet layout), top right on the side panel. */}
             <span className="-order-1 flex sm:order-none">
               <IconAction label="Close" onClick={onClose}>
@@ -838,7 +842,6 @@ export function AssistantPanel({ noteId, memoryHref = null, open, onClose, lates
               />
             )}
             <Composer
-              github={{ open: hub, toggle: () => setHub((h) => !h) }}
               field={field}
               value={listening ? joinSpoken(input, listening.heard) : input}
               listening={listening ? { seconds: listening.seconds, on: listening.on, level: speech.level } : null}
@@ -981,65 +984,6 @@ function useTicker(on: boolean): number {
     return () => clearInterval(t);
   }, [on]);
   return now;
-}
-
-/** The phone sheet's heights, as a share of the screen: half, full, and below which letting go closes it. */
-const HALF = 0.55;
-const FULL = 0.98;
-const CLOSE_BELOW = 0.35;
-
-/**
- * Dragging the sheet's handle (or its header, not its buttons) sizes it, as phone sheets do: it
- * follows the finger, then settles at the nearer of half and full height; let go low enough and it
- * closes. A tap switches half and full. Wider screens show a side panel, so none of this applies.
- */
-function useSheetSize(onClose: () => void) {
-  const [height, setHeight] = useState(FULL);
-  const [dragging, setDragging] = useState(false);
-  const start = useRef<{ y: number; h: number; moved: boolean } | null>(null);
-  const dragged = useRef(false); // the click that ends a drag isn't a tap
-  const settle = (h: number) => {
-    if (h < CLOSE_BELOW) {
-      onClose();
-      setHeight(FULL);
-    } else setHeight(Math.abs(h - HALF) < Math.abs(h - FULL) ? HALF : FULL);
-  };
-  const drag = {
-    onPointerDown: (e: React.PointerEvent<HTMLElement>) => {
-      if (window.matchMedia?.("(min-width: 640px)").matches) return;
-      if ((e.target as HTMLElement).closest("button") && e.currentTarget.tagName !== "BUTTON") return; // the header's own buttons
-      start.current = { y: e.clientY, h: height, moved: false };
-      e.currentTarget.setPointerCapture?.(e.pointerId);
-    },
-    onPointerMove: (e: React.PointerEvent<HTMLElement>) => {
-      const s = start.current;
-      if (!s) return;
-      const dy = e.clientY - s.y;
-      if (!s.moved && Math.abs(dy) < 6) return; // a tap, not a drag
-      s.moved = true;
-      setDragging(true);
-      setHeight(Math.min(FULL, Math.max(0.15, s.h - dy / window.innerHeight)));
-    },
-    onPointerUp: (e: React.PointerEvent<HTMLElement>) => {
-      const s = start.current;
-      start.current = null;
-      setDragging(false);
-      if (!s?.moved) return;
-      dragged.current = true;
-      e.preventDefault();
-      settle(s.h - (e.clientY - s.y) / window.innerHeight);
-    },
-    onPointerCancel: () => {
-      start.current = null;
-      setDragging(false);
-      setHeight((h) => (Math.abs(h - HALF) < Math.abs(h - FULL) ? HALF : FULL));
-    },
-  };
-  const toggle = () => {
-    if (dragged.current) return void (dragged.current = false);
-    setHeight((h) => (h < FULL ? FULL : HALF));
-  };
-  return { height, dragging, drag, toggle, set: setHeight };
 }
 
 /** Under the chat box: which model answers (change it right here, in Pervestiga's own menu) and today's requests. */

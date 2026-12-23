@@ -289,9 +289,9 @@
   .assistant-open .terminal-dock { right: clamp(340px, 32vw, 440px); }
 }
 
-/* The assistant at half height on a phone: the page's end can scroll above the sheet. */
+/* The Assistant below full height on a phone: the page's end can scroll above the sheet. */
 @media (max-width: 639px) {
-  .assistant-half [data-shell] { padding-bottom: 58dvh; }
+  .assistant-part [data-shell] { padding-bottom: calc(var(--assistant, 55dvh) + 3dvh); }
 }
 
 /* The Assistant's question pop-out (assistant-parts.tsx AskPrompt). */

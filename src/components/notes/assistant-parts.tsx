@@ -448,7 +448,7 @@ export function VoiceBars({ level }: { level: { readonly current: number } }) {
  * heard is left in the box to read and send. While the Assistant works it can still be written to,
  * and Stop is beside Send.
  */
-export function Composer({ field, value, listening, onChange, onSend, working, onStop, mic, github }: {
+export function Composer({ field, value, listening, onChange, onSend, working, onStop, mic }: {
   field: React.RefObject<HTMLTextAreaElement | null>;
   value: string;
   listening: { seconds: number; on: boolean; level: { readonly current: number } } | null;
@@ -457,8 +457,6 @@ export function Composer({ field, value, listening, onChange, onSend, working, o
   working: boolean;
   onStop: () => void;
   mic: { start: () => void; finish: () => void; cancel: () => void } | null;
-  /** Opens a repository to work on, or saves what was made. */
-  github: { open: boolean; toggle: () => void };
 }) {
   useEffect(() => {
     const el = field.current;
@@ -487,11 +485,6 @@ export function Composer({ field, value, listening, onChange, onSend, working, o
         className="block max-h-[200px] min-h-12 w-full resize-none bg-transparent px-4 pt-3 text-[15px] leading-relaxed text-fg outline-none placeholder:text-faint"
       />
       <div className="flex items-center justify-end gap-1 px-2 pb-2 pt-1">
-        {listening === null && (
-          <button type="button" aria-expanded={github.open} onClick={github.toggle} className="mr-auto min-h-9 rounded-lg px-2 text-[13px] text-muted transition-colors hover:text-fg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-fg/40">
-            GitHub
-          </button>
-        )}
         {mic && listening === null && (
           <IconAction label="Speak" onClick={mic.start}>
             <IconMic className="size-[18px]" />

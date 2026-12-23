@@ -7,6 +7,7 @@ import { machineHere } from "@/lib/machine-client";
 import { cells, type ScreenLine, type TextStyle } from "@/lib/run/screen";
 import { asksSecret, type Block, going, HELD, isHandBack, keyBytes, placeName, retyped, signInOf, tabName, type Terminal, Terminals, unfinished } from "@/lib/run/terminal";
 import { cn } from "@/lib/ui/format";
+import { MOST, useDrawer } from "@/lib/ui/use-drawer";
 import { useKeyboardInset } from "@/lib/ui/use-keyboard-inset";
 import { userMessage } from "@/lib/ui/user-message";
 import { Arc, IconChevron, IconPlus, IconX, Notice } from "../ui";
@@ -15,9 +16,6 @@ import { Arc, IconChevron, IconPlus, IconX, Notice } from "../ui";
 const BARS = 20 + 44 + 8;
 /** Lines of one command shown until all are asked for. */
 const SHOWN = 400;
-const HEIGHT_KEY = "pervestiga-terminal-height";
-/** Shares of the screen: at its tallest only an edge of the note is left, to pull it down by. */
-const [LEAST, MOST] = [0.2, 0.98];
 const BAR = "min-h-11 shrink-0 rounded-md px-2 text-[13px] text-muted outline-none transition-colors hover:text-fg focus-visible:ring-2 focus-visible:ring-fg/40";
 
 /** The keys a phone's keyboard doesn't have, and the marks it hides. */
@@ -65,7 +63,7 @@ export function TerminalDock({ under, noteId, working, given, onTaken, onClose }
   const inset = useKeyboardInset();
   const [mine, setMine] = useState(false);
   const touch = useTouch();
-  const size = useHeight(onClose, whole && touch);
+  const size = useDrawer({ key: "pervestiga-terminal-height", first: 0.45, least: 0.2, onClose, whole: whole && touch });
   const lifted = mine ? inset : 0;
 
   // The page keeps room for it, so all of the note can scroll above it.
@@ -165,6 +163,7 @@ export function TerminalDock({ under, noteId, working, given, onTaken, onClose }
       onFocus={() => setMine(true)}
       onBlur={(e) => !e.currentTarget.contains(e.relatedTarget) && setMine(false)}
       style={{ bottom: lifted, height: `min(${size.height * 100}dvh, calc(100dvh - ${lifted}px - 0.5rem))` }}
+      data-drawer
       className={cn("terminal-dock fixed inset-x-0 z-[35] flex flex-col border-t border-line bg-shell font-mono text-[13px] leading-[1.5] [font-variant-ligatures:none] lg:left-64", !size.dragging && "transition-[height] duration-200 ease-out motion-reduce:transition-none")}
     >
       {/* Under it, down to the keyboard: while that opens and closes the note never shows through. */}
@@ -178,7 +177,7 @@ export function TerminalDock({ under, noteId, working, given, onTaken, onClose }
         title="Drag, or click for full height"
         {...size.drag}
         onClick={size.tap}
-        onKeyDown={(e) => (e.key === "ArrowUp" ? (e.preventDefault(), size.by(0.08)) : e.key === "ArrowDown" ? (e.preventDefault(), size.by(-0.08)) : undefined)}
+        onKeyDown={size.onKeyDown}
         className="group -mb-1 flex h-6 w-full shrink-0 cursor-row-resize touch-none items-center justify-center outline-none"
       >
         <span aria-hidden className="h-1 w-10 bg-muted transition-colors group-hover:bg-fg group-focus-visible:bg-fg" />
@@ -675,83 +674,3 @@ function useTouch() {
   );
 }
 
-/** Its height, as a share of the window: dragged by its top edge or its bar, and the same next time. Let go near the bottom it closes. A program that takes the `whole` screen has all of it, and it stays so until the user makes it shorter. */
-function useHeight(onClose: () => void, whole: boolean) {
-  const [chosen, setChosen] = useState(() => {
-    const kept = Number(typeof window === "undefined" ? 0 : safely(() => localStorage.getItem(HEIGHT_KEY)));
-    return kept >= LEAST && kept <= MOST ? kept : 0.45;
-  });
-  const [filled, setFilled] = useState(false);
-  const [grown, setGrown] = useState(false);
-  if (whole && !grown) {
-    setGrown(true);
-    setFilled(true);
-  }
-  const height = filled ? MOST : chosen;
-  const setHeight = (h: number) => {
-    setFilled(false);
-    setChosen(h);
-  };
-  const [dragging, setDragging] = useState(false);
-  const start = useRef<{ y: number; h: number; moved: boolean } | null>(null);
-  const before = useRef(0.45);
-  const dragged = useRef(false); // the click that ends a drag isn't a tap
-  const keep = (h: number) => {
-    setHeight(h);
-    safely(() => localStorage.setItem(HEIGHT_KEY, String(h)));
-  };
-  const end = (e: React.PointerEvent) => {
-    const s = start.current;
-    start.current = null;
-    setDragging(false);
-    if (!s?.moved) return;
-    dragged.current = true;
-    const h = s.h - (e.clientY - s.y) / window.innerHeight;
-    if (h < 0.12) {
-      setHeight(s.h);
-      onClose();
-    } else keep(clamp(h, LEAST, MOST));
-  };
-  const drag = {
-    onPointerDown: (e: React.PointerEvent<HTMLElement>) => {
-      if ((e.target as HTMLElement).closest("button") && e.currentTarget.tagName !== "BUTTON") return;
-      dragged.current = false;
-      start.current = { y: e.clientY, h: height, moved: false };
-      e.currentTarget.setPointerCapture?.(e.pointerId);
-    },
-    onPointerMove: (e: React.PointerEvent<HTMLElement>) => {
-      const s = start.current;
-      if (!s || (!s.moved && Math.abs(e.clientY - s.y) < 5)) return;
-      s.moved = true;
-      setDragging(true);
-      setHeight(clamp(s.h - (e.clientY - s.y) / window.innerHeight, 0.08, MOST));
-    },
-    onPointerUp: end,
-    onPointerCancel: end,
-  };
-  const tall = height > MOST - 0.05;
-  const toggle = () => {
-    if (!tall) before.current = height;
-    else if (filled && chosen < MOST - 0.05) return setFilled(false);
-    keep(tall ? before.current : MOST);
-  };
-  return {
-    height,
-    dragging,
-    drag,
-    tall,
-    by: (d: number) => keep(clamp(height + d, LEAST, MOST)),
-    toggle,
-    tap: () => {
-      if (dragged.current) dragged.current = false;
-      else toggle();
-    },
-  };
-}
-function safely<T>(f: () => T): T | null {
-  try {
-    return f();
-  } catch {
-    return null;
-  }
-}
