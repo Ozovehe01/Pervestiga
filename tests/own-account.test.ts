@@ -92,7 +92,7 @@ describe("the job", () => {
     expect(JSON.stringify(rest)).not.toMatch(/mine|secret"|read-only|tok"/);
     expect(JSON.stringify(secrets)).not.toContain('"tok"');
     const files = JSON.parse(gunzipSync(Buffer.from((secrets as Record<string, string>).PV_BUNDLE!, "base64")).toString()) as Record<string, string>;
-    expect(Object.keys(files).sort()).toEqual([".job.json", "main.py", "pv_capture.py", "pv_job.py", "pv_own.py"]);
+    expect(Object.keys(files).sort()).toEqual([".job.json", "main.py", "pv_capture.py", "pv_get.sh", "pv_job.py", "pv_own.py"]);
     expect(JSON.parse(files[".job.json"]!)).toMatchObject({ callback: "https://app/api/runs/1/complete", token: "secret", log: true });
   });
 

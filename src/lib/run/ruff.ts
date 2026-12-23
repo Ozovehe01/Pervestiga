@@ -3,6 +3,7 @@
 // is served from /vendor (copied at build time) and cached by the service worker.
 import type { Diagnostic as RuffDiagnostic, Workspace } from "@astral-sh/ruff-wasm-web";
 import { applyEdits, type Edit } from "./ruff-fix";
+import { shellLines, withoutMagics } from "./shell-lines";
 
 export type { RuffDiagnostic };
 
@@ -26,7 +27,7 @@ function load(): Promise<Workspace> {
 }
 
 export async function ruffCheck(code: string): Promise<RuffDiagnostic[]> {
-  return (await load()).check(code) as RuffDiagnostic[];
+  return (await load()).check(withoutMagics(code)) as RuffDiagnostic[];
 }
 
 /** The code formatted by Ruff (Black-compatible); null when it can't be parsed, so nothing changes. */
@@ -42,7 +43,9 @@ export async function ruffFormat(code: string): Promise<string | null> {
 export async function ruffFixAll(code: string): Promise<string> {
   let text = code;
   for (let pass = 0; pass < 5; pass++) {
-    const edits: Edit[] = (await ruffCheck(text)).flatMap((d) => d.fix?.edits ?? []);
+    // A shell line isn't Python: nothing on it is changed.
+    const shell = new Set(shellLines(text).all);
+    const edits: Edit[] = (await ruffCheck(text)).flatMap((d) => d.fix?.edits ?? []).filter((e) => !shell.has(e.location.row - 1) && !shell.has(e.end_location.row - 1));
     if (!edits.length) break;
     const next = applyEdits(text, edits);
     if (next === text) break;
@@ -69,11 +72,6 @@ let guardSpace: Promise<Workspace> | null = null;
 export interface GuardProblem {
   line: number;
   message: string;
-}
-
-/** Notebook lines (% and !) blanked as the runner does (pv_capture.py _without_magics), so they aren't syntax errors. */
-export function withoutMagics(code: string): string {
-  return code.replace(/^(\s*)([%!].*)$/gm, "$1pass  # $2");
 }
 
 /**

@@ -279,7 +279,7 @@ export function CellBlock({ cell, index, outcome = null, before, after, onBefore
     setResult(null);
     setFix(null);
     setRunning(true);
-    if (serverLibs.length) onOutput("stderr", `This code uses ${serverLibs.slice(0, 3).join(", ")}, which ${serverLibs.length === 1 ? "runs" : "run"} on the server, so it's running there.\n`);
+    if (serverLibs.length) onOutput("stderr", `This code uses ${serverLibs.slice(0, 3).join(", ")}, which ${serverLibs.length === 1 && !serverLibs[0]!.includes(" ") ? "runs" : "run"} on the server, so it's running there.\n`);
     // Files the code saved with save_data(): into the Data library before the run counts as done.
     const saving: Promise<void>[] = [];
     const onSaved = (files: { name: string; data: Uint8Array }[]) => saving.push(saveToLibrary(files, onOutput));

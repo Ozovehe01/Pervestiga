@@ -54,7 +54,7 @@ export async function POST(request: Request) {
   const counted = own ? { ...run.directives, gpu: null } : run.directives;
   const refused = await takeGpuRun(run.session, counted);
   if (refused) return refused;
-  const env = await runEnv(run.session, request, run.code);
+  const env = await runEnv(run.session, request, run.code, run.cellId);
   const { token, hash } = newRunToken();
   const meta: RunMeta = { language: run.language, gpu: counted.gpu, network: own ? "on" : run.directives.network, codeHash: codeHash(run.code) };
   const inserted = await from("server_runs")

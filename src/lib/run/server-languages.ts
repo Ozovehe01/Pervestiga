@@ -6,6 +6,7 @@ import pythonImage from "./python-image.json";
 import serverImages from "./server-images.json";
 import { JULIA_RUNNER, OCTAVE_RUNNER, R_PROFILE } from "./language-support";
 import { missingDistributions } from "./python-imports";
+import { installedHere, needsShell } from "./shell-lines";
 
 export const IMAGES = {
   python: pythonImage.base,
@@ -291,6 +292,7 @@ export function parseDirectives(language: ServerLanguageId, code: string): Direc
   const esc = token.replace(/[/]/g, "\\/");
   const re = new RegExp(`^\\s*${esc}\\s*(pip|gpu|timeout|network|watch|where)\\s*:\\s*(.*)$`, "gim");
   const out: Directives = { packages: [], gpu: null, gpuChoice: "auto", timeoutSec: LIMITS.timeoutSec.default, timeoutSet: false, network: "datasets", watch: true, auto: [] };
+  let networkSaid = false;
   for (const [, key, raw] of code.matchAll(re)) {
     const value = (raw ?? "").trim();
     const k = (key ?? "").toLowerCase();
@@ -317,6 +319,7 @@ export function parseDirectives(language: ServerLanguageId, code: string): Direc
       }
     } else if (k === "network") {
       out.network = parseNetwork(value);
+      networkSaid = true;
     } else if (k === "where") {
       // Its other values (server) are the apps' own, read before a run is asked for (place.ts).
       if (value.toLowerCase() !== "huggingface") continue;
@@ -333,7 +336,11 @@ export function parseDirectives(language: ServerLanguageId, code: string): Direc
     }
   }
   if (out.packages.length > LIMITS.maxPackages) throw new DirectiveError(`At most ${LIMITS.maxPackages} packages`);
-  if (language === "python") out.auto = missingDistributions(code, out.packages, LIMITS.maxPackages - out.packages.length);
+  if (language === "python") {
+    out.auto = missingDistributions(code, [...out.packages, ...installedHere(code)], LIMITS.maxPackages - out.packages.length);
+    // git clone, apt install, wget: a command goes where it says, as in the note's terminal.
+    if (!networkSaid && needsShell(code)) out.network = "on";
+  }
   return out;
 }
 

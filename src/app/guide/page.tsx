@@ -40,11 +40,19 @@ export default function GuidePage() {
       <Section title="The Assistant's computer">
         <Topic title="In the cloud">
           <p>The Assistant has a Linux computer in the cloud, with a folder for each note. It works there when a job needs more than cells: it writes files, installs tools, runs tests and fixes what fails.</p>
-          <p>You don&apos;t type anything there. Say what you want, and its answer shows each command, what it printed and the files it changed. The note&apos;s files stay for next time. <strong>Undo</strong> puts back the files a request changed.</p>
+          <p>Say what you want, and its answer shows each command, what it printed and the files it changed. The note&apos;s files stay for next time. <strong>Undo</strong> puts back the files a request changed.</p>
+        </Topic>
+        <Topic title="Terminal">
+          <p>Tap <strong>Terminal</strong> under a note&apos;s cells. It&apos;s a real one: run any command, install anything, answer a program that asks. It works in the note&apos;s folder, with or without the Assistant.</p>
+          <ul>
+            <li><strong>Installs:</strong> what <code>pip</code> and <code>npm</code> install stays with the note, for its cells too. A tool that isn&apos;t there installs itself the first time you use it.</li>
+            <li><strong>Same files:</strong> the Assistant works in the same folder, so each sees what the other did.</li>
+            <li><strong>In a cell:</strong> <code>pip install …</code>, <code>git clone …</code> or a whole <code>%%bash</code> cell works among your Python, on the server.</li>
+          </ul>
         </Topic>
         <Topic title="On your Android phone">
           <p>The Android app has a second computer, inside the phone. Tap <strong>Phone files</strong> and choose a folder: the Assistant edits your own files there and runs them.</p>
-          <p><strong>Terminal</strong>, beside <strong>Assistant</strong>, opens in that folder. It is the same shell the Assistant uses, for when you want to type a command yourself.</p>
+          <p><strong>Terminal</strong> opens in that folder, on the phone. Switch it to <strong>Cloud</strong> for the note&apos;s cloud computer.</p>
           <ul>
             <li><strong>Choose:</strong> Settings → <strong>Where the Assistant works</strong>: this phone and the cloud, or the cloud only.</li>
             <li><strong>Heavy work</strong> belongs in the cloud. Android ends a command that uses too much memory or starts too many programs, and the terminal says so.</li>
@@ -52,7 +60,7 @@ export default function GuidePage() {
           </ul>
         </Topic>
         <Topic title="GitHub">
-          <p>Tap <strong>GitHub</strong> in the message box (on Android, in the Assistant&apos;s menu or the terminal). Pick a repository and say what to do in it, or save what the Assistant made. Connect once, there or in Settings.</p>
+          <p>Tap <strong>GitHub</strong> in the message box (on Android, in the Assistant&apos;s menu), or in the terminal&apos;s menu. Sign in on GitHub and choose which repositories Pervestiga may open; you come back to where you were. Then pick one and say what to do in it, or save what was made.</p>
           <ul>
             <li><strong>Saving again</strong> adds to what is there. If the same lines changed on GitHub and here, nothing is sent and you&apos;re told.</li>
             <li><strong>Left out:</strong> password and key files such as <code>.env</code>, and files over 100 MB. From the cloud, one save can send about 4 MB.</li>

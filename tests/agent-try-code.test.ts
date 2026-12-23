@@ -2,7 +2,7 @@
 // Python run (SWE-agent's lint guardrail): research-backed tools of 12 Dec 2026.
 import { describe, expect, it } from "vitest";
 import { AGENT_TOOLS, agentRules, makeCall, parseAgentReply, type AgentCell, type AgentNote, type ScratchRun } from "@/lib/ai/agent";
-import { withoutMagics } from "@/lib/run/ruff";
+import { withoutMagics } from "@/lib/run/shell-lines";
 
 const undo = () => ({ added: [] as string[], changed: [] as { id: string; code: string }[], note: [] });
 

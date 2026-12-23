@@ -35,10 +35,10 @@ export default function AndroidPage() {
           <p>In a note, open the <strong>Assistant</strong> and tap <strong>Phone files</strong>. It can open only the folders you choose.</p>
         </Topic>
         <Topic title="2. Say what to do">
-          <p>The Assistant edits the files there, runs them and fixes what breaks. Undo puts back what a request changed. To type commands yourself, tap <strong>Terminal</strong>: it opens in your folder.</p>
+          <p>The Assistant edits the files there, runs them and fixes what breaks. Undo puts back what a request changed. To type commands yourself, tap <strong>Terminal</strong> under the note&apos;s cells: it opens in your folder.</p>
         </Topic>
         <Topic title="3. Save it to GitHub">
-          <p>Tap <strong>GitHub</strong> in the terminal or the Assistant&apos;s menu. Connect once, then save the folder to a repository.</p>
+          <p>Tap <strong>GitHub</strong> in the terminal&apos;s or the Assistant&apos;s menu. Sign in and choose repositories once, then save the folder to a repository.</p>
         </Topic>
       </Section>
       <Section title="Update it">

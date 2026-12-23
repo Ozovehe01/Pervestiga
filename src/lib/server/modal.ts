@@ -40,6 +40,9 @@ import {
 const APP_NAME = "pervestiga-runs";
 let capture: string | undefined;
 /** public/workers/pv_capture.py: the same capture the browser runs (bundled via next.config outputFileTracingIncludes). */
+let get: string | null = null;
+/** What a cell's shell lines need next to pv_capture.py: commands that install themselves, as in the note's terminal. */
+const shellFiles = (language: ServerLanguageId): Record<string, string> => (language === "python" ? { "pv_get.sh": (get ??= readFileSync(join(process.cwd(), "src/lib/server/pv_get.sh"), "utf8")) } : {});
 const captureSource = () => (capture ??= readFileSync(join(process.cwd(), "public/workers/pv_capture.py"), "utf8"));
 let job: string | undefined;
 /** src/lib/server/pv_job.py: runs a background run's code and sends its result back (bundled like pv_capture). */
@@ -147,7 +150,7 @@ export async function startOnModal(language: ServerLanguageId, code: string, d: 
     command: ["sh", "-c", `while [ ! -f ${WORKDIR}/.go ]; do sleep 0.2; done; exec python3 -u ${WORKDIR}/.pv_job.py`],
   }, job.userId);
   try {
-    for (const [name, text] of Object.entries(sourceFiles(language, code, capturesOutputs(language) ? captureSource() : ""))) await sb.filesystem.writeText(text, `${WORKDIR}/${name}`);
+    for (const [name, text] of Object.entries({ ...sourceFiles(language, code, capturesOutputs(language) ? captureSource() : ""), ...shellFiles(language) })) await sb.filesystem.writeText(text, `${WORKDIR}/${name}`);
     await sb.filesystem.writeText(jobSource(), `${WORKDIR}/.pv_job.py`);
     await sb.filesystem.writeText(JSON.stringify({ command: buildCommand(language, d), callback: job.callback, token: job.token, watch: d.watch }), `${WORKDIR}/.job.json`);
     await sb.filesystem.writeText("", `${WORKDIR}/.go`);
@@ -204,7 +207,7 @@ export async function runOnModal(language: ServerLanguageId, code: string, d: Di
   const stop = () => void sb.terminate().catch(() => {});
   signal?.addEventListener("abort", stop, { once: true });
   try {
-    for (const [name, text] of Object.entries(sourceFiles(language, code, capturesOutputs(language) ? captureSource() : ""))) {
+    for (const [name, text] of Object.entries({ ...sourceFiles(language, code, capturesOutputs(language) ? captureSource() : ""), ...shellFiles(language) })) {
       await sb.filesystem.writeText(text, `${WORKDIR}/${name}`);
     }
     const run = await sb.exec(buildCommand(language, d), {

@@ -163,7 +163,7 @@ def surroundings(d, tty):
     if tty:
         env.pop("CI", None)
     if os.path.isdir(TOOLS):
-        env["PATH"] = env.get("PATH", os.defpath) + ":" + TOOLS
+        env["PATH"] = env.get("PATH", os.defpath) + ":/usr/games:" + TOOLS
     return env
 
 

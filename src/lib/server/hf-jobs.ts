@@ -53,6 +53,7 @@ export function jobRequest(code: string, d: Directives, machine: OwnMachine, env
   const bundle = gzipSync(
     JSON.stringify({
       ...sourceFiles("python", code, own("public/workers/pv_capture.py")),
+      "pv_get.sh": own("src/lib/server/pv_get.sh"),
       "pv_job.py": own("src/lib/server/pv_job.py"),
       "pv_own.py": own("src/lib/server/pv_own.py"),
       ".job.json": JSON.stringify({ command: buildCommand("python", d), callback: job.callback, token: job.token, watch: d.watch, log: true, packages: ownPackages(code, d) }),

@@ -182,13 +182,25 @@ export async function recordGate(session: Session, owner: Proposal, checks: read
 
 export type RunBudget = { proposal: Proposal; used: number };
 
+/** The note a cell is in, when the caller may see it. */
+export async function noteOf(session: Session, cellId: string): Promise<string | null> {
+  const from = db(session);
+  if (!from) return null;
+  try {
+    const cell = await from("cells").select("note_id").eq("id", cellId).maybeSingle();
+    return (cell.data as { note_id?: string } | null)?.note_id ?? null;
+  } catch (e) {
+    console.warn("contract: note not read", e);
+    return null;
+  }
+}
+
 /** The approved plan of the cell's note and the GPU minutes it has used; null when there's none. */
 export async function runBudget(session: Session, cellId: string): Promise<RunBudget | null> {
   const from = db(session);
   if (!from) return null;
   try {
-    const cell = await from("cells").select("note_id").eq("id", cellId).maybeSingle();
-    const noteId = (cell.data as { note_id?: string } | null)?.note_id;
+    const noteId = await noteOf(session, cellId);
     if (!noteId) return null;
     const p = await from("assistant_proposals").select(P_COLS).eq("note_id", noteId).eq("status", "approved").order("created_at", { ascending: false }).limit(1).maybeSingle();
     const proposal = p.data as Proposal | null;

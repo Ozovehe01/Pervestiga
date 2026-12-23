@@ -15,7 +15,7 @@ export async function POST(request: Request) {
   if (run instanceof NextResponse) return run;
   const refused = await takeGpuRun(run.session, run.directives);
   if (refused) return refused;
-  const env = await runEnv(run.session, request, run.code);
+  const env = await runEnv(run.session, request, run.code, run.cellId);
   try {
     const result = await runAndWait(run.language, run.code, run.directives, request.signal, env, run.session.userId);
     return NextResponse.json(run.notice ? { ...result, notice: run.notice } : result);

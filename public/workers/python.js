@@ -76,7 +76,11 @@ function load(id) {
  * Pyodide's loadPackage doesn't throw for a package it couldn't download (it logs "Failed to load
  * ..."): that is a SetupError too.
  */
-async function prepare(py, id, code) {
+async function prepare(py, id, written) {
+  // Notebook and shell lines among the Python (% ! pip install) would hide its imports.
+  const own = py.toPy({ __pv_code: written });
+  const code = py.runPython("import pv_capture\npv_capture.as_python(__pv_code)", { globals: own, filename: "<pv>" });
+  own.destroy();
   const failed = [];
   const details = [];
   await py.loadPackagesFromImports(code, {

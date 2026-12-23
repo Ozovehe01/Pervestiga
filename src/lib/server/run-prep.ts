@@ -8,13 +8,13 @@ import { NextResponse } from "next/server";
 import { z } from "zod";
 import { GPU_RUNS } from "@/config/app";
 import { chooseCompute, computeNote } from "@/lib/run/compute";
-import { BACKGROUND_DEFAULT_SEC, datasetEnv, DirectiveError, gpuUnits, LIMITS, parseDirectives, runsOnServer, SYNC_MAX_TIMEOUT_SEC, type Directives, type ServerLanguageId } from "@/lib/run/server-languages";
+import { BACKGROUND_DEFAULT_SEC, datasetEnv, DirectiveError, gpuUnits, LAB_DIR, LIMITS, parseDirectives, runsOnServer, SYNC_MAX_TIMEOUT_SEC, type Directives, type ServerLanguageId } from "@/lib/run/server-languages";
 import { waitText } from "@/lib/ui/user-message";
 import { DATA_BUCKET, datasetsIn, savesIn } from "@/lib/run/datasets-match";
 import { apiError, jsonError, readBody, requireSession, type Session } from "./session";
 import { onPypi } from "@/lib/server/pypi-exists";
 import { AGENT_OWN_ASK, ownMachine, ownNotice, ownRefusal, type OwnMachine } from "@/lib/server/own-account";
-import { runBudget } from "@/lib/server/contract";
+import { noteOf, runBudget } from "@/lib/server/contract";
 import { RUN_MAX_MINUTES } from "@/lib/ai/contract";
 
 const runBody = z.object({
@@ -177,13 +177,15 @@ export async function refundGpuRun(session: Session, d: Directives): Promise<voi
  * The run's environment: the caller's own Hugging Face token (renewed first when it expires soon),
  * PV_DATA, the Data library files the code names (datasetsIn) with an hour's download address
  * each, which pv_capture.py fetches into the run's folder before the code starts, and PV_SAVE, the
- * upload slots for files the code saves to the library (saveSlots).
+ * upload slots for files the code saves to the library (saveSlots). PV_ENV: where the note's own packages
+ * are kept, the terminal's and its cells' (pv_machine.py lasting()).
  */
-export async function runEnv(session: Session, request: Request, code = ""): Promise<Record<string, string>> {
+export async function runEnv(session: Session, request: Request, code = "", cellId?: string): Promise<Record<string, string>> {
   const env = datasetEnv({ hf_token: await hfRunToken(session, appOrigin(request)) });
   const files = await libraryFiles(session, code);
   const slots = await saveSlots(session, code);
-  return { ...env, ...(files.length ? { PV_DATA: JSON.stringify(files) } : {}), ...(/\bsave_data\(/.test(code) ? { PV_SAVE: JSON.stringify(slots) } : {}) };
+  const note = cellId ? await noteOf(session, cellId) : null;
+  return { ...env, ...(files.length ? { PV_DATA: JSON.stringify(files) } : {}), ...(note ? { PV_ENV: `${LAB_DIR}/env/${note}` } : {}), ...(/\bsave_data\(/.test(code) ? { PV_SAVE: JSON.stringify(slots) } : {}) };
 }
 
 /**

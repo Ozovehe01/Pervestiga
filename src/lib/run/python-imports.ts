@@ -4,6 +4,7 @@
 import pypiNames from "../../../public/workers/pypi-names.json";
 import image from "./python-image.json";
 import stdlib from "./python-stdlib.json";
+import { needsShell } from "./shell-lines";
 
 const norm = (name: string) => name.toLowerCase().replace(/[-_.]+/g, "-");
 const STDLIB = new Set<string>(stdlib);
@@ -88,9 +89,9 @@ export function missingDistributions(code: string, explicit: readonly string[] =
  */
 export const DEVICE_PYTHON = new Set(["numpy", "pandas", "scipy", "sklearn", "matplotlib", "mpl_toolkits", "seaborn", "PIL", "plotly", "altair", "bokeh", "IPython"]);
 
-/** The libraries a Python cell imports that only the server has (PyTorch, XGBoost, transformers, …). */
+/** The libraries a Python cell imports that only the server has (PyTorch, XGBoost, transformers, …), and "shell commands" when it has some. */
 export function serverOnlyImports(code: string): string[] {
-  return topLevelImports(code).filter((m) => !isStdlib(m) && !DEVICE_PYTHON.has(m));
+  return [...topLevelImports(code).filter((m) => !isStdlib(m) && !DEVICE_PYTHON.has(m)), ...(needsShell(code) ? ["shell commands"] : [])];
 }
 
 /**

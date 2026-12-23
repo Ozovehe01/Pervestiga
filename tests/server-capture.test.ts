@@ -41,14 +41,14 @@ describe.skipIf(!hasPython)("Python runs through pv_capture, as on the server", 
     const out = serverOutputs(r.outputs);
     expect(new TextDecoder().decode(out!.files["0.svg"]).length).toBe(40 + 4 * 50_000 + 6);
   });
-  it("notebook code runs as written: % and ! lines are skipped, IPython's display works without IPython", () => {
-    const code = '%matplotlib inline\n!pip install nothing\nfrom IPython.display import display, HTML, Markdown\ndisplay(HTML("<b>x</b>"))\ndisplay(Markdown("y"))\nprint("ran")\n';
+  it("notebook code runs as written: % lines are skipped, IPython's display works without IPython", () => {
+    const code = '%matplotlib inline\n%load_ext x\nfrom IPython.display import display, HTML, Markdown\ndisplay(HTML("<b>x</b>"))\ndisplay(Markdown("y"))\nprint("ran")\n';
     const r = serverRun(code);
     expect(r.status).toBe(0);
     expect(r.stdout).toBe("y\nran\n"); // Markdown as its text; no "<IPython.core.display.HTML object>"
     // Nothing drawn, so no outputs; what it skipped is said in the run's notes.
     const notes = (r.outputs?.manifest as { notes: string[] } | undefined)?.notes.join(" ");
-    expect(notes).toMatch(/Notebook-only lines \(% and !\) were skipped/);
+    expect(notes).toMatch(/Notebook-only lines were skipped: %matplotlib, %load_ext/);
     expect(notes).toMatch(/HTML output isn't shown/);
   });
   it("an IPython Image of a file the code wrote is shown once", () => {

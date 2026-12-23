@@ -31,8 +31,10 @@ There's also an [Android app](https://pervestiga.vercel.app/android) ([code](htt
 - Export a whole note as a Jupyter notebook, a single web page or Markdown.
 - Fix proposes a corrected program after an error, as a diff you accept or reject.
 - The Assistant answers questions about a note and can do the work in it: write and run cells until they work, find and fetch real datasets (never stand-ins), find, get, try, download and push models, and write in the note. Type or speak. It shows each step as it goes; write to it while it works to change its course, and Undo puts everything back. Leave the page and it keeps going on the server for up to about an hour.
-- The Assistant has a computer: a Linux machine in the cloud, one per account, with a folder for each note. It writes files, installs tools, runs tests and reads what they print, and its answer shows each command and what it printed (`src/lib/ai/agent-machine.ts`, `src/lib/server/machine.ts`). The Android app adds a second one inside the phone, for the folders you connect there, with a terminal to type in.
-- GitHub: tap **GitHub** in the message box, then pick a repository to work on or save what was made. git on the machine never holds your key: it goes through `/api/git`, which adds the key and lets a push through only to repositories you said yes to (`src/lib/server/github.ts`).
+- The Assistant has a computer: a Linux machine in the cloud, one per account, with a folder for each note. It writes files, installs tools, runs tests and reads what they print, and its answer shows each command and what it printed (`src/lib/ai/agent-machine.ts`, `src/lib/server/machine.ts`). The Android app adds a second one inside the phone, for the folders you connect there.
+- **Terminal**, under a note's cells, opens the same machine to type in yourself: any command, installs of any kind (a tool that isn't there installs itself the first time), Python and Node prompts, whole-screen programs, colours, Tab and history (`src/components/notes/terminal-dock.tsx`, `src/lib/ai/terminal.ts`).
+- A Python cell takes terminal lines too: `pip install …`, `git clone …`, `!` and `%` lines, or a whole `%%bash` cell. It runs on the server, and what it installs is the note's, in its terminal and its other cells (`src/lib/run/shell-lines.ts`, `public/workers/pv_capture.py`).
+- GitHub: tap **GitHub** in the message box or the terminal, sign in on GitHub and choose which repositories Pervestiga may open, then pick one to work on or save what was made. git on the machine never holds your key: it goes through `/api/git`, which adds the key and lets a push through only to repositories you said yes to (`src/lib/server/github.ts`).
 - It finds papers in OpenAlex, arXiv and Europe PMC, and cites them with links.
 - The Referee, a second AI, looks up the standard for serious work and reviews the result against it before the Assistant can finish.
 - It works from the note's context graph: a short card for the note and each cell (what it's for, how it last ran, what it printed and showed), built from the saved note. A vision model looks at the figures, charts and animations a run made and its description is kept with that run.
@@ -66,7 +68,7 @@ Environment variables (never commit their values):
 | `MODAL_TOKEN_ID`, `MODAL_TOKEN_SECRET` | Server runs |
 | `RUN_REFUND_KEY` | Giving a GPU run back when the server couldn't start |
 | `KEY_ENCRYPTION_SECRET` | Encrypting the keys people connect (Hugging Face, GitHub). 32+ random characters; never change it |
-| `GITHUB_CLIENT_ID`, `GITHUB_CLIENT_SECRET` | Connecting GitHub with one tap (optional): an OAuth app whose callback is `<address>/api/github/callback`. Without them, people paste a token |
+| `GITHUB_CLIENT_ID`, `GITHUB_CLIENT_SECRET`, `GITHUB_APP_SLUG` | Connecting GitHub by signing in (optional): a GitHub App whose callback is `<address>/api/github/callback` and whose setup URL is `<address>/api/github/installed`, with write access to contents, workflows, pull requests, issues and administration (to make a repository). The slug is the end of its `github.com/apps/…` address. Without them, people paste a token |
 | `APP_ORIGIN` | The app's address when it's on a custom domain (optional) |
 | `SUPABASE_PROJECT_REF`, `SUPABASE_ACCESS_TOKEN` | `npm run db:migrate` only |
 
