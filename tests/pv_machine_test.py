@@ -289,6 +289,16 @@ class Machine(unittest.TestCase):
         self.assertEqual(self.ask("undo", mark=m, only=["agent.txt"])["count"], 1)
         self.assertEqual((self.file("mine.txt"), os.path.exists(os.path.join(self.work, "agent.txt"))), ("2", False))
 
+    def test_a_page_a_program_opens_is_told_to_the_terminal(self):
+        # As a program finds it (gh, Python's webbrowser): a file on PATH that may be run.
+        s = subprocess.Popen([sys.executable, PROGRAM, "serve"], env=self.env, cwd=self.d)
+        self.addCleanup(s.kill)
+        until = time.time() + 10
+        while not os.path.exists(os.path.join(self.d, "machine", "tools", "on")) and time.time() < until:
+            time.sleep(0.05)
+        r = self.sh("python3 -c 'import shutil,subprocess; subprocess.run([shutil.which(\"open\"), \"https://github.com/login/device\"])'", tty={"columns": 61, "lines": 17})
+        self.assertIn("\x1b]777;open;https://github.com/login/device\x07", r["text"])
+
     def test_it_sleeps_when_nothing_happens_but_not_during_a_job(self):
         s = subprocess.Popen([sys.executable, PROGRAM, "serve"], env=self.env, cwd=self.d)
         self.addCleanup(s.kill)

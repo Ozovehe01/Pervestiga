@@ -397,6 +397,17 @@ function Typing({ t, live, whole, field, onSend, onExit }: { t: Terminal; live: 
   const toEnd = () => requestAnimationFrame(() => field.current?.setSelectionRange(9e6, 9e6));
 
   const signIn = signInOf(live);
+  // A page a program asks for opens by itself while the browser still counts it as the user's doing (they
+  // pressed Enter a moment ago). Later, or where pop-ups are blocked, its row stays to be tapped.
+  const asker = live ?? t.blocks.at(-1);
+  const wanted = asker?.screen.asked ?? null;
+  useEffect(() => {
+    if (!wanted || !asker || !navigator.userActivation?.isActive) return;
+    const page = window.open(wanted, "_blank");
+    if (!page) return;
+    page.opener = null;
+    t.opened(asker);
+  }, [wanted, asker, t]);
   /** The address the browser ended on, to the program that waits for it. */
   const [passing, setPassing] = useState(false);
   const [refused, setRefused] = useState<{ page?: string; why: string } | null>(null);
@@ -544,10 +555,10 @@ function Typing({ t, live, whole, field, onSend, onExit }: { t: Terminal; live: 
   );
   return (
     <div className="relative shrink-0 pb-[env(safe-area-inset-bottom)]">
-      {live && (signIn?.page ?? live.screen.asked) && (
+      {asker && (signIn?.page ?? wanted) && (
         <p className="flex items-center gap-3 border-t border-line px-4 font-sans text-[13px] text-muted sm:px-5">
-          <span className="min-w-0 flex-1 truncate">{signIn ? "Sign in at" : "It asks you to open"} <span className="text-fg">{(signIn?.page ?? live.screen.asked!).split("/")[2]}</span></span>
-          <a href={signIn?.page ?? live.screen.asked!} target="_blank" rel="noreferrer noopener" onClick={() => t.opened(live)} className="grid min-h-11 place-items-center px-2 font-medium text-fg underline underline-offset-4 outline-none focus-visible:ring-2 focus-visible:ring-fg/40">Open page</a>
+          <span className="min-w-0 flex-1 truncate">{signIn ? "Sign in at" : "It asks you to open"} <span className="text-fg">{(signIn?.page ?? wanted!).split("/")[2]}</span></span>
+          <a href={signIn?.page ?? wanted!} target="_blank" rel="noreferrer noopener" onClick={() => t.opened(asker)} className="grid min-h-11 place-items-center px-2 font-medium text-fg underline underline-offset-4 outline-none focus-visible:ring-2 focus-visible:ring-fg/40">Open page</a>
         </p>
       )}
       {live && signIn && <Return key={signIn.page} port={signIn.port} busy={passing} refused={refused?.page === signIn.page ? refused.why : null} onAddress={passOn} />}

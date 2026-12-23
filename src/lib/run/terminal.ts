@@ -79,6 +79,7 @@ export class Terminal {
       if (this.starting) continue; // one of these is the command just given
       const b: Block = { key: this.next++, job: j.job, command: j.command, screen: screenOf(j.text, j.columns, j.lines), at: j.size ?? 0, cut: j.cut, open: j.columns !== undefined, done: j.done };
       b.screen.replies = "";
+      if (b.done) b.screen.asked = null; // a page from another time
       this.blocks.splice(after++, 0, b);
       if (going(b)) {
         b.stale = j.cut && b.screen.whole;
