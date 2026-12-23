@@ -20,6 +20,8 @@ export interface Block {
   done: ShellOutput["done"];
   /** It never started, or can't be followed: why. */
   problem?: string;
+  /** The sign-in page whose return was passed on to it, so it isn't asked for again. */
+  signedIn?: string;
 }
 
 /** Whether a block is still going (or about to). */
@@ -64,6 +66,7 @@ export class Terminal {
     if (now.cwd || now.asleep) this.cwd = now.cwd;
     let after = 0;
     for (const j of now.jobs) {
+      if (j.command.includes(PASS_ON)) continue;
       const known = this.blocks.findIndex((b) => b.job === j.job && b.command === j.command);
       if (known >= 0) {
         after = known + 1;
@@ -161,10 +164,23 @@ export class Terminal {
 
   /**
    * A sign-in in the browser that ended on this computer's own address (http://localhost:…), which only a
-   * program here can hear: the address, pasted, is passed on to it.
+   * program there can hear: the address is opened there, as the browser would, to its last page (some programs
+   * wait for that one). What went wrong, in words; null when it was taken.
    */
-  async handBack(address: string): Promise<void> {
-    await this.machine.ask({ op: "run", command: `curl -sS -o /dev/null -- '${address.trim().replace(/'/g, "%27")}'`, wait: 10, limit: 30 });
+  async handBack(address: string, b = this.live): Promise<string | null> {
+    const page = signInOf(b)?.page;
+    const at = b?.job?.split("@")[1];
+    const there = !at ? "" : at === "gpu" ? "gpu " : `on ${at} `;
+    try {
+      const r = await this.machine.ask({ op: "run", command: `${there}${PASS_ON} '%{http_code}' -- '${address.trim().replace(/'/g, "%27")}'`, wait: 20, limit: 30, ...(there ? { gpuOk: true } : {}) });
+      if (r.done?.exit === 7) return "The program is no longer waiting for this sign-in. Run it again.";
+      if (r.done?.exit || /[45]\d\d\s*$/.test(r.text)) return "The program didn’t accept this address. Start the sign-in again.";
+    } catch (e) {
+      return said(e);
+    }
+    if (b && page) b.signedIn = page;
+    this.changed();
+    return null;
   }
 
   /** Typed to the program that is being typed to, exactly as given. */
@@ -363,8 +379,21 @@ export const asksSecret = (b: Block | null) => !!b && /(?:pass(?:word|phrase|cod
 
 /** The address a sign-in in the browser ended on, meant for a program on the machine. */
 export const isHandBack = (text: string) => /^https?:\/\/(?:localhost|127\.0\.0\.1|\[::1\]):\d+\/\S*[?&]\S*$/.test(text.trim());
-/** The program waits for a sign-in that will end on such an address. */
-export const awaitsHandBack = (b: Block | null) => !!b && going(b) && /https:\/\/[^\s]*(?:localhost|127\.0\.0\.1)(?::|%3A)\d+/i.test(b.screen.text().slice(-3_000).replace(/\n/g, ""));
+/** Opens an address on the machine, to where it leads. */
+const PASS_ON = "curl -sSL --max-redirs 5 -m 25 -o /dev/null -w";
+/**
+ * The sign-in a program waits for that will end on such an address: its page, and the port it listens on.
+ * The page is taken from the link, which is whole even where the screen has no room for all of it.
+ */
+export function signInOf(b: Block | null): { page: string; port: number } | null {
+  if (!b || !going(b)) return null;
+  const links = b.screen.show().slice(-60).flatMap((l) => l.flatMap((r) => r.style.link ?? []));
+  for (const page of links.reverse()) {
+    const port = /^https:\/\/.*(?:localhost|127\.0\.0\.1)(?::|%3A)(\d+)/i.exec(page)?.[1];
+    if (port) return page === b.signedIn ? null : { page, port: Number(port) };
+  }
+  return null;
+}
 
 /** A folder as said in few words: the note's own, a folder in it, or its path. */
 export const placeName = (cwd: string) => cwd.replace(/^\/lab\/work\/[^/]+\/?/, "~/").replace(/^\/lab\/env\/[^/]+\/home/, "home").replace(/^~\/$/, "~");

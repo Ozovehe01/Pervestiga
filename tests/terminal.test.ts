@@ -1,7 +1,7 @@
 // The note's terminal (lib/run/terminal.ts) over a machine that is only told here.
 import { describe, expect, it, vi } from "vitest";
 import type { Machine, ShellOutput } from "@/lib/ai/machine";
-import { awaitsHandBack, completed, going, isHandBack, keyBytes, placeName, tabName, Terminal, Terminals } from "@/lib/run/terminal";
+import { completed, going, isHandBack, keyBytes, placeName, signInOf, tabName, Terminal, Terminals } from "@/lib/run/terminal";
 
 const wait = (ms = 0) => new Promise((r) => setTimeout(r, ms));
 /** Commands end when told to; what was asked is kept. */
@@ -9,18 +9,20 @@ function fake() {
   const asked: string[] = [];
   const polls = new Map<string, (r: Partial<ShellOutput>) => void>();
   let n = 0;
+  let passed: Partial<ShellOutput> = {};
   const out = (job: string, r: Partial<ShellOutput>): ShellOutput => ({ job, text: "", at: 0, done: null, cwd: "/lab/work/n", running: [], ...r });
   const machine = {
     cellRan: () => {},
     ask: async (a: { op: string; job?: string; command?: string; text?: string }) => {
       asked.push([a.op, a.job, a.command ?? a.text].filter(Boolean).join(" "));
+      if (a.op === "run" && a.command!.startsWith("curl")) return out(String(++n), passed);
       if (a.op === "run") return a.command!.startsWith("quick") ? out(String(++n), { text: "ok\r\n", done: { exit: 0, why: "", seconds: 0.1 } }) : out(String(++n), { text: "name? " });
       if (a.op === "poll") return new Promise((r) => polls.set(a.job!, (x) => r(out(a.job!, x))));
       if (a.op === "jobs") return { jobs: [{ job: "90", command: "ls", text: "a  b\n", cut: false, done: { exit: 0, why: "", seconds: 1 } }, { job: "91", command: "top", text: "", cut: false, done: null, columns: 80, lines: 24, size: 4 }], cwd: "/lab/work/n/repo" };
       return {};
     },
   } as unknown as Machine;
-  return { machine, asked, say: (job: string, r: Partial<ShellOutput>) => polls.get(job)!(r) };
+  return { machine, asked, say: (job: string, r: Partial<ShellOutput>) => polls.get(job)!(r), passes: (r: Partial<ShellOutput>) => void (passed = r) };
 }
 const end = (exit: number) => ({ exit, why: "", seconds: 1 });
 
@@ -120,12 +122,30 @@ describe("the note's terminal", () => {
     const t = new Terminal(f.machine);
     t.run("wrangler login");
     await wait(5);
-    expect(awaitsHandBack(t.live)).toBe(false);
+    expect(signInOf(t.live)).toBe(null);
     f.say("1", { text: "Open https://x.com/oauth?redirect_uri=http%3A%2F%2Flocalhost%3A8976%2Fcb\r\n" });
     await wait(5);
-    expect(awaitsHandBack(t.live)).toBe(true);
-    await t.handBack("http://localhost:8976/cb?code=it's");
-    expect(f.asked.at(-1)).toBe("run curl -sS -o /dev/null -- 'http://localhost:8976/cb?code=it%27s'");
+    expect(signInOf(t.live)).toEqual({ page: "https://x.com/oauth?redirect_uri=http%3A%2F%2Flocalhost%3A8976%2Fcb", port: 8976 });
+    const back = "http://localhost:8976/cb?code=it's";
+    const ended = (exit: number, text: string) => (f.passes({ text, done: end(exit) }), t.handBack(back));
+    expect(await ended(7, "000")).toBe("The program is no longer waiting for this sign-in. Run it again.");
+    expect(await ended(0, "400")).toBe("The program didn’t accept this address. Start the sign-in again.");
+    expect(signInOf(t.live)?.port).toBe(8976);
+    expect(await ended(0, "200")).toBe(null);
+    // To its last page: some programs wait for that one.
+    expect(f.asked.at(-1)).toBe("run curl -sSL --max-redirs 5 -m 25 -o /dev/null -w '%{http_code}' -- 'http://localhost:8976/cb?code=it%27s'");
+    expect(signInOf(t.live)).toBe(null);
+  });
+  it("a sign-in link the screen has no room for is still whole", async () => {
+    const f = fake();
+    const t = new Terminal(f.machine, { columns: 30, lines: 5 });
+    t.run("codex");
+    await wait(5);
+    const page = "https://auth.example.com/authorize?client_id=app_0123456789012345678901234567890123456789&redirect_uri=http%3A%2F%2F127.0.0.1%3A1455%2Fauth";
+    f.say("1", { text: `\u001b[?1049h\u001b[HSign in:\r\n\r\n${[0, 1, 2].map((k) => `\u001b[${k + 3};1H\u001b]8;;${page}\u0007${page.slice(k * 30, k * 30 + 30)}\u001b]8;;\u0007`).join("")}` });
+    await wait(5);
+    expect(t.live!.screen.text()).not.toContain("1455");
+    expect(signInOf(t.live)).toEqual({ page, port: 1455 });
   });
   it("Tab fills in what can only follow", () => {
     expect(completed("cat da", "da", ["data.csv", "data.json"])).toEqual({ line: "cat data.", options: ["data.csv", "data.json"] });

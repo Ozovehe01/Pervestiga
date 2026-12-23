@@ -5,7 +5,7 @@ import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useStat
 import { commandShown } from "@/lib/ai/github";
 import { machineHere } from "@/lib/machine-client";
 import type { ScreenLine, TextStyle } from "@/lib/run/screen";
-import { asksSecret, awaitsHandBack, going, isHandBack, keyBytes, placeName, tabName, Terminals, unfinished, type Block, type Terminal } from "@/lib/run/terminal";
+import { asksSecret, going, isHandBack, keyBytes, placeName, signInOf, tabName, Terminals, unfinished, type Block, type Terminal } from "@/lib/run/terminal";
 import { cn } from "@/lib/ui/format";
 import { useKeyboardInset } from "@/lib/ui/use-keyboard-inset";
 import { userMessage } from "@/lib/ui/user-message";
@@ -62,7 +62,7 @@ export function TerminalDock({ under, noteId, working, given, onTaken, onClose }
   const whole = !!live?.screen.whole;
   const inset = useKeyboardInset();
   const [mine, setMine] = useState(false);
-  const size = useHeight(onClose);
+  const size = useHeight(onClose, whole);
   const lifted = mine ? inset : 0;
 
   // The page keeps room for it, so all of the note can scroll above it.
@@ -344,11 +344,21 @@ function Typing({ t, live, whole, field, onSend, onExit }: { t: Terminal; live: 
   };
   const toEnd = () => requestAnimationFrame(() => field.current?.setSelectionRange(9e6, 9e6));
 
+  const signIn = signInOf(live);
+  /** The address the browser ended on, to the program that waits for it. */
+  const [passing, setPassing] = useState(false);
+  const [refused, setRefused] = useState<{ page?: string; why: string } | null>(null);
+  function passOn(address: string) {
+    setPassing(true);
+    setRefused(null);
+    void t.handBack(address).then((why) => {
+      setPassing(false);
+      setRefused(why ? { page: signIn?.page, why } : null);
+    });
+  }
+
   function submit() {
-    if (isHandBack(line)) {
-      void t.handBack(line).catch(() => {});
-      return change("");
-    }
+    if (isHandBack(line)) return passOn(line), change("");
     if (live) {
       t.type(`${line.replace(/\n/g, "\r")}\r`);
       change("");
@@ -445,6 +455,7 @@ function Typing({ t, live, whole, field, onSend, onExit }: { t: Terminal; live: 
         if (whole) {
           // Kept with one mark in it, so a phone's backspace has something to take away.
           const text = v.replace(HELD, "").replace(/\n/g, "\r");
+          if (isHandBack(text)) return passOn(text);
           t.type(!v.includes(HELD) && !text ? "\u007f" : ctrl && text.length === 1 ? (keyBytes({ key: text, ctrlKey: true }) ?? text) : text);
           return setCtrl(false);
         }
@@ -465,7 +476,7 @@ function Typing({ t, live, whole, field, onSend, onExit }: { t: Terminal; live: 
         if (!live) return;
         e.preventDefault();
         const text = line + e.clipboardData.getData("text");
-        if (isHandBack(text)) void t.handBack(text).catch(() => {});
+        if (isHandBack(text)) passOn(text);
         else t.paste(text);
         change("");
       }}
@@ -480,13 +491,14 @@ function Typing({ t, live, whole, field, onSend, onExit }: { t: Terminal; live: 
   );
   return (
     <div className="relative shrink-0 pb-[env(safe-area-inset-bottom)]">
-      {live?.screen.asked && (
+      {live && (signIn?.page ?? live.screen.asked) && (
         <p className="flex items-center gap-3 border-t border-line px-4 font-sans text-[13px] text-muted sm:px-5">
-          <span className="min-w-0 flex-1 truncate">It asks you to open <span className="text-fg">{live.screen.asked.split("/")[2]}</span></span>
-          <a href={live.screen.asked} target="_blank" rel="noreferrer noopener" onClick={() => t.opened(live)} className="grid min-h-11 place-items-center px-2 font-medium text-fg underline underline-offset-4 outline-none focus-visible:ring-2 focus-visible:ring-fg/40">Open page</a>
+          <span className="min-w-0 flex-1 truncate">{signIn ? "Sign in at" : "It asks you to open"} <span className="text-fg">{(signIn?.page ?? live.screen.asked!).split("/")[2]}</span></span>
+          <a href={signIn?.page ?? live.screen.asked!} target="_blank" rel="noreferrer noopener" onClick={() => t.opened(live)} className="grid min-h-11 place-items-center px-2 font-medium text-fg underline underline-offset-4 outline-none focus-visible:ring-2 focus-visible:ring-fg/40">Open page</a>
         </p>
       )}
-      {awaitsHandBack(live) && <p className="px-4 pb-2 font-sans text-xs text-muted sm:px-5">Sign in with the link above. If it ends on a page that doesn’t open, paste that page’s address here.</p>}
+      {live && signIn && <Return key={signIn.page} port={signIn.port} busy={passing} refused={refused?.page === signIn.page ? refused.why : null} onAddress={passOn} />}
+      {!signIn && refused && <p role="alert" className="border-t border-line px-4 py-2 font-sans text-[13px] text-fail sm:px-5">{refused.why}</p>}
       {options.length > 0 && (
         <ul aria-label="It could be" className="flex max-h-24 flex-wrap gap-x-5 overflow-y-auto border-t border-line px-4 py-1.5 text-muted sm:px-5">
           {options.map((o) => (
@@ -526,6 +538,52 @@ function Typing({ t, live, whole, field, onSend, onExit }: { t: Terminal; live: 
     </div>
   );
 }
+/** The end of a sign-in: the browser is sent to an address only the machine can open, so it is pasted here. */
+function Return({ port, busy, refused, onAddress }: { port: number; busy: boolean; refused: string | null; onAddress: (address: string) => void }) {
+  const [text, setText] = useState("");
+  const [wrong, setWrong] = useState(false);
+  const input = useRef<HTMLInputElement>(null);
+  const give = (v: string) => {
+    const ok = isHandBack(v);
+    setText(ok ? "" : v);
+    setWrong(!ok && !!v.trim());
+    if (ok) onAddress(v);
+  };
+  const paste = () => navigator.clipboard?.readText ? navigator.clipboard.readText().then(give, () => input.current?.focus()) : input.current?.focus();
+  const problem = wrong ? `Copy the whole address. It starts with http://127.0.0.1:${port} or http://localhost:${port}.` : refused;
+  return (
+    <form
+      className="border-t border-line px-4 pt-2 font-sans text-[13px] text-muted sm:px-5"
+      onSubmit={(e) => {
+        e.preventDefault();
+        give(text);
+      }}
+    >
+      <label htmlFor="sign-in-address">After signing in, the last page won’t load. Copy its address and paste it here.</label>
+      <div className="flex items-center gap-3">
+        <input
+          id="sign-in-address"
+          ref={input}
+          value={text}
+          onChange={(e) => (isHandBack(e.target.value) ? give(e.target.value) : (setText(e.target.value), setWrong(false)))}
+          placeholder={`http://127.0.0.1:${port}/…`}
+          disabled={busy}
+          type="url"
+          inputMode="url"
+          autoCapitalize="none"
+          autoComplete="off"
+          autoCorrect="off"
+          spellCheck={false}
+          enterKeyHint="go"
+          className="min-h-11 min-w-0 flex-1 bg-transparent font-mono text-[13px] text-fg outline-none placeholder:text-faint max-sm:text-base"
+        />
+        {busy ? <Arc className="mx-2 size-4 text-run" /> : <button type="button" onClick={() => void paste()} className="min-h-11 px-2 font-medium text-fg underline underline-offset-4 outline-none focus-visible:ring-2 focus-visible:ring-fg/40">Paste</button>}
+      </div>
+      {problem && <p role="alert" className="pb-2 text-fail">{problem}</p>}
+    </form>
+  );
+}
+
 const HELD = "\u200b";
 
 function useTouch() {
@@ -540,12 +598,23 @@ function useTouch() {
   );
 }
 
-/** Its height, as a share of the window: dragged by its top edge or its bar, and the same next time. Let go near the bottom it closes. */
-function useHeight(onClose: () => void) {
-  const [height, setHeight] = useState(() => {
+/** Its height, as a share of the window: dragged by its top edge or its bar, and the same next time. Let go near the bottom it closes. A program that takes the `whole` screen has all of it, until it ends or the user makes it shorter. */
+function useHeight(onClose: () => void, whole: boolean) {
+  const [chosen, setChosen] = useState(() => {
     const kept = Number(typeof window === "undefined" ? 0 : safely(() => localStorage.getItem(HEIGHT_KEY)));
     return kept >= LEAST && kept <= MOST ? kept : 0.45;
   });
+  const [filled, setFilled] = useState(false);
+  const [was, setWas] = useState(false);
+  if (was !== whole) {
+    setWas(whole);
+    setFilled(whole && window.innerHeight < 900);
+  }
+  const height = filled ? MOST : chosen;
+  const setHeight = (h: number) => {
+    setFilled(false);
+    setChosen(h);
+  };
   const [dragging, setDragging] = useState(false);
   const start = useRef<{ y: number; h: number; moved: boolean } | null>(null);
   const before = useRef(0.45);
@@ -589,6 +658,7 @@ function useHeight(onClose: () => void) {
     by: (d: number) => keep(clamp(height + d, LEAST, MOST)),
     toggle: () => {
       if (!tall) before.current = height;
+      else if (filled && chosen < MOST - 0.05) return setFilled(false);
       keep(tall ? before.current : MOST);
     },
   };
