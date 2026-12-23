@@ -25,6 +25,7 @@ A user has one machine, and others beside it when they ask: one with a GPU, or a
 What is installed outside the storage (apt-get, /usr/local, /opt, /etc) is kept there too, and put back when a
 machine starts again (keep, put_back).
 """
+import contextlib
 import errno
 import fcntl
 import hashlib
@@ -37,6 +38,7 @@ import re
 import select
 import shutil
 import signal
+import stat
 import struct
 import subprocess
 import sys
@@ -866,6 +868,10 @@ def ask(request):
 def serve():
     """The machine's own command: it ends (and stops costing) when nothing runs and nobody has asked for a while."""
     os.makedirs(WORKS, exist_ok=True)
+    # As every Linux has it: anyone may write there, each their own. Some programs refuse to work without that.
+    with contextlib.suppress(OSError):
+        if stat.S_IMODE(os.stat("/tmp").st_mode) == 0o777:
+            os.chmod("/tmp", 0o1777)
     alive()
     if LIFE:
         put(os.path.join(ROOT, "until"), str(time.time() + LIFE))

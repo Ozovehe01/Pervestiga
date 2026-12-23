@@ -21,5 +21,9 @@ export function legible(ink: number, ground: number): number {
   return away;
 }
 
+/** Signs that hardly any phone's fonts have, or only as pictures (play, record, a corner), as the nearest the terminal's own font has. */
+const SIGNS: Record<string, string> = { "\u23f4": "\u25c0", "\u23f5": "\u25b6", "\u23f6": "\u25b2", "\u23f7": "\u25bc", "\u23f8": "\u2016", "\u23f9": "\u25a0", "\u23fa": "\u25cf", "\u23bf": "\u2514" };
+export const signs = (text: string) => text.replace(/[\u23f4-\u23fa\u23bf]/g, (c) => SIGNS[c]!);
+
 /** Lines, blocks and arrows a program draws with: their colour is the picture's, not text to be read. */
 export const drawn = (text: string) => /^[\s\u2500-\u259f\u2800-\u28ff\ue0a0-\ue0d7]*$/.test(text);

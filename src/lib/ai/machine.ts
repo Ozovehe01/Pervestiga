@@ -80,6 +80,13 @@ export interface MachineAnswers {
   undo: { files: MachineFileChange[]; count: number };
 }
 
+/** The machine couldn't be asked: there is no connection. What runs there goes on. */
+export class Unreached extends Error {
+  constructor() {
+    super("No internet connection. Try again when you’re online.");
+  }
+}
+
 /** The machine, for one note. Throws with text for whoever asked (the agent reads it as the call's result). */
 export interface Machine {
   ask<K extends keyof MachineAnswers>(ask: Extract<MachineAsk, { op: K }>, signal?: AbortSignal): Promise<MachineAnswers[K]>;

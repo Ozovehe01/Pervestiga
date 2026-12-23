@@ -133,6 +133,8 @@ export class Screen {
   copied: string | null = null;
   /** The page the program asked to have opened (the machine's `open`, pv_get.sh), until it is. */
   asked: string | null = null;
+  /** The last page it asked for, opened or not: a sign-in may end there. */
+  page: string | null = null;
   /** What is written now links here (OSC 8). */
   private href: string | null = null;
 
@@ -399,8 +401,9 @@ export class Screen {
     const m = /^(?:8;[^;]*;|(777;open;))(.*)$/s.exec(said);
     if (!m) return;
     const url = /^https?:\/\/[^\s\u0000-\u001f]+$/.test(m[2]!) ? m[2]! : null;
-    if (m[1]) this.asked = url ?? this.asked;
-    else {
+    if (m[1]) {
+      if (url) this.asked = this.page = url;
+    } else {
       this.href = url;
       this.wear(this.style);
     }

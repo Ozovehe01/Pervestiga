@@ -9,9 +9,10 @@ import { asksSecret, type Block, going, HELD, isHandBack, keyBytes, placeName, r
 import { cn } from "@/lib/ui/format";
 import { MOST, useDrawer } from "@/lib/ui/use-drawer";
 import { useKeyboardInset } from "@/lib/ui/use-keyboard-inset";
-import { drawn, legible } from "@/lib/run/legible";
+import { drawn, legible, signs } from "@/lib/run/legible";
 import { usePan } from "@/lib/ui/use-pan";
 import { userMessage } from "@/lib/ui/user-message";
+import { Unreached } from "@/lib/ai/machine";
 import { Arc, IconChevron, IconPlus, IconX, Notice } from "../ui";
 
 /** The bar to pull, the tabs, and the space under the text. */
@@ -35,13 +36,20 @@ export function TerminalDock({ under, noteId, working, given, onTaken, onClose }
   const [ready, setReady] = useState(false);
   const field = useRef<HTMLTextAreaElement>(null);
 
-  const look = useCallback(() => tabs.look().then(() => setProblem(null), (e: unknown) => void ((e as Error)?.name === "AbortError" || setProblem(userMessage(e)))).finally(() => setReady(true)), [tabs]);
+  const look = useCallback(() => tabs.look().then(() => setProblem(null), (e: unknown) => {
+    if ((e as Error)?.name === "AbortError") return;
+    // A program that goes on says so itself, and is found again.
+    if (e instanceof Unreached) setProblem(tabs.all.some((o) => o.blocks.some(going)) ? null : e.message);
+    else setProblem(userMessage(e));
+  }).finally(() => setReady(true)), [tabs]);
   useEffect(() => {
     void look();
     const back = () => void (document.visibilityState === "visible" && look());
     document.addEventListener("visibilitychange", back);
+    window.addEventListener("online", back);
     return () => {
       document.removeEventListener("visibilitychange", back);
+      window.removeEventListener("online", back);
       tabs.leave();
     };
   }, [tabs, look]);
@@ -176,6 +184,10 @@ export function TerminalDock({ under, noteId, working, given, onTaken, onClose }
   };
   const close = (o: Terminal) => show(() => void tabs.close(o).catch((e: unknown) => setProblem(userMessage(e))));
 
+  /** Puts words of the program's in the line being typed. */
+  const filled = useRef<(words: string) => void>(() => {});
+  const pick = useCallback((words: string) => filled.current(words), []);
+
   const blocks = whole ? [live!] : t.blocks;
   return (
     <section
@@ -241,11 +253,11 @@ export function TerminalDock({ under, noteId, working, given, onTaken, onClose }
         {!whole && ready && !blocks.length && !problem && <p className="py-1 font-sans text-muted">A Linux computer for this note. What you install stays, and the Assistant uses the same one. For more room, drag or tap the bar at the top.</p>}
         {!whole && !ready && <Arc className="my-1 size-4" />}
         {blocks.map((b) =>
-          whole ? <Lines key={`${t.tab} ${b.key}`} lines={b.screen.show(true)} whole /> : <Ran key={`${t.tab} ${b.key}`} t={t} block={b} live={b === live} state={`${b.at} ${b.job} ${b.problem} ${b.done?.exit} ${b.done?.why} ${b.screen.columns} ${b === live}`} onAgain={() => (t.run(b.command), void (up.current = false))} />,
+          whole ? <Lines key={`${t.tab} ${b.key}`} lines={b.screen.show(true)} whole /> : <Ran key={`${t.tab} ${b.key}`} t={t} block={b} live={b === live} state={`${b.at} ${b.job} ${b.problem} ${b.done?.exit} ${b.done?.why} ${b.screen.columns} ${b === live}`} onAgain={() => (t.run(b.command), void (up.current = false))} onPick={pick} />,
         )}
         {problem && <Notice className="my-2 font-sans" onDismiss={() => setProblem(null)}>{problem}</Notice>}
       </div>
-      <Typing t={t} live={live} whole={whole} field={field} onSend={() => void (up.current = false)} onExit={() => (tabs.all.length > 1 ? close(t) : onClose())} />
+      <Typing t={t} live={live} whole={whole} field={field} filled={filled} onSend={() => void (up.current = false)} onExit={() => (tabs.all.length > 1 ? close(t) : onClose())} />
     </section>
   );
 }
@@ -271,7 +283,7 @@ function Tab({ t, on, many, onShow, onClose }: { t: Terminal; on: boolean; many:
 }
 
 /** One command: what was typed, how it went, and what it printed. */
-const Ran = memo(function Ran({ t, block: b, live, onAgain }: { t: Terminal; block: Block; live: boolean; /** Changes with the block, which is changed in place. */ state: string; onAgain: () => void }) {
+const Ran = memo(function Ran({ t, block: b, live, onAgain, onPick }: { t: Terminal; block: Block; live: boolean; /** Changes with the block, which is changed in place. */ state: string; onAgain: () => void; onPick: (words: string) => void }) {
   const [all, setAll] = useState(false);
   const [copied, setCopied] = useState(false);
   const on = going(b);
@@ -302,7 +314,7 @@ const Ran = memo(function Ran({ t, block: b, live, onAgain }: { t: Terminal; blo
       </div>
       {b.cut && <p className="font-sans text-xs text-faint">The start of this isn’t kept.</p>}
       {lines.length > shown.length && <button type="button" onClick={() => setAll(true)} className="min-h-9 font-sans text-xs text-muted underline underline-offset-4">Show {lines.length - shown.length} earlier lines</button>}
-      <Lines lines={shown} />
+      <Lines lines={shown} onPick={live ? onPick : undefined} />
       {b.problem && <p className="font-sans text-fail">{b.problem}</p>}
     </article>
   );
@@ -336,8 +348,11 @@ const clamp = (v: number, least: number, most: number) => Math.max(least, Math.m
 
 /** A ground fills its cells, so the lines of a coloured part have no gaps between them. */
 const FILLED = "inline-block h-[1.5em] align-top";
-/** `whole`: a program drew them to the terminal's own width, so none is broken again. */
-function Lines({ lines, whole }: { lines: ScreenLine[]; whole?: boolean }) {
+/**
+ * `whole`: a program drew them to the terminal's own width, so none is broken again. `onPick`: words the program
+ * underlined are there to be used (a command to give it), so a tap puts them in the line being typed.
+ */
+function Lines({ lines, whole, onPick }: { lines: ScreenLine[]; whole?: boolean; onPick?: (words: string) => void }) {
   if (!lines.length) return null;
   return (
     <pre className={cn("text-fg/85", whole ? "whitespace-pre" : "whitespace-pre-wrap [overflow-wrap:anywhere]")}>
@@ -345,9 +360,11 @@ function Lines({ lines, whole }: { lines: ScreenLine[]; whole?: boolean }) {
         <div key={i} className="min-h-[1.5em]">
           {l.map((r, k) => (
             r.style.link ? (
-              <a key={k} href={r.style.link} target="_blank" rel="noreferrer noopener" style={dress(r.style, r.text)} className={cn("underline underline-offset-2", whole && r.style.bg !== undefined && FILLED)}>{whole ? <Cells text={r.text} /> : r.text}</a>
+              <a key={k} href={r.style.link} target="_blank" rel="noreferrer noopener" style={dress(r.style, r.text)} className={cn("underline underline-offset-2", whole && r.style.bg !== undefined && FILLED)}>{whole ? <Cells text={r.text} /> : signs(r.text)}</a>
+            ) : onPick && r.style.underline && r.text.trim() ? (
+              <button key={k} type="button" onMouseDown={(e) => e.preventDefault()} onClick={() => onPick(r.text.trim())} style={dress(r.style, r.text)} className="inline text-left [font:inherit] [white-space:inherit]">{signs(r.text)}</button>
             ) : (
-              <span key={k} style={dress(r.style, r.text)} className={whole && (r.style.bg !== undefined || r.style.inverse) ? FILLED : undefined}>{whole ? <Cells text={r.text} /> : r.text}</span>
+              <span key={k} style={dress(r.style, r.text)} className={whole && (r.style.bg !== undefined || r.style.inverse) ? FILLED : undefined}>{whole ? <Cells text={r.text} /> : signs(r.text)}</span>
             )
           ))}
         </div>
@@ -361,7 +378,7 @@ const OTHERS = /([^\u0000-\u024f\u2010\u2013\u2014\u2018-\u201a\u201c-\u201e\u20
 /** A program lays its screen out in cells: a sign from another font keeps to its own, so nothing after it moves. */
 function Cells({ text }: { text: string }) {
   if (!OTHERS.test(text)) return text;
-  return text.split(OTHERS).map((s, i) => (i % 2 ? <span key={i} className="inline-block h-[1.5em] overflow-visible text-center align-top" style={{ width: `${cells(s.codePointAt(0)!)}ch` }}>{s}</span> : s));
+  return text.split(OTHERS).map((s, i) => (i % 2 ? <span key={i} className="inline-block h-[1.5em] overflow-visible text-center align-top" style={{ width: `${cells(s.codePointAt(0)!)}ch` }}>{signs(s)}</span> : s));
 }
 
 /** A terminal colour: the sixteen are the app's own (globals.css), the rest as every terminal has them. */
@@ -416,7 +433,7 @@ function dress(s: TextStyle, text: string): React.CSSProperties | undefined {
 }
 
 /** Where it is typed: a new command, a line to the program that is on, or each key as pressed when it has the whole screen. */
-function Typing({ t, live, whole, field, onSend, onExit }: { t: Terminal; live: Block | null; whole: boolean; field: React.RefObject<HTMLTextAreaElement | null>; onSend: () => void; onExit: () => void }) {
+function Typing({ t, live, whole, field, filled, onSend, onExit }: { t: Terminal; live: Block | null; whole: boolean; field: React.RefObject<HTMLTextAreaElement | null>; /** How words from the screen get into the line. */ filled: React.RefObject<(words: string) => void>; onSend: () => void; onExit: () => void }) {
   // What is typed stays with its tab.
   const [lines, setLines] = useState<Record<number, string>>({});
   const line = lines[t.tab] ?? "";
@@ -466,6 +483,14 @@ function Typing({ t, live, whole, field, onSend, onExit }: { t: Terminal; live: 
     setPast(null);
   };
   const toEnd = () => requestAnimationFrame(() => field.current?.setSelectionRange(9e6, 9e6));
+
+  useEffect(() => {
+    filled.current = (words) => {
+      change(line && !/\s$/.test(line) ? `${line} ${words}` : line + words);
+      field.current?.focus({ preventScroll: true });
+      toEnd();
+    };
+  });
 
   const signIn = signInOf(live);
   // A page a program asks for opens by itself while the browser still counts it as the user's doing (they
@@ -636,6 +661,11 @@ function Typing({ t, live, whole, field, onSend, onExit }: { t: Terminal; live: 
   );
   return (
     <div className="relative shrink-0 pb-[env(safe-area-inset-bottom)]">
+      {live?.away && (
+        <p role="status" className="flex items-center gap-2 border-t border-line px-4 py-2 font-sans text-[13px] text-muted sm:px-5">
+          <Arc className="size-3.5" /> No connection. The program is still running. Reconnecting…
+        </p>
+      )}
       {asker && (signIn?.page ?? wanted) && (
         <p className="flex items-center gap-3 border-t border-line px-4 font-sans text-[13px] text-muted sm:px-5">
           <span className="min-w-0 flex-1 truncate">{signIn ? "Sign in at" : "It asks you to open"} <span className="text-fg">{(signIn?.page ?? wanted!).split("/")[2]}</span></span>
@@ -648,7 +678,7 @@ function Typing({ t, live, whole, field, onSend, onExit }: { t: Terminal; live: 
           <button type="button" onClick={give} className="min-h-11 px-2 font-medium text-fg underline underline-offset-4 outline-none focus-visible:ring-2 focus-visible:ring-fg/40">Copy</button>
         </p>
       )}
-      {live && signIn && <Return key={signIn.page} port={signIn.port} busy={passing} refused={refused?.page === signIn.page ? refused.why : null} onAddress={passOn} />}
+      {live && signIn && <Return key={signIn.page} port={signIn.port} busy={passing} refused={refused?.page === signIn.page ? refused.why : null} onAddress={passOn} onLeave={() => t.leaveSignIn()} />}
       {!signIn && refused && <p role="alert" className="border-t border-line px-4 py-2 font-sans text-[13px] text-fail sm:px-5">{refused.why}</p>}
       {options.length > 0 && (
         <ul aria-label="It could be" className="flex max-h-24 flex-wrap gap-x-5 overflow-y-auto border-t border-line px-4 py-1.5 text-muted sm:px-5">
@@ -690,7 +720,7 @@ function Typing({ t, live, whole, field, onSend, onExit }: { t: Terminal; live: 
   );
 }
 /** The end of a sign-in: the browser is sent to an address only the machine can open, so it is pasted here. */
-function Return({ port, busy, refused, onAddress }: { port: number; busy: boolean; refused: string | null; onAddress: (address: string) => void }) {
+function Return({ port, busy, refused, onAddress, onLeave }: { port: number; busy: boolean; refused: string | null; onAddress: (address: string) => void; onLeave: () => void }) {
   const [text, setText] = useState("");
   const [wrong, setWrong] = useState(false);
   const input = useRef<HTMLInputElement>(null);
@@ -710,7 +740,10 @@ function Return({ port, busy, refused, onAddress }: { port: number; busy: boolea
         give(text);
       }}
     >
-      <label htmlFor="sign-in-address">After signing in, the last page won’t load. Copy its address and paste it here.</label>
+      <div className="flex items-start gap-2">
+        <label htmlFor="sign-in-address" className="min-w-0 flex-1 text-fg">After signing in, the last page won’t load. Copy its address and paste it here to finish.</label>
+        <button type="button" aria-label="Put this away" onClick={onLeave} className="-mr-2 -mt-2 grid size-11 shrink-0 place-items-center text-muted outline-none hover:text-fg focus-visible:text-fg"><IconX className="size-3.5" /></button>
+      </div>
       <div className="flex items-center gap-3">
         <input
           id="sign-in-address"

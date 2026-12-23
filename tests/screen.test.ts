@@ -1,6 +1,6 @@
 // The terminal's screen (lib/run/screen.ts). The cases are also the Android app's (core ScreenTest.kt), written by
 // `UPDATE_SCREEN=1 vitest run tests/screen.test.ts` and read over by a person.
-import { drawn, legible } from "@/lib/run/legible";
+import { drawn, legible, signs } from "@/lib/run/legible";
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { Screen, screenOf } from "@/lib/run/screen";
@@ -141,6 +141,7 @@ describe("the terminal's screen", () => {
 
 it("text too near its ground is brought away from it, as far as it can be read", () => {
   // The same in the Android app's ScreenTest.
+  expect(signs("\u23f5\u23f5 auto \u23fa ok \u23bf")).toBe("\u25b6\u25b6 auto \u25cf ok \u2514");
   expect([legible(0x3a444a, 0xbcbcbc), legible(0x0b0d0f, 0x1757b0), legible(0xd0d0d0, 0xe3e9ec), legible(0x808080, 0x808080), legible(0xffffff, 0x005f87)].map((c) => c.toString(16))).toEqual(["3a444a", "e6e6e7", "686868", "808080", "ffffff"]);
   expect([drawn("─ █ "), drawn("⠋"), drawn("a─")]).toEqual([true, true, false]);
 });

@@ -2,7 +2,7 @@
 // the ones still going. The first is the Assistant's too. Pure; what it shows: components/notes/terminal-dock.tsx.
 // The Android app's core/Terminal.kt is the same.
 import type { Machine, MachineAnswers, ShellOutput } from "../ai/machine";
-import { inTab, TERMINAL_LIMIT_S } from "../ai/machine";
+import { inTab, TERMINAL_LIMIT_S, Unreached } from "../ai/machine";
 import { Screen, screenOf } from "./screen";
 
 export interface Block {
@@ -20,8 +20,12 @@ export interface Block {
   done: ShellOutput["done"];
   /** It never started, or can't be followed: why. */
   problem?: string;
-  /** The sign-in page whose return was passed on to it, so it isn't asked for again. */
+  /** The sign-in page whose return was passed on to it, or that was put away, so it isn't asked for again. */
   signedIn?: string;
+  /** The page it asked to have opened, once its screen showed a link to the same place too: the sign-in is over when that goes. */
+  beside?: string;
+  /** There is no connection to it for now; it goes on, and is found again. */
+  away?: boolean;
   /** Only the end of what it drew is here: it is asked to draw its screen again. */
   stale?: boolean;
 }
@@ -73,6 +77,11 @@ export class Terminal {
       if (known >= 0) {
         after = known + 1;
         const b = this.blocks[known]!;
+        // Lost sight of, not ended: it is there to be read on from.
+        if (b.problem !== undefined && !b.done) {
+          b.problem = undefined;
+          if (b.open && !j.done && !this.live) this.live = b;
+        }
         if (going(b) && !this.following.has(b)) void this.follow(b);
         continue;
       }
@@ -136,6 +145,8 @@ export class Terminal {
     b.screen.feed(r.text, !!r.done);
     b.at = r.at;
     b.done = r.done;
+    const { page } = b.screen;
+    if (page && b.beside !== page && returnsTo(page) && linksOf(b).some((l) => sameHost(l, page))) b.beside = page;
     if (b.screen.replies) {
       const back = b.screen.replies;
       b.screen.replies = "";
@@ -157,9 +168,16 @@ export class Terminal {
       try {
         this.take(b, await this.machine.ask({ op: "poll", job: b.job!, at: b.at, wait: 25 }, signal));
         missed = 0;
+        b.away = false;
       } catch (e) {
         if (signal.aborted) return;
-        if (++missed > 4) {
+        missed++;
+        // Without a connection (the phone slept, a train went under) it is waited for, however long that takes.
+        if (e instanceof Unreached) {
+          b.away = missed > 1;
+          this.changed();
+          await new Promise((r) => setTimeout(r, Math.min(missed * 800, 4_000)));
+        } else if (missed > 4) {
           b.problem = said(e);
           if (this.live === b) this.live = null;
         } else await new Promise((r) => setTimeout(r, missed * 800));
@@ -188,6 +206,12 @@ export class Terminal {
     if (b && page) b.signedIn = page;
     this.changed();
     return null;
+  }
+
+  /** The user signed in another way, or won't: it isn't asked for any more. */
+  leaveSignIn(b = this.live): void {
+    if (b) b.signedIn = signInOf(b)?.page ?? b.signedIn;
+    this.changed();
   }
 
   /** Typed to the program that is being typed to, exactly as given. */
@@ -418,17 +442,20 @@ export const isHandBack = (text: string) => /^https?:\/\/(?:localhost|127\.0\.0\
 const PASS_ON = "curl -sSL --max-redirs 5 -m 25 -o /dev/null -w";
 /**
  * The sign-in a program waits for that will end on such an address: its page, and the port it listens on.
- * The page is taken from the link, which is whole even where the screen has no room for all of it.
+ * The page is taken from the link, which is whole even where the screen has no room for all of it, or else is the
+ * one the program asked to have opened: what it then shows may be another way in, that ends with a code to paste.
  */
 export function signInOf(b: Block | null): { page: string; port: number } | null {
   if (!b || !going(b)) return null;
-  const links = b.screen.show().slice(-60).flatMap((l) => l.flatMap((r) => r.style.link ?? []));
-  for (const page of links.reverse()) {
-    const port = /^https:\/\/.*(?:localhost|127\.0\.0\.1)(?::|%3A)(\d+)/i.exec(page)?.[1];
-    if (port) return page === b.signedIn ? null : { page, port: Number(port) };
-  }
-  return null;
+  const links = linksOf(b);
+  const { page: asked } = b.screen;
+  const page = links.findLast(returnsTo) ?? (asked && returnsTo(asked) && (b.beside !== asked || links.some((l) => sameHost(l, asked))) ? asked : null);
+  return page && page !== b.signedIn ? { page, port: returnsTo(page)! } : null;
 }
+/** The port on this computer that a sign-in's page ends at. */
+const returnsTo = (page: string) => Number(/^https:\/\/.*(?:localhost|127\.0\.0\.1)(?::|%3A)(\d+)/i.exec(page)?.[1] ?? 0);
+const linksOf = (b: Block) => b.screen.show().slice(-60).flatMap((l) => l.flatMap((r) => r.style.link ?? []));
+const sameHost = (a: string, b: string) => a.split("/")[2] === b.split("/")[2];
 
 /** A folder as said in few words: the note's own, a folder in it, or its path. */
 export const placeName = (cwd: string) => cwd.replace(/^\/lab\/work\/[^/]+\/?/, "~/").replace(/^\/lab\/env\/[^/]+\/home/, "home").replace(/^~\/$/, "~");

@@ -1,6 +1,6 @@
 // The note's terminal (lib/run/terminal.ts) over a machine that is only told here.
 import { describe, expect, it, vi } from "vitest";
-import type { Machine, ShellOutput } from "@/lib/ai/machine";
+import { type Machine, type ShellOutput, Unreached } from "@/lib/ai/machine";
 import { completed, going, HELD, retyped, isHandBack, keyBytes, placeName, signInOf, tabName, Terminal, Terminals } from "@/lib/run/terminal";
 
 const wait = (ms = 0) => new Promise((r) => setTimeout(r, ms));
@@ -165,6 +165,48 @@ describe("the note's terminal", () => {
     expect(f.asked.at(-1)).toBe("run curl -sSL --max-redirs 5 -m 25 -o /dev/null -w '%{http_code}' -- 'http://localhost:8976/cb?code=it%27s'");
     expect(signInOf(t.live)).toBe(null);
   });
+  it("a sign-in the program opened by itself is finished here too, though its screen shows another way in", async () => {
+    const f = fake();
+    const t = new Terminal(f.machine, { columns: 80, lines: 20 });
+    t.run("agent");
+    await wait(5);
+    const page = "https://x.com/oauth?code=true&redirect_uri=http%3A%2F%2Flocalhost%3A41234%2Fcallback";
+    f.say("1", { text: `\u001b]777;open;${page}\u0007Opening your browser…\r\n` });
+    await wait(5);
+    t.opened(t.live!);
+    expect(signInOf(t.live)).toEqual({ page, port: 41234 });
+    f.say("1", { text: "It didn't open? https://x.com/oauth?code=true&redirect_uri=https%3A%2F%2Fx.com%2Fcode\r\nPaste code here: " });
+    await wait(5);
+    expect(signInOf(t.live)?.port).toBe(41234);
+    // Signed in: the program puts another screen in its place.
+    f.say("1", { text: "\u001b[2J\u001b[3J\u001b[HWelcome\r\n" });
+    await wait(5);
+    expect(signInOf(t.live)).toBe(null);
+    f.say("1", { text: `\u001b]777;open;${page}2\u0007` });
+    await wait(5);
+    t.leaveSignIn();
+    expect(signInOf(t.live)).toBe(null);
+  });
+  it("without a connection it waits for the program, which goes on; one lost sight of is found again", async () => {
+    const f = fake();
+    let down: Error | null = null;
+    const t = new Terminal({ cellRan: () => {}, ask: (a: never) => (down && (a as { op: string }).op === "poll" ? Promise.reject(down) : f.machine.ask(a)) } as Machine);
+    const b = t.run("top");
+    await wait(5);
+    down = new Unreached();
+    f.say("1", { text: "a" });
+    await wait(2_600);
+    expect([going(b), b.away, t.live === b, b.problem]).toEqual([true, true, true, undefined]);
+    down = null;
+    await wait(2_600);
+    f.say("1", { text: "b" });
+    await wait(5);
+    expect([b.away, b.screen.text().trim()]).toEqual([false, "name? ab"]);
+    b.problem = "The machine didn’t answer.";
+    t.live = null;
+    t.took({ jobs: [{ job: "1", command: "top", text: "", cut: false, done: null, columns: 80, lines: 24, size: 2 }], cwd: "/x" });
+    expect([going(b), t.live === b, t.blocks.length]).toEqual([true, true, 1]);
+  }, 10_000);
   it("a sign-in link the screen has no room for is still whole", async () => {
     const f = fake();
     const t = new Terminal(f.machine, { columns: 30, lines: 5 });
