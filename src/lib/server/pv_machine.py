@@ -7,9 +7,10 @@ on after the request that started them, and their output is read as it grows.
 
     run    {command, wait, limit, mark, tty} start a command; its first output within `wait` seconds, and once
                                         it is over the files changed since `mark`. tty {columns, lines}: in a terminal
-    type   {job, text}                  keys for a command in a terminal, as a keyboard sends them
+    type   {job, text}                  keys for a command in a terminal, as a keyboard sends them; ESC[8;lines;columns t: its new size
     poll   {job, at, wait}              more of a job's output, from byte `at`
     jobs   {}                           the last commands and how each stands (doesn't keep it awake)
+    complete {line}                     what Tab offers for a line being typed
     stop   {job}                        end a job and everything it started
     read   {path, line}                 a text file, as numbered lines
     write  {path, text}  edit {path, find, replace, all}
@@ -23,11 +24,13 @@ import fcntl
 import json
 import os
 import pty
+import re
 import select
 import signal
 import struct
 import subprocess
 import sys
+import tempfile
 import termios
 import time
 
@@ -53,6 +56,7 @@ LEFT_OUT = [".git/", "node_modules/", ".venv/", "venv/", "__pycache__/", ".cache
 # Next to this program (lib/server/machine.ts puts them there): the lasting shell, and the commands that install themselves.
 HERE = os.path.dirname(os.path.abspath(__file__))
 SHELL = os.path.join(HERE, "pv_shell.sh")
+COMPLETE = os.path.join(HERE, "pv_complete.sh")
 GET = os.path.join(HERE, "pv_get.sh")
 TOOLS = os.path.join(ROOT, "tools")
 # What is installed for a note stays in the user's storage: pip's and npm's packages, and the home folder's settings and sign-ins.
@@ -171,6 +175,7 @@ def supervise(d, limit, tty=None):
         screen, inner = pty.openpty()
         fcntl.ioctl(inner, termios.TIOCSWINSZ, struct.pack("HHHH", tty["lines"], tty["columns"], 0, 0))
         keys = os.open(os.path.join(d, "keys"), os.O_RDWR | os.O_NONBLOCK)
+        put(os.path.join(d, "tty"), os.ttyname(inner))
         p = subprocess.Popen(["bash", SHELL], env=surroundings(d, tty), cwd=WORK, preexec_fn=lambda: os.login_tty(inner), pass_fds=(inner,))
         os.close(inner)
     else:
@@ -317,6 +322,20 @@ def type_in(job, text="", **_):
     keys = os.path.join(d, "keys")
     if not os.path.exists(keys):
         raise Said("That command can't be typed to.")
+    fit = re.fullmatch(r"\x1b\[8;(\d{1,3});(\d{1,3})t", str(text))
+    if fit and not os.path.exists(os.path.join(d, "end")):
+        # Not typed: the window is another size now, and the program is told.
+        lines, columns = int(fit[1]), int(fit[2])
+        put(os.path.join(d, "size"), f"cols {columns} rows {lines}")
+        try:
+            fd = os.open(text_of(os.path.join(d, "tty")).strip(), os.O_RDWR | os.O_NOCTTY)
+            try:
+                fcntl.ioctl(fd, termios.TIOCSWINSZ, struct.pack("HHHH", lines, columns, 0, 0))
+            finally:
+                os.close(fd)
+        except OSError:
+            pass  # it is ending
+        return {}
     if not os.path.exists(os.path.join(d, "end")):
         # Opened both ways, so it never waits for a reader that is only starting.
         fd = os.open(keys, os.O_RDWR)
@@ -325,6 +344,18 @@ def type_in(job, text="", **_):
         finally:
             os.close(fd)
     return {}
+
+
+def complete(line="", **_):
+    """What Tab offers for a line being typed."""
+    with tempfile.TemporaryDirectory() as d:
+        put(os.path.join(d, "command"), text_of(COMPLETE))
+        try:
+            p = subprocess.run(["bash", SHELL], stdin=subprocess.DEVNULL, capture_output=True, timeout=6, cwd=WORK, env={**surroundings(d, None), "PV_LINE": str(line)}, check=False)
+        except subprocess.TimeoutExpired:
+            return {"word": "", "options": []}
+    word, *options = p.stdout.decode("utf-8", "replace").split("\n")
+    return {"word": word, "options": [o for o in options if o]}
 
 
 def stop(job, **_):
@@ -545,7 +576,7 @@ def settle(**_):
     return {"free": not busy()}
 
 
-ASK = {"settle": settle, "run": run, "poll": poll, "type": type_in, "stop": stop, "jobs": jobs, "read": read, "write": write, "edit": edit, "mark": mark, "diff": diff, "undo": undo}
+ASK = {"settle": settle, "run": run, "poll": poll, "type": type_in, "stop": stop, "complete": complete, "jobs": jobs, "read": read, "write": write, "edit": edit, "mark": mark, "diff": diff, "undo": undo}
 
 
 def ask(request):

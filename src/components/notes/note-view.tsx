@@ -55,11 +55,12 @@ import { SaveIndicator } from "./save-indicator";
 import { CellBlock, type CellControls } from "../code/cell-block";
 import { RunsTable } from "./runs-table";
 import { AttemptTree } from "./attempt-tree";
+import { TerminalDock } from "./terminal-dock";
 import type { AgentNote } from "@/lib/ai/agent";
 import { toSee, withSeen } from "@/lib/run/outputs";
 import { ProposalProvider, type ApplyProposal } from "./proposal-context";
 import { placeNoteText } from "@/lib/ai/assistant";
-import { Mark, Column, TextButton, TextLink, TopBar, Notice, Button, IconBranch, IconDownload, IconEye, IconFolder, IconMap, IconPen, IconPin, IconChat, IconLink, IconPlay, IconStop, IconTrash, Working } from "../ui";
+import { Mark, Column, TextButton, TextLink, TopBar, Notice, Button, IconBranch, IconDownload, IconEye, IconFolder, IconMap, IconPen, IconPin, IconChat, IconLink, IconPlay, IconStop, IconTerminal, IconTrash, Working } from "../ui";
 import { cellState, firstFailed } from "@/lib/notes/cell-status";
 import { runsInBrowser } from "@/lib/run/types";
 import { runsOnServer } from "@/lib/run/server-languages";
@@ -440,6 +441,23 @@ function Editor({ note, back, onLeaving }: { note: Note; back: React.ReactNode; 
   // Delete asks first, in place, and the question stays until it is answered. After it, Undo shows for a
   // few seconds, and the note waits 30 days in Recently Deleted, where it can be restored too.
   const [asking, setAsking] = useState(false);
+  // The terminal, under the cells. On a phone it takes the Assistant's place.
+  const [terminal, setTerminal] = useState(false);
+  const [agentWorking, setAgentWorking] = useState(false);
+  const terminalButton = useRef<HTMLButtonElement>(null);
+  const openTerminal = useCallback(() => {
+    if (window.matchMedia("(max-width: 639px)").matches) setAssistant(false);
+    setTerminal(true);
+  }, []);
+  useEffect(() => {
+    const key = (e: KeyboardEvent) => {
+      if (e.key !== "`" || !e.ctrlKey) return;
+      e.preventDefault();
+      setTerminal((on) => !on);
+    };
+    document.addEventListener("keydown", key);
+    return () => document.removeEventListener("keydown", key);
+  }, []);
   const [deleting, setDeleting] = useState(false);
   const [deleteError, setDeleteError] = useState<string | null>(null);
   async function remove() {
@@ -603,8 +621,12 @@ function Editor({ note, back, onLeaving }: { note: Note; back: React.ReactNode; 
             <CodeCell key={afresh[s.id] ?? 0} cell={s} index={i} outcome={outcome} notes={notesIndex} selfId={note.id} preview={preview} onControls={onControls} />
           </div>
         ))}
-        <div className="mt-4 flex gap-6">
+        <div className="mt-4 flex flex-wrap gap-x-6">
           <TextButton onClick={() => void createEmptyCell(note.id, endPosition(cells ?? []))}>Add code</TextButton>
+          <TextButton ref={terminalButton} onClick={() => (terminal ? setTerminal(false) : openTerminal())} aria-expanded={terminal} title="Ctrl+`">
+            <IconTerminal className="size-4" />
+            Terminal
+          </TextButton>
           <FilePicker label="Upload file" onError={setUploadError} onFiles={async (files) => void (await createCells(note.id, endPosition(cells ?? []), files))} />
         </div>
         {uploadError && (
@@ -651,7 +673,8 @@ function Editor({ note, back, onLeaving }: { note: Note; back: React.ReactNode; 
       <ExportNoteDialog ref={exportDialog} read={readForExport} />
       <ShareSheet ref={shareSheet} noteId={note.id} title={displayTitle(title)} />
       <ProposalProvider value={applyProposal}>
-      <AssistantPanel noteId={note.id} open={assistant} onClose={closeAssistant} latest={latestRun(cells ?? [])} agentNote={agentNote} stopCells={stopCells} letGo={letGo} onElsewhere={takeIn} onOpen={() => setAssistant(true)} onGoToCell={goToCell} onWorking={(on) => void (on || setAgentAt(null))} ready={cells !== undefined} memoryHref={memory ? `/n/${memory.id}` : null} />
+      <AssistantPanel noteId={note.id} open={assistant} onClose={closeAssistant} latest={latestRun(cells ?? [])} agentNote={agentNote} stopCells={stopCells} letGo={letGo} onElsewhere={takeIn} onOpen={() => setAssistant(true)} onGoToCell={goToCell} onWorking={(on) => (setAgentWorking(on), void (on || setAgentAt(null)))} ready={cells !== undefined} memoryHref={memory ? `/n/${memory.id}` : null} />
+      {terminal && <TerminalDock under={terminalButton} noteId={note.id} title={async () => displayTitle(title)} working={agentWorking} onClose={() => setTerminal(false)} />}
       </ProposalProvider>
     </Column>
     </FormatBarProvider>

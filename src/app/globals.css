@@ -25,6 +25,9 @@
   --hl-type: #b2bdc3;
   /* Depth: a raised surface; only menus and dialogs cast a shadow. */
   --raise: #12161a;
+  /* A terminal's sixteen colours, from the same storm. */
+  --t0: #3a444a; --t1: #ea7466; --t2: #5cc48c; --t3: #d8b566; --t4: #8fc1ff; --t5: #c9a3dc; --t6: #7fc9d2; --t7: #c9d1d5;
+  --t8: #828d94; --t9: #ff9384; --t10: #7fdba8; --t11: #ecd08a; --t12: #b3d5ff; --t13: #dcbfea; --t14: #a3dfe6; --t15: #f3f6f7;
   --shell: #080a0b; /* the sidebar: a step below the work, so the note leads */
   --shadow-float: 0 12px 32px rgb(0 0 0 / 0.55);
   color-scheme: dark;
@@ -69,6 +72,8 @@
   --hl-comment: #545f66;
   --hl-type: #2c353a;
   --raise: #f7f9fa;
+  --t0: #2b3338; --t1: #a5372a; --t2: #176a40; --t3: #76540a; --t4: #1757b0; --t5: #7a3f96; --t6: #17626d; --t7: #545f66;
+  --t8: #545f66; --t9: #a5372a; --t10: #176a40; --t11: #76540a; --t12: #1757b0; --t13: #7a3f96; --t14: #17626d; --t15: #0b0d0f;
   --shell: #e3e9ec;
   --shadow-float: 0 12px 32px rgb(20 32 40 / 0.18);
   color-scheme: light;
@@ -274,6 +279,13 @@
    once there is room for sidebar + note + panel without crushing the note; below xl it overlays. */
 @media (min-width: 1280px) {
   .assistant-open [data-shell] { padding-right: clamp(340px, 32vw, 440px); transition: padding-right 200ms ease; }
+}
+
+/* The terminal under the cells (terminal-dock.tsx): the note scrolls above it, and it stops where the Assistant's panel starts. */
+.terminal-open { scroll-padding-bottom: var(--dock, 0px); }
+.terminal-open [data-shell] { padding-bottom: var(--dock, 0px); }
+@media (min-width: 640px) {
+  .assistant-open .terminal-dock { right: clamp(340px, 32vw, 440px); }
 }
 
 /* The assistant at half height on a phone: the page's end can scroll above the sheet. */

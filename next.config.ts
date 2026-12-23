@@ -45,7 +45,7 @@ const nextConfig: NextConfig = {
   outputFileTracingIncludes: {
     // The landing shows part of the file its experiment ran.
     "/": ["./scripts/tour/train.py"],
-    "/api/machine": ["./src/lib/server/pv_machine.py", "./src/lib/server/pv_shell.sh", "./src/lib/server/pv_get.sh"],
+    "/api/machine": ["./src/lib/server/pv_machine.py", "./src/lib/server/pv_shell.sh", "./src/lib/server/pv_get.sh", "./src/lib/server/pv_complete.sh"],
     "/api/run": ["./public/workers/pv_capture.py", "./public/workers/pypi-names.json"],
     "/api/runs": ["./public/workers/pv_capture.py", "./public/workers/pypi-names.json", "./src/lib/server/pv_job.py", "./src/lib/server/pv_own.py"],
   },

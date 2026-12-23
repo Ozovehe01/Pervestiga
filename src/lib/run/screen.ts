@@ -48,8 +48,8 @@ export class Screen {
   marksPaste = false;
   cursorShown = true;
 
-  readonly columns: number;
-  readonly lines: number;
+  columns: number;
+  lines: number;
 
   constructor(columns = 80, lines = 24) {
     this.columns = columns;
@@ -384,6 +384,78 @@ export class Screen {
       }
     }
     this.wear(s);
+  }
+
+  /** The terminal is another size now (the window, a phone turned): lines are broken anew, and the cursor stays by its letter. */
+  resize(columns: number, lines: number): void {
+    if (columns === this.columns && lines === this.lines) return;
+    const old = this.columns;
+    const under = this.main ?? { rows: this.rows, x: this.x, y: this.y };
+    const at = under.x + (!this.main && this.full ? 1 : 0);
+    const drawn = this.main ? this.rows : null;
+    let last = under.rows.length - 1;
+    while (last > under.y && under.rows[last]!.ch.every((c, x) => c === " " && under.rows[last]!.st[x] === 0)) last--;
+    const all = [...this.past, ...under.rows.slice(0, last + 1)];
+    const row = this.past.length + under.y;
+    this.columns = columns;
+    this.lines = lines;
+    const style = this.style;
+    this.wear(PLAIN);
+    const made: Row[] = [];
+    let x = 0;
+    let y = 0;
+    for (let i = 0; i < all.length; i++) {
+      const from = i;
+      while (all[i]!.on && i + 1 < all.length) i++;
+      const part = all.slice(from, i + 1);
+      const ch = part.flatMap((r) => r.ch);
+      const st = part.flatMap((r) => r.st);
+      const caret = row >= from && row <= i ? (row - from) * old + at : -1;
+      let end = ch.length;
+      while (end > Math.max(caret, 0) && ch[end - 1] === " " && st[end - 1] === 0) end--;
+      let k = 0;
+      do {
+        let to = Math.min(k + columns, end);
+        if (to < end && ch[to] === "" && to > k + 1) to--; // a wide letter goes whole to the next line
+        const r = this.blank();
+        for (let j = k; j < to; j++) {
+          r.ch[j - k] = ch[j]!;
+          r.st[j - k] = st[j]!;
+        }
+        r.on = to < end;
+        if (caret >= k && (caret < to || to === end)) {
+          x = Math.min(caret - k, columns - 1);
+          y = made.length;
+        }
+        made.push(r);
+        k = to;
+      } while (k < end);
+    }
+    const first = Math.max(0, Math.min(made.length - lines, y));
+    this.past = made.slice(0, first);
+    const rows = made.slice(first, first + lines);
+    while (rows.length < lines) rows.push(this.blank());
+    if (drawn) {
+      // The program draws its own screen again as soon as it hears of the new size.
+      this.main = { rows, x, y: y - first };
+      const shown = drawn.slice(0, lines).map((r) => {
+        const n = this.blank();
+        for (let j = 0; j < Math.min(old, columns); j++) {
+          n.ch[j] = r.ch[j]!;
+          n.st[j] = r.st[j]!;
+        }
+        return n;
+      });
+      while (shown.length < lines) shown.push(this.blank());
+      this.rows = shown;
+      this.go(this.x, this.y);
+    } else {
+      this.rows = rows;
+      this.go(x, y - first);
+    }
+    this.top = 0;
+    this.bottom = lines - 1;
+    this.wear(style);
   }
 
   private line(rows: Row[], caret = -1): ScreenLine {

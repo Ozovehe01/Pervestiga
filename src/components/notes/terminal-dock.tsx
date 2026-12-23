@@ -1,0 +1,548 @@
+"use client";
+// The note's terminal, under its cells: a dock along the bottom of the page that the note scrolls above.
+// One shell, the Assistant's too. What it knows: lib/run/terminal.ts. The Android app's is ui/Terminal.kt.
+import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
+import { commandShown } from "@/lib/ai/github";
+import { machineHere } from "@/lib/machine-client";
+import type { ScreenLine, TextStyle } from "@/lib/run/screen";
+import { asksSecret, going, keyBytes, placeName, Terminal, unfinished, type Block } from "@/lib/run/terminal";
+import { cn } from "@/lib/ui/format";
+import { useKeyboardInset } from "@/lib/ui/use-keyboard-inset";
+import { userMessage } from "@/lib/ui/user-message";
+import { Arc, IconChevron, IconX, Notice } from "../ui";
+import { GitHubPart } from "./github";
+
+/** Lines of one command shown until all are asked for. */
+const SHOWN = 400;
+const HEIGHT_KEY = "pervestiga-terminal-height";
+const [LEAST, MOST] = [0.2, 0.9];
+const BAR = "min-h-11 shrink-0 rounded-md px-2 text-[13px] text-muted outline-none transition-colors hover:text-fg focus-visible:ring-2 focus-visible:ring-fg/40";
+
+/** The keys a phone's keyboard doesn't have, and the marks it hides. */
+const KEYS = ["esc", "tab", "ctrl", "^C", "↑", "↓", "←", "→", "|", "/", "-", "~", "$", "&", ">", "*", "'", '"', "\\"] as const;
+const NAMED: Record<string, { key: string; ctrlKey?: boolean }> = { esc: { key: "Escape" }, tab: { key: "Tab" }, "^C": { key: "c", ctrlKey: true }, "↑": { key: "ArrowUp" }, "↓": { key: "ArrowDown" }, "←": { key: "ArrowLeft" }, "→": { key: "ArrowRight" } };
+
+export function TerminalDock({ under, noteId, title, working, onClose }: { /** What it opens under: it, and the cells above it, stay in view. */ under: React.RefObject<HTMLElement | null>; noteId: string; /** The note's, to name a repository made from it. */ title: () => Promise<string>; /** The Assistant is at work: its commands show as they come. */ working: boolean; onClose: () => void }) {
+  const machine = useMemo(() => machineHere(noteId), [noteId]);
+  const t = useMemo(() => new Terminal(machine), [machine]);
+  useSyncExternalStore(t.subscribe, () => t.version, () => 0);
+  const [problem, setProblem] = useState<string | null>(null);
+  const [ready, setReady] = useState(false);
+  const [hub, setHub] = useState(false);
+  const field = useRef<HTMLTextAreaElement>(null);
+
+  const look = useCallback(() => t.look().then(() => setProblem(null), (e: unknown) => void ((e as Error)?.name === "AbortError" || setProblem(userMessage(e)))).finally(() => setReady(true)), [t]);
+  useEffect(() => {
+    void look();
+    const back = () => void (document.visibilityState === "visible" && look());
+    document.addEventListener("visibilitychange", back);
+    return () => {
+      document.removeEventListener("visibilitychange", back);
+      t.close();
+    };
+  }, [t, look]);
+  useEffect(() => {
+    if (!working) return;
+    const every = setInterval(() => void look(), 3_000);
+    return () => {
+      clearInterval(every);
+      void look();
+    };
+  }, [working, look]);
+
+  const { live } = t;
+  const whole = !!live?.screen.whole;
+  const inset = useKeyboardInset();
+  const [mine, setMine] = useState(false);
+  const size = useHeight(onClose);
+  const lifted = mine ? inset : 0;
+
+  // The page keeps room for it, so all of the note can scroll above it.
+  const dock = useRef<HTMLElement>(null);
+  useLayoutEffect(() => {
+    const root = document.documentElement;
+    const el = dock.current;
+    if (!el) return;
+    const say = () => root.style.setProperty("--dock", `${Math.round(el.getBoundingClientRect().height)}px`);
+    const seen = new ResizeObserver(say);
+    seen.observe(el);
+    say();
+    root.classList.add("terminal-open");
+    const from = under.current?.getBoundingClientRect();
+    const top = el.getBoundingClientRect().top;
+    if (from && from.top < window.innerHeight && from.bottom > top - 8) window.scrollBy({ top: from.bottom - top + 8 });
+    return () => {
+      seen.disconnect();
+      root.classList.remove("terminal-open");
+      root.style.removeProperty("--dock");
+    };
+  }, [under]);
+
+  // The terminal is as wide and tall as what it is shown in.
+  const log = useRef<HTMLDivElement>(null);
+  const letter = useRef<HTMLSpanElement>(null);
+  useEffect(() => {
+    const el = log.current;
+    if (!el) return;
+    const measure = () => {
+      const one = letter.current?.getBoundingClientRect();
+      if (!one?.width || !el.clientHeight) return;
+      const pad = parseFloat(getComputedStyle(el).paddingLeft) * 2;
+      t.resize(clamp(Math.floor((el.clientWidth - pad) / (one.width / 20)), 20, 400), clamp(Math.floor((el.clientHeight - 8) / one.height), 5, 200));
+    };
+    const seen = new ResizeObserver(measure);
+    seen.observe(el);
+    measure();
+    void document.fonts?.ready.then(measure);
+    return () => seen.disconnect();
+  }, [t]);
+
+  // It stays at its end, unless the user went up to read.
+  const up = useRef(false);
+  useLayoutEffect(() => {
+    const el = log.current;
+    if (el && !up.current) el.scrollTop = el.scrollHeight;
+  });
+
+  const blocks = whole ? [live!] : t.blocks;
+  return (
+    <section
+      ref={dock}
+      aria-label="Terminal"
+      onFocus={() => setMine(true)}
+      onBlur={(e) => !e.currentTarget.contains(e.relatedTarget) && setMine(false)}
+      style={{ bottom: lifted, height: `min(${size.height * 100}dvh, calc(100dvh - ${lifted}px - 0.5rem))` }}
+      className={cn("terminal-dock fixed inset-x-0 z-[35] flex flex-col border-t border-line bg-shell font-mono text-[13px] leading-[1.5] lg:left-64", !size.dragging && "transition-[height] duration-200 ease-out motion-reduce:transition-none")}
+    >
+      <span ref={letter} aria-hidden className="pointer-events-none invisible absolute whitespace-pre">MMMMMMMMMMMMMMMMMMMM</span>
+      <button
+        type="button"
+        aria-label="Terminal height: drag, or use the up and down arrows"
+        {...size.drag}
+        onKeyDown={(e) => (e.key === "ArrowUp" ? (e.preventDefault(), size.by(0.08)) : e.key === "ArrowDown" ? (e.preventDefault(), size.by(-0.08)) : undefined)}
+        className="group absolute inset-x-0 -top-2 z-10 flex h-4 cursor-row-resize touch-none items-center justify-center outline-none"
+      >
+        <span aria-hidden className="h-0.5 w-full bg-transparent transition-colors group-hover:bg-faint group-focus-visible:bg-fg" />
+      </button>
+      <header {...size.drag} className="flex min-h-11 shrink-0 touch-none select-none items-center gap-1 pl-4 pr-1 font-sans sm:pl-5">
+        <h2 className="mr-2 flex min-w-0 flex-1 items-center gap-2 text-[13px]">
+          {live ? (
+            <>
+              <Arc className="size-3.5 text-run" />
+              <span role="status" className="truncate font-mono text-fg">{firstWord(live.command)}</span>
+            </>
+          ) : (
+            <span className="text-fg">Terminal</span>
+          )}
+        </h2>
+        {live ? (
+          <>
+            <button type="button" className={BAR} title="It goes on running" onClick={() => (t.leave(), field.current?.focus())}>New command</button>
+            <button type="button" className={cn(BAR, "hover:text-fail")} onClick={() => void t.stop(live)}>Stop</button>
+          </>
+        ) : (
+          <button type="button" className={cn(BAR, hub && "text-fg")} aria-expanded={hub} onClick={() => setHub((h) => !h)}>GitHub</button>
+        )}
+        <button type="button" className={cn(BAR, "grid min-w-11 place-items-center")} aria-label={size.tall ? "Make the terminal shorter" : "Make the terminal taller"} onClick={size.toggle}>
+          <IconChevron className={cn("size-4 transition-transform", size.tall ? "rotate-90" : "-rotate-90")} />
+        </button>
+        <button type="button" className={cn(BAR, "grid min-w-11 place-items-center")} aria-label="Close the terminal" onClick={onClose}>
+          <IconX className="size-4" />
+        </button>
+      </header>
+      <div
+        ref={log}
+        onScroll={({ currentTarget: el }) => void (up.current = el.scrollHeight - el.scrollTop - el.clientHeight > 40)}
+        onClick={(e) => !(e.target as HTMLElement).closest("a,button") && !window.getSelection()?.toString() && field.current?.focus({ preventScroll: true })}
+        className={cn("min-h-0 flex-1 cursor-text overflow-x-hidden px-4 sm:px-5", whole ? "overflow-y-hidden" : "overflow-y-auto pb-2 [overscroll-behavior:contain]")}
+      >
+        {!whole && ready && !blocks.length && !problem && <p className="py-1 font-sans text-muted">A Linux computer for this note. What you install stays, and the Assistant uses the same one.</p>}
+        {!whole && !ready && <Arc className="my-1 size-4" />}
+        {blocks.map((b) =>
+          whole ? <Lines key={b.key} lines={b.screen.show(true)} /> : <Ran key={b.key} t={t} block={b} live={b === live} state={`${b.at} ${b.job} ${b.problem} ${b.done?.exit} ${b.done?.why} ${b.screen.columns} ${b === live}`} onAgain={() => (t.run(b.command), void (up.current = false))} />,
+        )}
+        {problem && <Notice className="my-2 font-sans" onDismiss={() => setProblem(null)}>{problem}</Notice>}
+      </div>
+      {hub && !live && (
+        <div className="shrink-0 px-4 font-sans sm:px-5">
+          <GitHubPart machine={machine} title={title} onOpened={() => (setHub(false), void look(), field.current?.focus())} onClose={() => (setHub(false), void look())} />
+        </div>
+      )}
+      <Typing t={t} live={live} whole={whole} field={field} onSend={() => void (up.current = false)} onExit={onClose} />
+    </section>
+  );
+}
+
+/** One command: what was typed, how it went, and what it printed. */
+const Ran = memo(function Ran({ t, block: b, live, onAgain }: { t: Terminal; block: Block; live: boolean; /** Changes with the block, which is changed in place. */ state: string; onAgain: () => void }) {
+  const [all, setAll] = useState(false);
+  const [copied, setCopied] = useState(false);
+  const on = going(b);
+  const lines = b.screen.show(live);
+  const failed = !on && (b.done ? b.done.exit !== 0 : !!b.problem);
+  const shown = all ? lines : lines.slice(-SHOWN);
+  const copy = () => void navigator.clipboard.writeText(b.screen.text()).then(() => (setCopied(true), setTimeout(() => setCopied(false), 1_500)), () => {});
+  return (
+    <article className="group/ran pt-1.5" data-live={on || undefined}>
+      <div className="flex items-start gap-2">
+        <span aria-hidden className={cn("select-none", on ? "text-run" : failed ? "text-fail" : "text-ok")}>❯</span>
+        <pre className="min-w-0 flex-1 whitespace-pre-wrap break-words text-fg [overflow-wrap:anywhere]">{commandShown(b.command)}</pre>
+        <span className="flex shrink-0 items-center gap-3 font-sans text-xs leading-[19.5px] text-faint">
+          {!on && (
+            <span className="hidden gap-3 group-focus-within/ran:flex group-hover/ran:flex">
+              {lines.length > 0 && <button type="button" onClick={copy} className="outline-none hover:text-fg focus-visible:text-fg">{copied ? "Copied" : "Copy"}</button>}
+              <button type="button" onClick={onAgain} className="outline-none hover:text-fg focus-visible:text-fg">Run again</button>
+            </span>
+          )}
+          {on && !live && b.job && (
+            <>
+              {b.open && <button type="button" onClick={() => t.returnTo(b)} className="text-fg underline underline-offset-4">Open</button>}
+              <button type="button" onClick={() => void t.stop(b)} className="text-fg underline underline-offset-4">Stop</button>
+            </>
+          )}
+          {on ? <Arc className="size-3.5 text-run" /> : <span className={cn(failed && "text-fail")}>{ending(b)}</span>}
+        </span>
+      </div>
+      {b.cut && <p className="font-sans text-xs text-faint">The start of this isn’t kept.</p>}
+      {lines.length > shown.length && <button type="button" onClick={() => setAll(true)} className="min-h-9 font-sans text-xs text-muted underline underline-offset-4">Show {lines.length - shown.length} earlier lines</button>}
+      <Lines lines={shown} />
+      {b.problem && <p className="font-sans text-fail">{b.problem}</p>}
+    </article>
+  );
+});
+
+/** How it ended, in a word: nothing for a quick one that worked. */
+function ending(b: Block): string {
+  const d = b.done;
+  if (!d) return b.problem ? "" : "Not run";
+  const time = d.seconds < 1 ? "" : d.seconds < 60 ? `${d.seconds.toFixed(1)} s` : `${Math.floor(d.seconds / 60)} min ${Math.round(d.seconds % 60)} s`;
+  const how = d.why === "stopped" || d.exit === 130 ? "stopped" : d.why === "limit" ? "out of time" : d.why === "output" ? "too much output" : d.exit ? `exit ${d.exit}` : d.why;
+  return [how, time].filter(Boolean).join(" · ");
+}
+
+const firstWord = (command: string) => commandShown(command).trim().split("\n")[0]!.slice(0, 60);
+const clamp = (v: number, least: number, most: number) => Math.max(least, Math.min(most, v));
+
+function Lines({ lines }: { lines: ScreenLine[] }) {
+  if (!lines.length) return null;
+  return (
+    <pre className="whitespace-pre-wrap text-fg/85 [overflow-wrap:anywhere]">
+      {lines.map((l, i) => (
+        <div key={i} className="min-h-[1.5em]">
+          {l.map((r, k) => (
+            <span key={k} style={dress(r.style)}>{linked(r.text)}</span>
+          ))}
+        </div>
+      ))}
+    </pre>
+  );
+}
+
+const LINK = /(https?:\/\/[^\s"'<>`]+[^\s"'<>`.,;:!?)\]}])/;
+const linked = (text: string) =>
+  text.includes("://") ? text.split(LINK).map((p, i) => (i % 2 ? <a key={i} href={p} target="_blank" rel="noreferrer noopener" className="underline underline-offset-2">{p}</a> : p)) : text;
+
+/** A terminal colour: the sixteen are the app's own (globals.css), the rest as every terminal has them. */
+function colour(c: number): string {
+  if (c >= 0x1000000) return `#${(c - 0x1000000).toString(16).padStart(6, "0")}`;
+  if (c < 16) return `var(--t${c})`;
+  if (c >= 232) return `rgb(${Array(3).fill(8 + (c - 232) * 10).join(" ")})`;
+  const at = (v: number) => (v ? 55 + v * 40 : 0);
+  return `rgb(${at(Math.floor((c - 16) / 36))} ${at(Math.floor((c - 16) / 6) % 6)} ${at((c - 16) % 6)})`;
+}
+function dress(s: TextStyle): React.CSSProperties | undefined {
+  const { fg, bg, inverse } = s;
+  // Bold in the eight plain colours is the bright one, as terminals have always shown it.
+  const front = fg === undefined ? undefined : colour(s.bold && fg < 8 ? fg + 8 : fg);
+  const back = bg === undefined ? undefined : colour(bg);
+  const css: React.CSSProperties = {};
+  if (inverse) {
+    css.color = back ?? "var(--shell)";
+    css.background = front ?? "var(--fg)";
+  } else {
+    if (front) css.color = front;
+    if (back) css.background = back;
+  }
+  if (s.bold) css.fontWeight = 600;
+  if (s.dim) css.opacity = 0.65;
+  if (s.italic) css.fontStyle = "italic";
+  if (s.underline) css.textDecoration = "underline";
+  return Object.keys(css).length ? css : undefined;
+}
+
+/** Where it is typed: a new command, a line to the program that is on, or each key as pressed when it has the whole screen. */
+function Typing({ t, live, whole, field, onSend, onExit }: { t: Terminal; live: Block | null; whole: boolean; field: React.RefObject<HTMLTextAreaElement | null>; onSend: () => void; onExit: () => void }) {
+  const [line, setLine] = useState("");
+  const [ctrl, setCtrl] = useState(false);
+  const [options, setOptions] = useState<string[]>([]);
+  // Going back through what was given before: the place in it, and what had been typed.
+  const [past, setPast] = useState<{ at: number; typed: string } | null>(null);
+  const touch = useTouch();
+  const secret = asksSecret(live);
+  const app = !!live?.screen.appKeys;
+
+  // A program that opened or ended while this had the keyboard keeps it.
+  const had = useRef(false);
+  useLayoutEffect(() => {
+    const el = field.current;
+    if (!touch || had.current) el?.focus({ preventScroll: true });
+    had.current = true;
+  }, [field, touch, whole]);
+  useLayoutEffect(() => {
+    const el = field.current;
+    if (!el || whole) return;
+    el.style.height = "0";
+    el.style.height = `${el.scrollHeight}px`;
+  }, [line, field, whole]);
+
+  const ghost = !live && line && !line.includes("\n") && !past ? (t.history().find((h) => h.startsWith(line) && h !== line && !h.includes("\n"))?.slice(line.length) ?? "") : "";
+  const change = (v: string) => {
+    setLine(v);
+    setOptions([]);
+    setPast(null);
+  };
+  const toEnd = () => requestAnimationFrame(() => field.current?.setSelectionRange(9e6, 9e6));
+
+  function submit() {
+    if (live) {
+      t.type(`${line.replace(/\n/g, "\r")}\r`);
+      change("");
+      return onSend();
+    }
+    const command = line.trim();
+    if (!command) return;
+    if (unfinished(line)) return change(`${line}\n`);
+    change("");
+    onSend();
+    if (command === "clear") return t.clear();
+    if (command === "exit") return onExit();
+    t.run(command);
+  }
+  /** An earlier command that goes on from what is typed (or, `within`, has it anywhere). */
+  function earlier(step: 1 | -1, within = false) {
+    const typed = past?.typed ?? line;
+    const all = t.history().filter((h) => (within ? h.includes(typed) : h.startsWith(typed)));
+    const at = (past?.at ?? -1) + step;
+    if (at >= all.length) return;
+    setLine(at < 0 ? typed : all[at]!);
+    setPast(at < 0 ? null : { at, typed });
+    toEnd();
+  }
+  async function complete() {
+    const was = line;
+    if (!was.trim()) return;
+    const r = await t.complete(was).catch(() => null);
+    if (!r || field.current?.value !== was) return;
+    setLine(r.line);
+    setOptions(r.options);
+    toEnd();
+  }
+
+  /** A key that means something; false: it is only text. */
+  function key(k: Parameters<typeof keyBytes>[0]): boolean {
+    const name = k.ctrlKey ? k.key.toLowerCase() : "";
+    if (live) {
+      const own = !whole && line && !k.ctrlKey && ["ArrowLeft", "ArrowRight", "Home", "End", "Backspace", "Delete"].includes(k.key);
+      if (own || (!whole && name === "v")) return false;
+      if (!whole && k.key === "Enter") return submit(), true;
+      const bytes = keyBytes(k, app);
+      if (bytes === null) return false;
+      // What was typed so far goes first, so the program can complete it, or go back in it.
+      t.type((whole ? "" : line) + bytes);
+      if (line) change("");
+      onSend();
+      return true;
+    }
+    if (k.key === "Enter" && !k.shiftKey) return submit(), true;
+    if (k.key === "Tab" && !k.shiftKey) return void complete(), true;
+    if (name === "c") return change(""), true;
+    if (name === "l") return t.clear(), true;
+    if (name === "r") return earlier(1, true), true;
+    if (name === "p") return earlier(1), true;
+    if (name === "n") return earlier(-1), true;
+    const el = field.current;
+    const [from, to] = [el?.selectionStart ?? 0, el?.selectionEnd ?? 0];
+    if (name === "u") return change(line.slice(to)), true;
+    if (name === "k") return change(line.slice(0, from)), true;
+    if (name === "w") return change(line.slice(0, from).replace(/\S+\s*$/, "") + line.slice(to)), true;
+    if (k.key === "ArrowUp" && !line.slice(0, from).includes("\n")) return earlier(1), true;
+    if (k.key === "ArrowDown" && !line.slice(to).includes("\n")) return earlier(-1), true;
+    if ((k.key === "ArrowRight" || k.key === "End" || name === "e") && ghost && to === line.length) return change(line + ghost), toEnd(), true;
+    if (k.key === "Escape") return setOptions([]), true;
+    return false;
+  }
+
+  /** From the row of keys: the same as pressed, or put in where the cursor is. */
+  function press(k: (typeof KEYS)[number]) {
+    if (k === "ctrl") return setCtrl((c) => !c);
+    const named = NAMED[k];
+    setCtrl(false);
+    if (named) {
+      if (key(named) || !line) return;
+      const el = field.current;
+      const at = clamp((el?.selectionStart ?? 0) + (k === "←" ? -1 : 1), 0, line.length);
+      return el?.setSelectionRange(at, at);
+    }
+    if (whole) return t.type(ctrl ? (keyBytes({ key: k, ctrlKey: true }) ?? k) : k);
+    const el = field.current;
+    const at = el?.selectionStart ?? line.length;
+    change(line.slice(0, at) + k + line.slice(el?.selectionEnd ?? at));
+    requestAnimationFrame(() => el?.setSelectionRange(at + 1, at + 1));
+  }
+
+  const area = (
+    <textarea
+      ref={field}
+      value={whole ? HELD : line}
+      rows={1}
+      onChange={(e) => {
+        const v = e.target.value;
+        if (whole) {
+          // Kept with one mark in it, so a phone's backspace has something to take away.
+          const text = v.replace(HELD, "").replace(/\n/g, "\r");
+          t.type(!v.includes(HELD) && !text ? "\u007f" : ctrl && text.length === 1 ? (keyBytes({ key: text, ctrlKey: true }) ?? text) : text);
+          return setCtrl(false);
+        }
+        if (ctrl && v.length === line.length + 1) {
+          const at = e.target.selectionStart - 1;
+          setCtrl(false);
+          return void key({ key: v[at]!, ctrlKey: true });
+        }
+        change(v);
+      }}
+      onKeyDown={(e) => {
+        if (e.nativeEvent.isComposing || e.key === "Unidentified") return;
+        if (e.ctrlKey && !e.altKey && e.key.toLowerCase() === "c" && window.getSelection()?.toString()) return; // copying
+        if (e.ctrlKey && e.shiftKey) return;
+        if (key(e)) e.preventDefault();
+      }}
+      onPaste={(e) => {
+        if (!live) return;
+        e.preventDefault();
+        t.paste(line + e.clipboardData.getData("text"));
+        change("");
+      }}
+      aria-label={live ? `Type to ${firstWord(live.command)}` : "Command"}
+      autoCapitalize="none"
+      autoComplete="off"
+      autoCorrect="off"
+      spellCheck={false}
+      enterKeyHint="send"
+      className={cn("block w-full resize-none bg-transparent text-fg caret-run outline-none text-[13px] leading-[1.5] max-sm:text-base max-sm:leading-[1.5]", !whole && "relative max-h-40 overflow-y-auto p-0", secret && "[-webkit-text-security:disc]")}
+    />
+  );
+  return (
+    <div className="relative shrink-0 pb-[env(safe-area-inset-bottom)]">
+      {options.length > 0 && (
+        <ul aria-label="It could be" className="flex max-h-24 flex-wrap gap-x-5 overflow-y-auto border-t border-line px-4 py-1.5 text-muted sm:px-5">
+          {options.map((o) => (
+            <li key={o}>
+              <button type="button" onMouseDown={(e) => e.preventDefault()} onClick={() => (change(line.replace(/(?:\\.|[^\s;|&()<>])*$/, "") + o + (o.endsWith("/") ? "" : " ")), field.current?.focus(), toEnd())} className="hover:text-fg max-sm:min-h-9">
+                {o.replace(/\/$/, "").split("/").at(-1)! + (o.endsWith("/") ? "/" : "")}
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
+      {/* The field is the same one throughout, so a phone's keyboard stays up as programs open and end. */}
+      <div className={cn("flex items-start gap-2", whole ? "absolute bottom-0 left-0 size-px overflow-hidden opacity-0" : "border-t border-line px-4 py-2.5 sm:px-5", live && "border-run/50")} onClick={() => field.current?.focus()}>
+          <span className="flex max-w-[45%] shrink-0 select-none gap-2 max-sm:leading-6">
+            {!live && placeName(t.cwd) && placeName(t.cwd) !== "~" && <span className="truncate text-muted" title={t.cwd}>{placeName(t.cwd)}</span>}
+            <span aria-hidden className={live ? "text-run" : "text-fg"}>{live ? "›" : "❯"}</span>
+          </span>
+          <div className="relative min-w-0 flex-1">
+            {ghost && (
+              <div aria-hidden className="pointer-events-none absolute inset-0 truncate whitespace-pre text-faint max-sm:text-base max-sm:leading-[1.5]">
+                <span className="invisible">{line}</span>
+                {ghost}
+              </div>
+            )}
+            {area}
+          </div>
+        </div>
+      {touch && (
+        <div role="toolbar" aria-label="Terminal keys" onMouseDown={(e) => e.preventDefault()} className="flex overflow-x-auto border-t border-line text-[15px] [scrollbar-width:none]">
+          {KEYS.map((k) => (
+            <button key={k} type="button" aria-label={({ "↑": "Up", "↓": "Down", "←": "Left", "→": "Right", "^C": "Control C" } as Record<string, string>)[k] ?? k} aria-pressed={k === "ctrl" ? ctrl : undefined} onClick={() => press(k)} className={cn("h-11 min-w-11 shrink-0 px-2.5 text-muted active:bg-tint active:text-fg", k === "ctrl" && ctrl && "bg-fg text-bg")}>
+              {k}
+            </button>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
+const HELD = "\u200b";
+
+function useTouch() {
+  return useSyncExternalStore(
+    (f) => {
+      const q = window.matchMedia("(pointer: coarse)");
+      q.addEventListener("change", f);
+      return () => q.removeEventListener("change", f);
+    },
+    () => window.matchMedia("(pointer: coarse)").matches,
+    () => false,
+  );
+}
+
+/** Its height, as a share of the window: dragged by its top edge or its bar, and the same next time. Let go near the bottom it closes. */
+function useHeight(onClose: () => void) {
+  const [height, setHeight] = useState(() => {
+    const kept = Number(typeof window === "undefined" ? 0 : safely(() => localStorage.getItem(HEIGHT_KEY)));
+    return kept >= LEAST && kept <= MOST ? kept : 0.45;
+  });
+  const [dragging, setDragging] = useState(false);
+  const start = useRef<{ y: number; h: number; moved: boolean } | null>(null);
+  const before = useRef(0.45);
+  const keep = (h: number) => {
+    setHeight(h);
+    safely(() => localStorage.setItem(HEIGHT_KEY, String(h)));
+  };
+  const end = (e: React.PointerEvent) => {
+    const s = start.current;
+    start.current = null;
+    setDragging(false);
+    if (!s?.moved) return;
+    const h = s.h - (e.clientY - s.y) / window.innerHeight;
+    if (h < 0.12) {
+      setHeight(s.h);
+      onClose();
+    } else keep(clamp(h, LEAST, MOST));
+  };
+  const drag = {
+    onPointerDown: (e: React.PointerEvent<HTMLElement>) => {
+      if ((e.target as HTMLElement).closest("button") && e.currentTarget.tagName !== "BUTTON") return;
+      start.current = { y: e.clientY, h: height, moved: false };
+      e.currentTarget.setPointerCapture?.(e.pointerId);
+    },
+    onPointerMove: (e: React.PointerEvent<HTMLElement>) => {
+      const s = start.current;
+      if (!s || (!s.moved && Math.abs(e.clientY - s.y) < 5)) return;
+      s.moved = true;
+      setDragging(true);
+      setHeight(clamp(s.h - (e.clientY - s.y) / window.innerHeight, 0.08, MOST));
+    },
+    onPointerUp: end,
+    onPointerCancel: end,
+  };
+  const tall = height > 0.8;
+  return {
+    height,
+    dragging,
+    drag,
+    tall,
+    by: (d: number) => keep(clamp(height + d, LEAST, MOST)),
+    toggle: () => {
+      if (!tall) before.current = height;
+      keep(tall ? before.current : MOST);
+    },
+  };
+}
+function safely<T>(f: () => T): T | null {
+  try {
+    return f();
+  } catch {
+    return null;
+  }
+}

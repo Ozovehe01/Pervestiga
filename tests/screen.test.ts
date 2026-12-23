@@ -6,7 +6,7 @@ import { Screen, screenOf } from "@/lib/run/screen";
 
 const E = "\u001b";
 const FILE = "tests/fixtures/screen.json";
-const CASES: { name: string; columns: number; lines: number; feed: string[] }[] = [
+const CASES: { name: string; columns: number; lines: number; feed: string[]; /** Then made this wide and tall. */ fit?: [number, number] }[] = [
   { name: "colours", columns: 40, lines: 5, feed: [`${E}[1;32mok${E}[0m plain ${E}[38;5;208morange${E}[39m ${E}[48;2;1;2;3mexact${E}[m\r\n${E}[2;3;4mx${E}[22;23;24my`] },
   { name: "a progress bar", columns: 40, lines: 5, feed: ["Loading 10%\rLoading 100%\r\ndone", `\r\n${E}[Ka\rb`] },
   { name: "two bars, redrawn upwards", columns: 30, lines: 6, feed: [`a 0%\r\nb 0%\r\n`, `${E}[2A${E}[Ka 50%\r\n${E}[Kb 20%\r\n`, `${E}[2A${E}[Ka 100%\r\n${E}[Kb 100%\r\n`] },
@@ -22,12 +22,16 @@ const CASES: { name: string; columns: number; lines: number; feed: string[] }[] 
   { name: "borders, wide letters, accents", columns: 8, lines: 4, feed: [`${E}(0lqk${E}(B日本e\u0301`, "語x"] },
   { name: "tabs and backspace", columns: 24, lines: 2, feed: ["a\tb\tc\b\bX"] },
   { name: "moves", columns: 10, lines: 4, feed: [`${E}[3;5Hx${E}[A${E}[2Dy${E}[Bz${E}[Gq${E}[4dw${E}[99Cr${E}7${E}[H1${E}82`] },
+  { name: "made narrower", columns: 12, lines: 4, feed: ["one two three four\r\nab"], fit: [5, 3] },
+  { name: "made wider", columns: 5, lines: 3, feed: ["0\r\nabcdefghijklm\r\n"], fit: [20, 6] },
+  { name: "made smaller, in a whole-screen program", columns: 10, lines: 4, feed: [`shell line\r\n$ vim${E}[?1049h${E}[Hhello you${E}[4;8Hend`], fit: [6, 3] },
   { name: "bash's own prompt line", columns: 20, lines: 3, feed: [`${E}[?2004h$ lx\b${E}[Ks\r\n${E}[?2004la b`] },
 ];
 
 const seen = CASES.map((c) => {
   const s = new Screen(c.columns, c.lines);
   c.feed.forEach((f) => s.feed(f));
+  if (c.fit) s.resize(...c.fit);
   return { ...c, whole: s.whole, cursor: s.cursor, show: s.show(), caret: s.show(true) };
 });
 if (process.env.UPDATE_SCREEN) writeFileSync(FILE, `${JSON.stringify(seen, null, 1)}\n`);
@@ -39,7 +43,7 @@ describe("the terminal's screen", () => {
     seen.forEach((s, i) => expect(JSON.parse(JSON.stringify(s)), s.name).toEqual(kept[i]));
   });
   it("the same however the output is cut", () => {
-    for (const c of CASES) {
+    for (const c of CASES.filter((x) => !x.fit)) {
       const whole = new Screen(c.columns, c.lines);
       whole.feed(c.feed.join(""));
       const bits = new Screen(c.columns, c.lines);

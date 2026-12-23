@@ -33,7 +33,7 @@ export function UndoToast() {
   }
 
   return (
-    <div className="pointer-events-none fixed inset-x-0 z-50 flex justify-center px-4" style={{ bottom: "calc(var(--tabbar, 0px) + 1rem)" }}>
+    <div className="pointer-events-none fixed inset-x-0 z-50 flex justify-center px-4" style={{ bottom: "calc(var(--tabbar, 0px) + var(--dock, 0px) + 1rem)" }}>
       <div role="status" className="pointer-events-auto flex max-w-md items-center gap-4 rounded-xl border border-line bg-raise px-4 py-2.5 text-sm text-fg shadow-lg">
         <span className="min-w-0 flex-1">{error ?? offer.message}</span>
         <button

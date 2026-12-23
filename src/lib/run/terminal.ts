@@ -1,0 +1,297 @@
+// The note's terminal: the commands of its lasting shell (the user's and the Assistant's), each with its
+// screen, and what is typed to the ones still going. Pure; what it shows: components/notes/terminal-dock.tsx.
+// The Android app's core/Terminal.kt is the same.
+import type { Machine, ShellOutput } from "../ai/machine";
+import { TERMINAL_LIMIT_S } from "../ai/machine";
+import { Screen, screenOf } from "./screen";
+
+export interface Block {
+  key: number;
+  /** Its number on the machine; null until it has started. */
+  job: string | null;
+  command: string;
+  screen: Screen;
+  /** Read up to here, in bytes. */
+  at: number;
+  /** Earlier output is not here any more. */
+  cut: boolean;
+  /** It runs in a terminal, so it can be typed to. */
+  open: boolean;
+  done: ShellOutput["done"];
+  /** It never started, or can't be followed: why. */
+  problem?: string;
+}
+
+/** Whether a block is still going (or about to). */
+export const going = (b: Block) => !b.done && b.problem === undefined;
+
+export class Terminal {
+  blocks: Block[] = [];
+  cwd = "";
+  /** The program being typed to; null: the next line is a new command. */
+  live: Block | null = null;
+  /** Goes up with every change, for whoever draws it. */
+  version = 0;
+  private next = 1;
+  private told = new Set<() => void>();
+  /** Commands start one after another, as in any shell. */
+  private line: Promise<void> = Promise.resolve();
+  private freed: (() => void) | null = null;
+  private keys = new Map<string, string>();
+  private sending = new Set<string>();
+  private closed = new AbortController();
+
+  constructor(private readonly machine: Machine, private size: { columns: number; lines: number } = { columns: 80, lines: 24 }) {}
+
+  subscribe = (f: () => void) => {
+    this.told.add(f);
+    return () => void this.told.delete(f);
+  };
+  private changed() {
+    this.version++;
+    this.told.forEach((f) => f());
+  }
+
+  /** The shell as it stands on the machine: what ran before, or was run by the Assistant, shows too. */
+  async look(): Promise<void> {
+    if (this.closed.signal.aborted) this.closed = new AbortController();
+    const now = await this.machine.ask({ op: "jobs" }, this.closed.signal);
+    if (now.cwd) this.cwd = now.cwd;
+    let after = 0;
+    for (const j of now.jobs) {
+      const known = this.blocks.findIndex((b) => b.job === j.job && b.command === j.command);
+      if (known >= 0) {
+        after = known + 1;
+        const b = this.blocks[known]!;
+        if (going(b) && !this.following.has(b)) void this.follow(b);
+        continue;
+      }
+      if (this.starting) continue; // one of these is the command just given
+      const b: Block = { key: this.next++, job: j.job, command: j.command, screen: screenOf(j.text, j.columns, j.lines), at: j.size ?? 0, cut: j.cut, open: j.columns !== undefined, done: j.done };
+      b.screen.replies = "";
+      this.blocks.splice(after++, 0, b);
+      if (going(b)) {
+        if (b.open && !this.live) this.live = b;
+        void this.follow(b);
+      }
+    }
+    this.changed();
+  }
+
+  /** Stops looking; what runs goes on. */
+  close(): void {
+    this.closed.abort();
+    this.following.clear();
+  }
+
+  private starting = 0;
+  /** A command of the user's: after the one before it, unless that one was left running. */
+  run(command: string): Block {
+    const b: Block = { key: this.next++, job: null, command, screen: new Screen(this.size.columns, this.size.lines), at: 0, cut: false, open: true, done: null };
+    this.blocks.push(b);
+    this.line = this.line.then(() => this.start(b));
+    this.changed();
+    return b;
+  }
+
+  private async start(b: Block): Promise<void> {
+    if (b.problem !== undefined) return; // taken back while it waited
+    if (this.closed.signal.aborted) this.closed = new AbortController();
+    const { signal } = this.closed;
+    this.starting++;
+    try {
+      b.screen.resize(this.size.columns, this.size.lines);
+      const r = await this.machine.ask({ op: "run", command: b.command, wait: 1, limit: TERMINAL_LIMIT_S, tty: { ...this.size } }, signal);
+      b.job = r.job;
+      this.blocks = this.blocks.filter((o) => o === b || o.job !== b.job || o.command !== b.command);
+      this.take(b, r);
+    } catch (e) {
+      b.problem = said(e);
+    } finally {
+      this.starting--;
+    }
+    this.changed();
+    if (!going(b)) return;
+    this.live = b;
+    this.changed();
+    const left = new Promise<void>((free) => (this.freed = free));
+    await Promise.race([left, this.follow(b)]);
+    this.freed = null;
+  }
+
+  private take(b: Block, r: ShellOutput) {
+    b.screen.feed(r.text);
+    b.at = r.at;
+    b.done = r.done;
+    if (b.screen.replies) {
+      const back = b.screen.replies;
+      b.screen.replies = "";
+      if (!r.done) this.send(b, back);
+    }
+    if (r.done) {
+      if (r.cwd) this.cwd = r.cwd;
+      if (this.live === b) this.live = null;
+    }
+  }
+
+  private following = new Set<Block>();
+  private async follow(b: Block): Promise<void> {
+    if (this.following.has(b)) return;
+    this.following.add(b);
+    const { signal } = this.closed;
+    let missed = 0;
+    while (going(b) && !signal.aborted) {
+      try {
+        this.take(b, await this.machine.ask({ op: "poll", job: b.job!, at: b.at, wait: 25 }, signal));
+        missed = 0;
+      } catch (e) {
+        if (signal.aborted) return;
+        if (++missed > 4) {
+          b.problem = said(e);
+          if (this.live === b) this.live = null;
+        } else await new Promise((r) => setTimeout(r, missed * 800));
+      }
+      this.changed();
+    }
+    this.following.delete(b);
+  }
+
+  /** Typed to the program that is being typed to, exactly as given. */
+  type(text: string): void {
+    if (this.live) this.send(this.live, text);
+  }
+  /** Text put in at once: marked as pasted when the program asks for that. */
+  paste(text: string): void {
+    const t = text.replace(/\r?\n/g, "\r");
+    this.type(this.live?.screen.marksPaste ? `\u001b[200~${t}\u001b[201~` : t);
+  }
+
+  /** In order, whatever is typed while the last of it is still on its way going together. */
+  private send(b: Block, text: string): void {
+    const job = b.job;
+    if (!job || !text) return;
+    this.keys.set(job, (this.keys.get(job) ?? "") + text);
+    if (this.sending.has(job)) return;
+    this.sending.add(job);
+    void (async () => {
+      for (let t = this.keys.get(job); t; t = this.keys.get(job)) {
+        this.keys.delete(job);
+        await this.machine.ask({ op: "type", job, text: t }).catch(() => {});
+      }
+      this.sending.delete(job);
+    })();
+  }
+
+  /** The window is another size now: what runs in it is told, once it settles. */
+  resize(columns: number, lines: number): void {
+    if (columns === this.size.columns && lines === this.size.lines) return;
+    this.size = { columns, lines };
+    clearTimeout(this.settling);
+    this.settling = setTimeout(() => {
+      for (const b of this.blocks) {
+        if (!b.open || !going(b) || !b.job) continue;
+        b.screen.resize(columns, lines);
+        const { job } = b;
+        void this.machine.ask({ op: "type", job, text: `\u001b[8;${lines};${columns}t` }).catch(() => {});
+      }
+      this.changed();
+    }, 250);
+  }
+  private settling?: ReturnType<typeof setTimeout>;
+
+  /** The program goes on by itself, and the next line is a new command. */
+  leave(): void {
+    this.live = null;
+    this.freed?.();
+    this.changed();
+  }
+  /** Back to a program that was left running. */
+  returnTo(b: Block): void {
+    if (going(b) && b.open && b.job) this.live = b;
+    this.changed();
+  }
+
+  async stop(b: Block): Promise<void> {
+    if (!b.job) {
+      // Not started yet: it never is.
+      b.problem = "";
+      return this.changed();
+    }
+    await this.machine.ask({ op: "stop", job: b.job }).catch((e: unknown) => (b.problem = said(e)));
+    this.changed();
+  }
+
+  /** What ended is put away, as `clear` does. */
+  clear(): void {
+    this.blocks = this.blocks.filter(going);
+    this.cleared = true;
+    this.changed();
+  }
+  cleared = false;
+
+  /** The commands given here, the latest first, each once. */
+  history(): string[] {
+    return [...new Set(this.blocks.filter((b) => b.open).map((b) => b.command).reverse())];
+  }
+
+  /** Tab: the line with what could only follow filled in, and the choices when there are several. */
+  async complete(line: string): Promise<{ line: string; options: string[] }> {
+    const { word, options } = await this.machine.ask({ op: "complete", line });
+    return completed(line, word, options);
+  }
+}
+
+export function completed(line: string, word: string, options: string[]): { line: string; options: string[] } {
+  if (!options.length || !line.endsWith(word)) return { line, options: [] };
+  let same = options[0]!;
+  for (const o of options) while (!o.startsWith(same)) same = same.slice(0, -1);
+  const before = line.slice(0, line.length - word.length);
+  const one = options.length === 1;
+  return { line: before + (same.length >= word.length ? same : word) + (one && !same.endsWith("/") ? " " : ""), options: one ? [] : options };
+}
+
+const said = (e: unknown) => (e instanceof Error && e.message ? e.message : "The machine didn’t answer.");
+
+/** What a key press sends to a program in a terminal; null when it is only text (or the browser's own). */
+export function keyBytes(k: { key: string; ctrlKey?: boolean; altKey?: boolean; metaKey?: boolean; shiftKey?: boolean }, app = false): string | null {
+  if (k.metaKey) return null;
+  const arrow = ({ ArrowUp: "A", ArrowDown: "B", ArrowRight: "C", ArrowLeft: "D", Home: "H", End: "F" } as Record<string, string>)[k.key];
+  const held = 1 + (k.shiftKey ? 1 : 0) + (k.altKey ? 2 : 0) + (k.ctrlKey ? 4 : 0);
+  if (arrow) return held > 1 ? `\u001b[1;${held}${arrow}` : `\u001b${app ? "O" : "["}${arrow}`;
+  const plain = ({ Enter: "\r", Tab: k.shiftKey ? "\u001b[Z" : "\t", Escape: "\u001b", Backspace: "\u007f", Delete: "\u001b[3~", Insert: "\u001b[2~", PageUp: "\u001b[5~", PageDown: "\u001b[6~", F1: "\u001bOP", F2: "\u001bOQ", F3: "\u001bOR", F4: "\u001bOS", F5: "\u001b[15~", F6: "\u001b[17~", F7: "\u001b[18~", F8: "\u001b[19~", F9: "\u001b[20~", F10: "\u001b[21~", F11: "\u001b[23~", F12: "\u001b[24~" } as Record<string, string>)[k.key];
+  if (plain) return k.altKey ? `\u001b${plain}` : plain;
+  if (k.key.length !== 1) return null;
+  if (k.ctrlKey) {
+    const c = k.key.toUpperCase().charCodeAt(0);
+    return k.key === " " || k.key === "@" ? "\u0000" : c >= 64 && c < 96 ? String.fromCharCode(c & 31) : null;
+  }
+  return k.altKey ? `\u001b${k.key}` : null;
+}
+
+/** The program asks for something that shouldn't show while it is typed. */
+export const asksSecret = (b: Block | null) => !!b && /(?:pass(?:word|phrase|code)|token|secret|api key|pin)[^\n:?]*[:?]\s*$/i.test(b.screen.text().slice(-300));
+
+/** A folder as said in few words: the note's own, a folder in it, or its path. */
+export const placeName = (cwd: string) => cwd.replace(/^\/lab\/work\/[^/]+\/?/, "~/").replace(/^\/lab\/env\/[^/]+\/home/, "home").replace(/^~\/$/, "~");
+
+/** The command goes on in another line: an open quote, a line that ends in \ or |, a here-document without its end. */
+export function unfinished(command: string): boolean {
+  let quote = "";
+  let plain = "";
+  for (let i = 0; i < command.length; i++) {
+    const c = command[i]!;
+    if (c === "\\" && quote !== "'") {
+      if (i + 1 === command.length) return true;
+      i++;
+      plain += "x";
+    } else if (quote) {
+      if (c === quote) quote = "";
+    } else if (c === "'" || c === '"') quote = c;
+    else if (c === "#" && /(^|\s)$/.test(plain)) {
+      while (i + 1 < command.length && command[i + 1] !== "\n") i++;
+    } else plain += c;
+  }
+  const here = /<<-?\s*(['"]?)([A-Za-z_]\w*)\1/.exec(command);
+  if (here) return !new RegExp(`\\n\\s*${here[2]}\\s*$`).test(command) && !new RegExp(`\\n\\s*${here[2]}\\s*\\n`).test(command);
+  return !!quote || /(\||&&)\s*$/.test(plain);
+}

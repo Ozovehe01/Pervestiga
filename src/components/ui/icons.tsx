@@ -35,6 +35,7 @@ export const IconSearch = make(<><circle cx="8.75" cy="8.75" r="5" /><path d="m1
 export const IconFolder = make(<path d="M3.5 6.25A1.75 1.75 0 0 1 5.25 4.5h2.6l1.6 1.75h5.3a1.75 1.75 0 0 1 1.75 1.75v6.25A1.75 1.75 0 0 1 14.75 16H5.25A1.75 1.75 0 0 1 3.5 14.25Z" />);
 export const IconNote = make(<><path d="M6 3.5h6l3 3v9.25c0 .41-.34.75-.75.75h-8.5a.75.75 0 0 1-.75-.75V4.25c0-.41.34-.75.75-.75Z" /><path d="M11.75 3.5V7H15M7.75 10.5h4.5M7.75 13.25h3" /></>);
 export const IconCode = make(<path d="m7 6.5-3.5 3.5L7 13.5M13 6.5l3.5 3.5-3.5 3.5" />);
+export const IconTerminal = make(<path d="m4 5.5 4.5 4.5L4 14.5M10.5 15H16" />);
 export const IconPlay = make(<path d="M6.5 4.75v10.5L15 10Z" />);
 export const IconServer = make(<><rect x="3.5" y="4" width="13" height="5" rx="1.25" /><rect x="3.5" y="11" width="13" height="5" rx="1.25" /><path d="M6.5 6.5h.01M6.5 13.5h.01" /></>);
 export const IconStop = make(<rect x="5.5" y="5.5" width="9" height="9" rx="1.5" />);

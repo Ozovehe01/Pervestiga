@@ -222,7 +222,7 @@ describe("the server's side", () => {
   it("starts one when there is none, unless the hour's limit says no", async () => {
     const log: string[] = [];
     await askMachine(USER, ask({ op: "read", path: "x" }), deps({ find: none, start: async () => fake(log) })).catch((e: unknown) => expect(e).toBeInstanceOf(MachineSaid));
-    expect(log).toEqual(["put /opt/pv/pv_shell.sh", "put /opt/pv/pv_get.sh", "put /opt/pv/machine.py.part", "read"]);
+    expect(log).toEqual(["put /opt/pv/pv_shell.sh", "put /opt/pv/pv_complete.sh", "put /opt/pv/pv_get.sh", "put /opt/pv/machine.py.part", "read"]);
     const start = vi.fn();
     await expect(askMachine(USER, ask({ op: "run", command: "ls" }), deps({ find: none, start, allow: async () => new Response(null, { status: 429 }) }))).rejects.toBeInstanceOf(MachineRefused);
     expect(start).not.toHaveBeenCalled();

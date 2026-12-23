@@ -688,7 +688,7 @@ export function AssistantPanel({ noteId, memoryHref = null, open, onClose, lates
   return (
     <>
       {!open && working && (
-        <div className="fixed inset-x-3 bottom-[max(env(safe-area-inset-bottom),12px)] z-30 mx-auto flex max-w-xl items-center gap-3 rounded-xl border border-line bg-raise/95 py-1.5 pl-4 pr-1.5 shadow-float">
+        <div className="fixed inset-x-3 bottom-[calc(max(env(safe-area-inset-bottom),12px)+var(--dock,0px))] z-30 mx-auto flex max-w-xl items-center gap-3 rounded-xl border border-line bg-raise/95 py-1.5 pl-4 pr-1.5 shadow-float">
           <Arc className="size-3.5" />
           <button type="button" onClick={onOpen} className="min-w-0 flex-1 truncate text-left text-sm">
             <span>{working.state.status === "working" ? working.state.doing : ""}</span>

@@ -84,6 +84,22 @@ class Machine(unittest.TestCase):
         r = self.sh("sleep 3", wait=0)
         self.assertFalse(self.ask("type", job=r["job"], text="x")["ok"])
 
+    def test_tab_and_a_new_size(self):
+        self.sh("mkdir -p 'my data' src && touch src/main.py src/make.sh 'my data/a.csv'; alias zzgo=ls; zzfun() { :; }; ZZVAR=1")
+        tab = lambda line: self.ask("complete", line=line)
+        self.assertEqual((tab("cat src/ma")["word"], tab("cat src/ma")["options"]), ("src/ma", ["src/main.py", "src/make.sh"]))
+        self.assertEqual(tab("cd s")["options"], ["src/"])
+        self.assertEqual(tab("ls my")["options"], ["my\\ data/"])
+        self.assertEqual((tab("ls my\\ data/a")["word"], tab("ls my\\ data/a")["options"]), ("my\\ data/a", ["my\\ data/a.csv"]))
+        self.assertEqual(tab("cd src && zz")["options"], ["zzfun", "zzgo"])
+        self.assertEqual(tab("echo $ZZ")["options"], ["$ZZVAR"])
+        self.assertIn("checkout", tab("git ch")["options"])
+        self.assertEqual(self.sh("pwd; type zzgo")["done"]["exit"], 0)
+        r = self.sh("python3 -c 'import os,signal,time\nsignal.signal(signal.SIGWINCH, lambda *a: print(os.get_terminal_size(), flush=True))\ntime.sleep(3)'", tty={"columns": 80, "lines": 24}, wait=1)
+        self.ask("type", job=r["job"], text="\x1b[8;12;44t")
+        end = self.ask("poll", job=r["job"], at=0, wait=10)
+        self.assertIn("columns=44, lines=12", end["text"])
+
     def test_much_typed_at_once_arrives_whole(self):
         r = self.sh("python3 -c 'import sys,tty; tty.setraw(0); n=0\nwhile n<30000: n+=len(sys.stdin.buffer.read1(999))\nprint(n)'", tty={"columns": 80, "lines": 24}, wait=1)
         self.ask("type", job=r["job"], text="x" * 30000)

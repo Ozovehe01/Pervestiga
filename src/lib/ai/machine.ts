@@ -20,10 +20,12 @@ const mark = z.string().regex(/^[0-9a-f]{40}$/);
 const tty = z.object({ columns: z.number().int().min(20).max(400), lines: z.number().int().min(5).max(200) });
 export const machineAsk = z.discriminatedUnion("op", [
   z.object({ op: z.literal("run"), command: z.string().trim().min(1, "Give a command to run").max(60_000), wait, limit: z.number().int().min(1).max(TERMINAL_LIMIT_S).default(MACHINE_COMMAND_S.default), mark: mark.optional(), tty: tty.optional() }),
-  // What is typed to a command in a terminal: Enter is \r, Ctrl+C is \u0003.
+  // What is typed to a command in a terminal: Enter is \r, Ctrl+C is \u0003; ESC[8;lines;columns t alone is its new size.
   z.object({ op: z.literal("type"), job, text: z.string().min(1).max(60_000) }),
   z.object({ op: z.literal("poll"), job, at: z.number().int().min(0).default(0), wait, mark: mark.optional() }),
   z.object({ op: z.literal("stop"), job }),
+  // Tab: what the line being typed could go on with.
+  z.object({ op: z.literal("complete"), line: z.string().max(4_000) }),
   z.object({ op: z.literal("jobs") }),
   z.object({ op: z.literal("read"), path, line: z.number().int().min(1).optional() }),
   z.object({ op: z.literal("write"), path, text }),
@@ -55,6 +57,8 @@ export interface MachineAnswers {
   run: ShellOutput;
   poll: ShellOutput;
   type: Record<string, never>;
+  /** The word being typed, and every whole word it could be. */
+  complete: { word: string; options: string[] };
   stop: ShellOutput;
   /** The terminal as it stands. Asking never starts the machine or keeps it awake; `asleep` when there is none. */
   jobs: { jobs: TerminalJob[]; cwd: string; asleep?: boolean };
