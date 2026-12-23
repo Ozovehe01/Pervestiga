@@ -50,6 +50,50 @@ class Machine(unittest.TestCase):
         self.sh("rm -rf 'a b'; mkdir gone; cd gone; rmdir ../gone")
         self.assertEqual(self.sh("pwd")["done"]["exit"], 0)
 
+    def test_functions_aliases_and_an_environment_carry_over(self):
+        self.sh("python3 -m venv --without-pip env && . env/bin/activate; alias hi='echo hi there'; twice() { echo $1 $1; }; plain='a\nb'")
+        self.assertEqual(self.sh('command -v python3; hi; twice x; echo "$plain"')["text"], f"{self.work}/env/bin/python3\nhi there\nx x\na\nb\n")
+        self.sh("deactivate")
+        self.assertNotIn(self.work, self.sh("command -v python3")["text"])
+
+    def test_the_users_keys_are_never_written_down(self):
+        self.env.update(HF_TOKEN="hf_zz", MY_KEY="s3cret", PV_PRIVATE="HF_TOKEN MY_KEY")
+        self.sh("export KEPT=yes")
+        with open(os.path.join(self.d, "machine", "note-1", "env")) as f:
+            kept = f.read()
+        self.assertIn("KEPT", kept)
+        self.assertNotIn("hf_zz", kept)
+        self.assertNotIn("s3cret", kept)
+
+    def test_a_terminal_to_type_in(self):
+        tty = {"columns": 61, "lines": 17}
+        r = self.sh("python3 -c 'import os,sys; print(sys.stdin.isatty(), os.get_terminal_size()); print(\"hello\", input(\"name? \"))'; cd /tmp; exit 3", tty=tty, wait=2)
+        self.assertIsNone(r["done"])
+        self.assertTrue(self.ask("type", job=r["job"], text="Ad\u00e9\r")["ok"])
+        e = self.ask("poll", job=r["job"], at=0, wait=10)
+        while not e["done"]:
+            e = self.ask("poll", job=r["job"], at=0, wait=10)
+        self.assertIn("True os.terminal_size(columns=61, lines=17)", e["text"])
+        self.assertIn("hello Ad\u00e9", e["text"])
+        self.assertEqual((e["done"]["exit"], e["cwd"]), (3, "/tmp"))
+        self.assertEqual(self.ask("jobs")["jobs"][-1]["columns"], 61)
+        # Ctrl+C, as in any terminal; and one without a terminal can't be typed to.
+        r = self.sh("sleep 50", tty=tty, wait=1)
+        self.ask("type", job=r["job"], text="\u0003")
+        self.assertEqual(self.ask("poll", job=r["job"], wait=10)["done"]["exit"], 130)
+        r = self.sh("sleep 3", wait=0)
+        self.assertFalse(self.ask("type", job=r["job"], text="x")["ok"])
+
+    def test_much_typed_at_once_arrives_whole(self):
+        r = self.sh("python3 -c 'import sys,tty; tty.setraw(0); n=0\nwhile n<30000: n+=len(sys.stdin.buffer.read1(999))\nprint(n)'", tty={"columns": 80, "lines": 24}, wait=1)
+        self.ask("type", job=r["job"], text="x" * 30000)
+        self.assertIn("30000", self.ask("poll", job=r["job"], at=0, wait=10)["text"])
+
+    def test_what_is_installed_lasts(self):
+        self.env["PV_ENVS"] = os.path.join(self.d, "envs")
+        at = os.path.join(self.d, "envs", "note-1")
+        self.assertEqual(self.sh("command -v pip python3; echo ~; pip --version >/dev/null && python3 -c 'import sys; print(sys.prefix)'")["text"], f"{at}/py/bin/pip\n{at}/py/bin/python3\n{at}/home\n{at}/py\n")
+
     def test_the_first_command_starts_in_the_workspace(self):
         self.assertEqual(self.sh("pwd")["text"], self.work + "\n")
 

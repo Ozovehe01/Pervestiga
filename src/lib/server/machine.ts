@@ -13,12 +13,14 @@ import { findMachine, startMachine, type CloudMachine } from "./sandbox";
 
 const PROGRAM = "/opt/pv/machine.py";
 /** What the program is told: where the storage is. */
-const MACHINE_ENV = { PV_LAB: LAB_DIR, PV_WORK: `${LAB_DIR}/work`, PV_KEPT: `${LAB_DIR}/.kept`, PV_VOLUME: LAB_DIR, PV_GITCONFIG: "/etc/gitconfig" };
-let source: string | undefined;
-const program = () => (source ??= readFileSync(join(process.cwd(), "src/lib/server/pv_machine.py"), "utf8"));
+const MACHINE_ENV = { PV_LAB: LAB_DIR, PV_WORK: `${LAB_DIR}/work`, PV_KEPT: `${LAB_DIR}/.kept`, PV_VOLUME: LAB_DIR, PV_ENVS: `${LAB_DIR}/env`, PV_GITCONFIG: "/etc/gitconfig" };
+/** The program last: what waits for it finds the rest there. */
+const PARTS = [["/opt/pv/pv_shell.sh", "pv_shell.sh"], ["/opt/pv/pv_get.sh", "pv_get.sh"], [PROGRAM, "pv_machine.py"]] as const;
+let sources: string[] | undefined;
+const parts = () => (sources ??= PARTS.map(([, file]) => readFileSync(join(process.cwd(), "src/lib/server", file), "utf8")));
 
 /** The machine's name: the user's, and the program's version, so a deploy's change starts a new one. */
-export const machineName = (userId: string) => `machine-${userId}-${createHash("sha256").update(program()).digest("hex").slice(0, 8)}`;
+export const machineName = (userId: string) => `machine-${userId}-${createHash("sha256").update(parts().join("\0")).digest("hex").slice(0, 8)}`;
 
 /** Words for the person, from the machine (a missing file, text that isn't there). */
 export class MachineSaid extends Error {}
@@ -57,8 +59,8 @@ async function theMachine(userId: string, { find = findMachine, start = startMac
     return other;
   }
   try {
-    // Moved into place whole: `serve` starts as soon as the file is there.
-    await made.put(`${PROGRAM}.part`, program());
+    // Moved into place whole: `serve` starts as soon as the program is there.
+    await Promise.all(PARTS.map(([to], i) => made.put(to === PROGRAM ? `${to}.part` : to, parts()[i]!)));
     await made.exec(["mv", `${PROGRAM}.part`, PROGRAM]);
     return made;
   } catch (e) {
@@ -66,6 +68,9 @@ async function theMachine(userId: string, { find = findMachine, start = startMac
     throw e;
   }
 }
+
+/** The user's own keys, with their names said, so the shell never writes them down (pv_shell.sh). */
+const hidden = (env: Record<string, string>) => ({ ...env, PV_PRIVATE: Object.keys(env).join(" ") });
 
 /** One question to the program inside, answered by its one line. */
 async function askIn(m: CloudMachine, body: unknown, env: Record<string, string>): Promise<Record<string, unknown>> {
@@ -86,7 +91,7 @@ export async function askMachine(userId: string, { note, fresh, ...ask }: z.outp
   const m = await theMachine(userId, deps);
   // What cells wrote since shows after the storage is read again, which it can't be while a file in it is open.
   if ((fresh || ask.op === "mark") && (await askIn(m, { op: "settle", space: note }, {})).free) await m.readAgain().catch((e: unknown) => console.warn("machine: storage not read again", e));
-  const { ok, said, ...answer } = await askIn(m, { ...ask, space: note, ...(ask.op === "run" ? { git: await deps.git?.() } : {}) }, ask.op === "run" ? await deps.env() : {});
+  const { ok, said, ...answer } = await askIn(m, { ...ask, space: note, ...(ask.op === "run" ? { git: await deps.git?.() } : {}) }, ask.op === "run" ? hidden(await deps.env()) : {});
   if (!ok) throw new MachineSaid(typeof said === "string" ? said : "The machine couldn't do that.");
   return answer;
 }

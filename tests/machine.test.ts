@@ -6,6 +6,7 @@ import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { agentRequest, agentRules, hasChanges, keptChanges, makeCall, rulesFor, toolsFor, undoAgent, undoFromKept, readNativeReply, type AgentNote, type AgentUndo } from "@/lib/ai/agent";
+import { typed } from "@/lib/ai/agent-machine";
 import { actionDetail, agentChanges } from "@/lib/ai/assistant";
 import { machineOver, machineRequest, middleCut, plainOutput, type Machine } from "@/lib/ai/machine";
 import type { CloudMachine } from "@/lib/server/sandbox";
@@ -49,7 +50,9 @@ describe("what the agent is offered", () => {
     expect(names({})).not.toContain("shell");
     expect(names({ machine: true })).toEqual(expect.arrayContaining(["shell", "shell_more", "shell_stop", "read_file", "write_file", "edit_file"]));
     expect(names({ machine: true })).not.toContain("try_code");
-    const both = names({ machine: true, phone: { folders: [] } });
+    expect(names({ machine: true })).not.toContain("shell_type");
+    expect(names({ machine: true, typing: true })).toContain("shell_type");
+    const both = names({ machine: true, typing: true, phone: { folders: [] } });
     expect(new Set(both).size).toBe(both.length);
     expect(both).toContain("connect_folder");
   });
@@ -146,6 +149,23 @@ describe("the agent at work", () => {
     expect(b.result).not.toContain("up\n");
   }, 30_000);
 
+  it("a program that asks is answered: it opens in a terminal, and the agent types to it", async () => {
+    const note = noteWith(machine());
+    const u = undo();
+    const opened = await makeCall({ tool: "shell", command: `python3 -c "n=input('name? '); print('\\033[1mhello\\033[0m', n); input('more? ')"`, about: "Asking", interactive: true }, note, u, signal());
+    expect(opened.result).toMatch(/^Open in a terminal as job \d+/);
+    expect(opened.result).toMatch(/name\?$/);
+    const job = /job (\d+)/.exec(opened.result)![1]!;
+    const next = await makeCall({ tool: "shell_type", job, text: "Ada", keys: ["enter"] }, note, u, signal());
+    expect(next.result).toContain("name? Ada\nhello Ada\nmore?");
+    const end = await makeCall({ tool: "shell_type", job, text: "", keys: ["ctrl-c"] }, note, u, signal());
+    expect(end.result).toMatch(/^Exit code 130 after/);
+  }, 30_000);
+  it("keys are sent as a terminal sends them", () => {
+    expect(typed("a\nb", ["enter", "Ctrl+C", "up", "tab", "x"])).toBe("a\rb\r\u0003\u001b[A\tx");
+    expect(typed("", ["down", "Esc"], true)).toBe("\u001bOB\u001b");
+  });
+
   it("Stop stops the command too", async () => {
     const m = machine();
     const c = new AbortController();
@@ -202,7 +222,7 @@ describe("the server's side", () => {
   it("starts one when there is none, unless the hour's limit says no", async () => {
     const log: string[] = [];
     await askMachine(USER, ask({ op: "read", path: "x" }), deps({ find: none, start: async () => fake(log) })).catch((e: unknown) => expect(e).toBeInstanceOf(MachineSaid));
-    expect(log).toEqual(["put /opt/pv/machine.py.part", "read"]);
+    expect(log).toEqual(["put /opt/pv/pv_shell.sh", "put /opt/pv/pv_get.sh", "put /opt/pv/machine.py.part", "read"]);
     const start = vi.fn();
     await expect(askMachine(USER, ask({ op: "run", command: "ls" }), deps({ find: none, start, allow: async () => new Response(null, { status: 429 }) }))).rejects.toBeInstanceOf(MachineRefused);
     expect(start).not.toHaveBeenCalled();

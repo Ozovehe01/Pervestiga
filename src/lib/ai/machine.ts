@@ -6,6 +6,8 @@ import { z } from "zod";
 
 /** Longest a request waits for more output before answering with what there is. */
 export const MACHINE_WAIT_S = 45;
+/** Longest wait for a command in the user's own terminal: it is theirs, and goes on until it ends or they stop it. */
+export const TERMINAL_LIMIT_S = 24 * 3600;
 /** A command's own time limit unless it asks for longer; the machine ends it then. */
 export const MACHINE_COMMAND_S = { default: 30 * 60, max: 4 * 3600 } as const;
 
@@ -14,8 +16,12 @@ const wait = z.number().min(0).max(MACHINE_WAIT_S).default(20);
 const path = z.string().trim().min(1).max(1_000);
 const text = z.string().max(400_000);
 const mark = z.string().regex(/^[0-9a-f]{40}$/);
+/** The terminal a command runs in, for a person (or the agent) to type in. */
+const tty = z.object({ columns: z.number().int().min(20).max(400), lines: z.number().int().min(5).max(200) });
 export const machineAsk = z.discriminatedUnion("op", [
-  z.object({ op: z.literal("run"), command: z.string().trim().min(1, "Give a command to run").max(60_000), wait, limit: z.number().int().min(1).max(MACHINE_COMMAND_S.max).default(MACHINE_COMMAND_S.default), mark: mark.optional() }),
+  z.object({ op: z.literal("run"), command: z.string().trim().min(1, "Give a command to run").max(60_000), wait, limit: z.number().int().min(1).max(TERMINAL_LIMIT_S).default(MACHINE_COMMAND_S.default), mark: mark.optional(), tty: tty.optional() }),
+  // What is typed to a command in a terminal: Enter is \r, Ctrl+C is \u0003.
+  z.object({ op: z.literal("type"), job, text: z.string().min(1).max(60_000) }),
   z.object({ op: z.literal("poll"), job, at: z.number().int().min(0).default(0), wait, mark: mark.optional() }),
   z.object({ op: z.literal("stop"), job }),
   z.object({ op: z.literal("jobs") }),
@@ -44,10 +50,11 @@ export interface ShellOutput {
 }
 export interface MachineFileChange { path: string; kind: "added" | "changed" | "deleted" }
 /** One command in the terminal, the user's or the agent's: the end of what it printed, and how it ended. */
-export interface TerminalJob { job: string; command: string; text: string; cut: boolean; done: ShellOutput["done"] }
+export interface TerminalJob { job: string; command: string; text: string; cut: boolean; done: ShellOutput["done"]; /** All it has printed, in bytes. */ size?: number; /** Its terminal, when it runs in one. */ columns?: number; lines?: number }
 export interface MachineAnswers {
   run: ShellOutput;
   poll: ShellOutput;
+  type: Record<string, never>;
   stop: ShellOutput;
   /** The terminal as it stands. Asking never starts the machine or keeps it awake; `asleep` when there is none. */
   jobs: { jobs: TerminalJob[]; cwd: string; asleep?: boolean };

@@ -5,8 +5,9 @@ lib/server/machine.ts starts a Modal machine with `serve` as its command and ask
 terminal are the same one: its folder and exported variables carry over from command to command, jobs go
 on after the request that started them, and their output is read as it grows.
 
-    run    {command, wait, limit, mark} start a command; its first output within `wait` seconds, and once it
-                                        is over the files changed since `mark`
+    run    {command, wait, limit, mark, tty} start a command; its first output within `wait` seconds, and once
+                                        it is over the files changed since `mark`. tty {columns, lines}: in a terminal
+    type   {job, text}                  keys for a command in a terminal, as a keyboard sends them
     poll   {job, at, wait}              more of a job's output, from byte `at`
     jobs   {}                           the last commands and how each stands (doesn't keep it awake)
     stop   {job}                        end a job and everything it started
@@ -17,11 +18,17 @@ on after the request that started them, and their output is read as it grows.
     settle {}                           save now; whether the storage may be read again
 Each request names its `space`: the note.
 """
+import errno
+import fcntl
 import json
 import os
+import pty
+import select
 import signal
+import struct
 import subprocess
 import sys
+import termios
 import time
 
 # One machine per user; each note has a folder, a shell and jobs of its own in it (enter).
@@ -43,16 +50,13 @@ KEPT_JOBS = 200
 TAIL = 12_000
 LEFT_OUT = [".git/", "node_modules/", ".venv/", "venv/", "__pycache__/", ".cache/", ".next/", ".ipynb_checkpoints/", "target/", "*.pyc"]
 
-# $1: the command. The folder and the exported variables of the last command come first and are kept at the end.
-SHELL = r"""
-at="$(cat "$PV_HOME/cwd" 2>/dev/null)"
-# An empty name would leave it where it is, which must never be anywhere but the workspace.
-{ [ -n "$at" ] && cd "$at" 2>/dev/null; } || cd "$PV_WORKDIR" || exit 1
-unset at
-[ -f "$PV_HOME/env" ] && . "$PV_HOME/env"
-trap 'c=$?; pwd > "$PV_HOME/cwd.new" && mv "$PV_HOME/cwd.new" "$PV_HOME/cwd"; export -p | grep -vE "^declare -x (PWD|OLDPWD|SHLVL|_|PV_[A-Z_]*|HF_TOKEN)(=|$)" > "$PV_HOME/env.new" && mv "$PV_HOME/env.new" "$PV_HOME/env"; exit $c' EXIT
-eval "$1"
-"""
+# Next to this program (lib/server/machine.ts puts them there): the lasting shell, and the commands that install themselves.
+HERE = os.path.dirname(os.path.abspath(__file__))
+SHELL = os.path.join(HERE, "pv_shell.sh")
+GET = os.path.join(HERE, "pv_get.sh")
+TOOLS = os.path.join(ROOT, "tools")
+# What is installed for a note stays in the user's storage: pip's and npm's packages, and the home folder's settings and sign-ins.
+ENVS = os.environ.get("PV_ENVS", "")
 
 
 class Said(Exception):
@@ -129,17 +133,76 @@ def running():
     return out
 
 
-def supervise(d, command, limit):
+def lasting():
+    """The note's own Python environment, npm folder and home in the user's storage, made the first time."""
+    if not ENVS:
+        return {}
+    at = os.path.join(os.path.abspath(ENVS), os.path.basename(WORK))
+    py, home = os.path.join(at, "py"), os.path.join(at, "home")
+    os.makedirs(home, exist_ok=True)
+    pip = os.path.join(py, "bin", "pip")
+    if not os.path.exists(pip):
+        # On top of the machine's own packages; without a pip of its own, which would be a second copy.
+        subprocess.run([sys.executable, "-m", "venv", "--system-site-packages", "--without-pip", py], capture_output=True, timeout=120, check=False)
+        for name in ("pip3", "pip") if os.path.isdir(os.path.dirname(pip)) else ():
+            put(os.path.join(py, "bin", name), f'#!/bin/sh\nexec "{py}/bin/python3" -m pip "$@"\n')
+            os.chmod(os.path.join(py, "bin", name), 0o755)
+    return {"HOME": home, "VIRTUAL_ENV": py, "NPM_CONFIG_PREFIX": os.path.join(at, "npm"), "XDG_CACHE_HOME": "/tmp/cache", "PIP_CACHE_DIR": "/tmp/cache/pip", "NPM_CONFIG_CACHE": "/tmp/cache/npm",
+            "PATH": ":".join([os.path.join(py, "bin"), os.path.join(at, "npm", "bin"), os.path.join(home, ".local", "bin"), os.environ.get("PATH", os.defpath)])}
+
+
+def surroundings(d, tty):
+    env = {**os.environ, **lasting(), "PV_HOME": HOME, "PV_RUN": d, "PV_WORKDIR": WORK, "TERM": "xterm-256color", "PAGER": "cat", "GIT_PAGER": "cat", "PYTHONUNBUFFERED": "1",
+           # A file changed and run again within a second would run its old compiled copy (same time, same size).
+           "PYTHONDONTWRITEBYTECODE": "1", "PIP_DISABLE_PIP_VERSION_CHECK": "1", "PIP_ROOT_USER_ACTION": "ignore", "PIP_BREAK_SYSTEM_PACKAGES": "1", "DEBIAN_FRONTEND": "noninteractive"}
+    env.update({"GIT_TERMINAL_PROMPT": "1", "COLORTERM": "truecolor"} if tty else {"GIT_TERMINAL_PROMPT": "0", "CI": "1"})
+    if tty:
+        env.pop("CI", None)
+    if os.path.isdir(TOOLS):
+        env["PATH"] = env.get("PATH", os.defpath) + ":" + TOOLS
+    return env
+
+
+def supervise(d, limit, tty=None):
     """Runs one command to its end, in a process of its own: its output to a file, its end to another."""
     out = open(os.path.join(d, "out"), "ab", buffering=0)
-    env = {**os.environ, "PV_HOME": HOME, "PV_WORKDIR": WORK, "TERM": "xterm-256color", "PAGER": "cat", "GIT_PAGER": "cat", "GIT_TERMINAL_PROMPT": "0", "PYTHONUNBUFFERED": "1", "CI": "1"}
-    # A file changed and run again within a second would run its old compiled copy (same time, same size).
-    env["PYTHONDONTWRITEBYTECODE"] = "1"
-    p = subprocess.Popen(["bash", "-c", SHELL, "bash", command], stdin=subprocess.DEVNULL, stdout=out, stderr=out, env=env, cwd=WORK, start_new_session=True)
+    keys = screen = None
+    if tty:
+        screen, inner = pty.openpty()
+        fcntl.ioctl(inner, termios.TIOCSWINSZ, struct.pack("HHHH", tty["lines"], tty["columns"], 0, 0))
+        keys = os.open(os.path.join(d, "keys"), os.O_RDWR | os.O_NONBLOCK)
+        p = subprocess.Popen(["bash", SHELL], env=surroundings(d, tty), cwd=WORK, preexec_fn=lambda: os.login_tty(inner), pass_fds=(inner,))
+        os.close(inner)
+    else:
+        p = subprocess.Popen(["bash", SHELL], stdin=subprocess.DEVNULL, stdout=out, stderr=out, env=surroundings(d, tty), cwd=WORK, start_new_session=True)
     put(os.path.join(d, "pid"), str(p.pid))
-    began, why = time.time(), ""
+    began, why, typed = time.time(), "", b""
+
+    def listen(wait):
+        """What the terminal shows goes to the file, and what is typed to the terminal. False: nothing more."""
+        nonlocal typed
+        ready, room, _ = select.select([screen, keys], [screen] if typed else [], [], wait)
+        if keys in ready:
+            typed += os.read(keys, 65536)
+        if typed and screen in room:
+            typed = typed[os.write(screen, typed[:512]):]
+        if screen in ready:
+            try:
+                raw = os.read(screen, 65536)
+            except OSError as e:
+                if e.errno == errno.EIO:
+                    return False
+                raise
+            out.write(raw)
+            return bool(raw)
+        return bool(ready or room)
+
     while p.poll() is None:
-        time.sleep(0.05 if time.time() - began < 5 else 0.5)
+        if tty:
+            if not listen(0.25):
+                time.sleep(0.02)
+        else:
+            time.sleep(0.05 if time.time() - began < 5 else 0.5)
         if limit and time.time() - began > limit:
             why = "limit"
         elif os.path.exists(os.path.join(d, "stop")):
@@ -149,9 +212,11 @@ def supervise(d, command, limit):
         if why:
             end_group(p)
             break
+    while tty and listen(0):
+        pass
     share()
     # What a finished command left running in the background goes on (a server it started, say).
-    put(os.path.join(d, "end"), json.dumps({"exit": None if why else p.returncode, "why": why, "seconds": round(time.time() - began, 2)}))
+    put(os.path.join(d, "end"), json.dumps({"exit": None if why else p.returncode if p.returncode >= 0 else 128 - p.returncode, "why": why, "seconds": round(time.time() - began, 2)}))
 
 
 def end_group(p):
@@ -170,7 +235,7 @@ def end_group(p):
             time.sleep(0.05)
 
 
-def run(command, wait=20, limit=0, mark=None, git=None, **_):
+def run(command, wait=20, limit=0, mark=None, git=None, tty=None, **_):
     if not isinstance(command, str) or not command.strip():
         raise Said("Give a command to run.")
     if GITCONFIG and isinstance(git, str):
@@ -190,13 +255,16 @@ def run(command, wait=20, limit=0, mark=None, git=None, **_):
             job = str(int(job) + 1)
     open(os.path.join(d, "out"), "w").close()
     put(os.path.join(d, "command"), command)
+    if tty:
+        put(os.path.join(d, "size"), f"cols {tty['columns']} rows {tty['lines']}")
+        os.mkfifo(os.path.join(d, "keys"))
     if os.fork() == 0:
         try:
             os.setsid()
             null = os.open(os.devnull, os.O_RDWR)
             for fd in (0, 1, 2):
                 os.dup2(null, fd)
-            supervise(d, command, float(limit or 0))
+            supervise(d, float(limit or 0), tty)
         except BaseException as e:  # noqa: BLE001 - the job must always end
             put(os.path.join(d, "end"), json.dumps({"exit": None, "why": f"error: {e}", "seconds": 0}))
         finally:
@@ -208,14 +276,21 @@ def poll(job, at=0, wait=20, mark=None, **_):
     d = job_dir(job)
     until = time.time() + min(max(float(wait or 0), 0), 50)
     at = max(int(at or 0), 0)
+    began = grew = time.time()
+    had, typed_to = -1, os.path.exists(os.path.join(d, "keys"))
     while True:
         alive()
         end = text_of(os.path.join(d, "end"))
         size = os.path.getsize(os.path.join(d, "out"))
-        # A quick command answers whole; a long one as soon as it has said something new.
-        if end or size - at >= CHUNK or time.time() >= until or (size > at and time.time() > until - float(wait or 0) + 1.5):
+        now = time.time()
+        if size != had:
+            had, grew = size, now
+        # A quick command answers whole; a long one as soon as it has said something new, and paused.
+        # In a terminal someone is watching: at once.
+        news = size > at and (now - grew > 0.03 if typed_to else now - began > 1.5 and (now - grew > 0.15 or now - began > 3))
+        if end or size - at >= CHUNK or now >= until or news:
             break
-        time.sleep(0.05)
+        time.sleep(0.02 if typed_to else 0.05)
     with open(os.path.join(d, "out"), "rb") as f:
         f.seek(at)
         raw = f.read(CHUNK)
@@ -235,6 +310,21 @@ def poll(job, at=0, wait=20, mark=None, **_):
         except Said:
             pass
     return answer
+
+
+def type_in(job, text="", **_):
+    d = job_dir(job)
+    keys = os.path.join(d, "keys")
+    if not os.path.exists(keys):
+        raise Said("That command can't be typed to.")
+    if not os.path.exists(os.path.join(d, "end")):
+        # Opened both ways, so it never waits for a reader that is only starting.
+        fd = os.open(keys, os.O_RDWR)
+        try:
+            os.write(fd, str(text).encode())
+        finally:
+            os.close(fd)
+    return {}
 
 
 def stop(job, **_):
@@ -260,8 +350,14 @@ def jobs(**_):
                 raw = f.read().decode("utf-8", "replace").lstrip("\ufffd")
         except OSError:
             continue
-        out.append({"job": str(j), "command": text_of(os.path.join(d, "command"))[:4000], "text": raw, "cut": size > TAIL, "done": json.loads(end) if end else None})
+        out.append({"job": str(j), "command": text_of(os.path.join(d, "command"))[:4000], "text": raw, "cut": size > TAIL, "done": json.loads(end) if end else None, "size": size, **columns(d)})
     return {"jobs": out, "cwd": text_of(os.path.join(HOME, "cwd"), WORK).strip()}
+
+
+def columns(d):
+    """How wide its terminal is, for a command in one."""
+    words = text_of(os.path.join(d, "size")).split()
+    return {"columns": int(words[1]), "lines": int(words[3])} if len(words) == 4 else {}
 
 
 def forget():
@@ -449,7 +545,7 @@ def settle(**_):
     return {"free": not busy()}
 
 
-ASK = {"settle": settle, "run": run, "poll": poll, "stop": stop, "jobs": jobs, "read": read, "write": write, "edit": edit, "mark": mark, "diff": diff, "undo": undo}
+ASK = {"settle": settle, "run": run, "poll": poll, "type": type_in, "stop": stop, "jobs": jobs, "read": read, "write": write, "edit": edit, "mark": mark, "diff": diff, "undo": undo}
 
 
 def ask(request):
@@ -472,6 +568,8 @@ def serve():
     """The machine's own command: it ends (and stops costing) when nothing runs and nobody has asked for a while."""
     os.makedirs(WORKS, exist_ok=True)
     alive()
+    if os.path.exists(GET):
+        subprocess.run(["bash", GET, "--setup", TOOLS], check=False)
     while True:
         if busy():
             alive()
