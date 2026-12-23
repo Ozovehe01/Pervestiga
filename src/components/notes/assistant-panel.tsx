@@ -722,7 +722,7 @@ export function AssistantPanel({ noteId, memoryHref = null, open, onClose, lates
             {...sheet.drag}
             className="flex h-6 w-full shrink-0 touch-none items-center justify-center rounded-t-3xl outline-none focus-visible:ring-2 focus-visible:ring-fg/40 sm:hidden"
           >
-            <span aria-hidden className="h-1 w-10 bg-line" />
+            <span aria-hidden className="h-1 w-10 bg-muted" />
           </button>
           <header {...sheet.drag} className="flex min-h-12 shrink-0 touch-none items-center gap-1 px-4 sm:min-h-14 sm:touch-auto">
             <h2 id="assistant-title" className="min-w-0 flex-1 text-[15px] font-medium">

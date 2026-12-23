@@ -131,14 +131,17 @@ export function TerminalDock({ under, noteId, working, given, onTaken, onClose }
       className={cn("terminal-dock fixed inset-x-0 z-[35] flex flex-col border-t border-line bg-shell font-mono text-[13px] leading-[1.5] [font-variant-ligatures:none] lg:left-64", !size.dragging && "transition-[height] duration-200 ease-out motion-reduce:transition-none")}
     >
       <span ref={letter} aria-hidden className="pointer-events-none invisible absolute whitespace-pre">MMMMMMMMMMMMMMMMMMMM</span>
+      {/* Drag it up or down; a tap goes to full height and back. */}
       <button
         type="button"
-        aria-label="Terminal height: drag, or use the up and down arrows"
+        aria-label="Terminal height: drag, tap for full height, or use the up and down arrows"
+        title="Drag, or click for full height"
         {...size.drag}
+        onClick={size.tap}
         onKeyDown={(e) => (e.key === "ArrowUp" ? (e.preventDefault(), size.by(0.08)) : e.key === "ArrowDown" ? (e.preventDefault(), size.by(-0.08)) : undefined)}
-        className="group absolute inset-x-0 -top-2 z-10 flex h-4 cursor-row-resize touch-none items-center justify-center outline-none"
+        className="group -mb-1 flex h-6 w-full shrink-0 cursor-row-resize touch-none items-center justify-center outline-none"
       >
-        <span aria-hidden className="h-0.5 w-full bg-transparent transition-colors group-hover:bg-faint group-focus-visible:bg-fg" />
+        <span aria-hidden className="h-1 w-10 bg-muted transition-colors group-hover:bg-fg group-focus-visible:bg-fg" />
       </button>
       <header {...size.drag} className="flex min-h-11 shrink-0 touch-none select-none items-center gap-1 pl-4 pr-1 font-sans sm:pl-5">
         <div className="flex min-w-0 flex-1 items-center">
@@ -172,7 +175,7 @@ export function TerminalDock({ under, noteId, working, given, onTaken, onClose }
         onClick={(e) => !(e.target as HTMLElement).closest("a,button") && !window.getSelection()?.toString() && field.current?.focus({ preventScroll: true })}
         className={cn("min-h-0 flex-1 cursor-text overflow-x-hidden px-4 sm:px-5", whole ? "overflow-y-hidden" : "overflow-y-auto pb-2 [overscroll-behavior:contain]")}
       >
-        {!whole && ready && !blocks.length && !problem && <p className="py-1 font-sans text-muted">A Linux computer for this note. What you install stays, and the Assistant uses the same one.</p>}
+        {!whole && ready && !blocks.length && !problem && <p className="py-1 font-sans text-muted">A Linux computer for this note. What you install stays, and the Assistant uses the same one. For more room, drag or tap the bar at the top.</p>}
         {!whole && !ready && <Arc className="my-1 size-4" />}
         {blocks.map((b) =>
           whole ? <Lines key={`${t.tab} ${b.key}`} lines={b.screen.show(true)} /> : <Ran key={`${t.tab} ${b.key}`} t={t} block={b} live={b === live} state={`${b.at} ${b.job} ${b.problem} ${b.done?.exit} ${b.done?.why} ${b.screen.columns} ${b === live}`} onAgain={() => (t.run(b.command), void (up.current = false))} />,
@@ -618,6 +621,7 @@ function useHeight(onClose: () => void, whole: boolean) {
   const [dragging, setDragging] = useState(false);
   const start = useRef<{ y: number; h: number; moved: boolean } | null>(null);
   const before = useRef(0.45);
+  const dragged = useRef(false); // the click that ends a drag isn't a tap
   const keep = (h: number) => {
     setHeight(h);
     safely(() => localStorage.setItem(HEIGHT_KEY, String(h)));
@@ -627,6 +631,7 @@ function useHeight(onClose: () => void, whole: boolean) {
     start.current = null;
     setDragging(false);
     if (!s?.moved) return;
+    dragged.current = true;
     const h = s.h - (e.clientY - s.y) / window.innerHeight;
     if (h < 0.12) {
       setHeight(s.h);
@@ -636,6 +641,7 @@ function useHeight(onClose: () => void, whole: boolean) {
   const drag = {
     onPointerDown: (e: React.PointerEvent<HTMLElement>) => {
       if ((e.target as HTMLElement).closest("button") && e.currentTarget.tagName !== "BUTTON") return;
+      dragged.current = false;
       start.current = { y: e.clientY, h: height, moved: false };
       e.currentTarget.setPointerCapture?.(e.pointerId);
     },
@@ -650,16 +656,21 @@ function useHeight(onClose: () => void, whole: boolean) {
     onPointerCancel: end,
   };
   const tall = height > MOST - 0.05;
+  const toggle = () => {
+    if (!tall) before.current = height;
+    else if (filled && chosen < MOST - 0.05) return setFilled(false);
+    keep(tall ? before.current : MOST);
+  };
   return {
     height,
     dragging,
     drag,
     tall,
     by: (d: number) => keep(clamp(height + d, LEAST, MOST)),
-    toggle: () => {
-      if (!tall) before.current = height;
-      else if (filled && chosen < MOST - 0.05) return setFilled(false);
-      keep(tall ? before.current : MOST);
+    toggle,
+    tap: () => {
+      if (dragged.current) dragged.current = false;
+      else toggle();
     },
   };
 }
