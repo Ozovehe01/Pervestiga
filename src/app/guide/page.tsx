@@ -60,7 +60,7 @@ export default function GuidePage() {
           </ul>
         </Topic>
         <Topic title="GitHub">
-          <p>Tap <strong>GitHub</strong> in the message box (on Android, in the Assistant&apos;s menu), or in the terminal&apos;s menu. Sign in on GitHub and choose which repositories Pervestiga may open; you come back to where you were. Then pick one and say what to do in it, or save what was made.</p>
+          <p>Tap <strong>GitHub</strong> in the message box or the terminal (on Android, in the menu of either). Sign in on GitHub and choose which repositories Pervestiga may open; you come back to where you were. Then pick one and say what to do in it, or save what was made.</p>
           <ul>
             <li><strong>Saving again</strong> adds to what is there. If the same lines changed on GitHub and here, nothing is sent and you&apos;re told.</li>
             <li><strong>Left out:</strong> password and key files such as <code>.env</code>, and files over 100 MB. From the cloud, one save can send about 4 MB.</li>

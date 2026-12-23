@@ -27,7 +27,10 @@ function load(): Promise<Workspace> {
 }
 
 export async function ruffCheck(code: string): Promise<RuffDiagnostic[]> {
-  return (await load()).check(withoutMagics(code)) as RuffDiagnostic[];
+  const plain = withoutMagics(code);
+  const found = (await load()).check(plain) as RuffDiagnostic[];
+  // An import after its own pip install is where it belongs.
+  return plain === code ? found : found.filter((d) => d.code !== "E402");
 }
 
 /** The code formatted by Ruff (Black-compatible); null when it can't be parsed, so nothing changes. */
