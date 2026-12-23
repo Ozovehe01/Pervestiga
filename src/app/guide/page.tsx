@@ -43,10 +43,12 @@ export default function GuidePage() {
           <p>Say what you want, and its answer shows each command, what it printed and the files it changed. The note&apos;s files stay for next time. <strong>Undo</strong> puts back the files a request changed.</p>
         </Topic>
         <Topic title="Terminal">
-          <p>Tap <strong>Terminal</strong> under a note&apos;s cells. It&apos;s a real one: run any command, install anything, answer a program that asks. It works in the note&apos;s folder, with or without the Assistant.</p>
+          <p>Tap <strong>Terminal</strong> under a note&apos;s cells. It&apos;s a real one: run any command, install anything, answer a program that asks. It works in the note&apos;s folder, with or without the Assistant, and nothing you type is held back.</p>
           <ul>
             <li><strong>Installs:</strong> what <code>pip</code> and <code>npm</code> install stays with the note, for its cells too. A tool that isn&apos;t there installs itself the first time you use it.</li>
             <li><strong>Same files:</strong> the Assistant works in the same folder, so each sees what the other did.</li>
+            <li><strong>Signing in:</strong> when a program needs your browser, its page opens by itself, or a line offers it to tap. In the cloud a sign-in is kept for this note only; on the phone, for every note.</li>
+            <li><strong>GitHub:</strong> a note&apos;s folder starts empty, so git says there is no repository or remote. Copy one in with <code>git clone</code>, or tap <strong>GitHub</strong> in the message box and pick it.</li>
             <li><strong>Tabs:</strong> tap <strong>+</strong> for another terminal, and its name to go to it. Closing one stops what runs in it.</li>
             <li><strong>Cells:</strong> a cell runs Python. As in Jupyter, mark a command to run it there: <code>%pip install …</code>, <code>!git clone …</code> or a whole <code>%%bash</code> cell. Without the mark, the cell offers to run it in the Terminal.</li>
             <li><strong>Size:</strong> up to 16 CPUs and 64 GB of memory. CPU work has no daily limit; one machine runs for up to 24 hours.</li>
@@ -68,7 +70,7 @@ export default function GuidePage() {
           <ul>
             <li><strong>Saving again</strong> adds to what is there. If the same lines changed on GitHub and here, nothing is sent and you&apos;re told.</li>
             <li><strong>Left out:</strong> password and key files such as <code>.env</code>, and files over 100 MB. From the cloud, one save can send about 4 MB.</li>
-            <li><strong>The Assistant</strong> can ask to save. It can only send to repositories you&apos;ve said yes to.</li>
+            <li><strong>The Assistant</strong> can ask to save. It can only send to repositories you&apos;ve said yes to. What you run in the terminal yourself, such as <code>git push</code>, goes wherever your account may.</li>
           </ul>
         </Topic>
       </Section>

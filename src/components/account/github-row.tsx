@@ -54,7 +54,7 @@ export function GitHubRow() {
           <Steps
             steps={[
               "Connect once. The key is kept encrypted on our server and never goes into the terminal.",
-              "Pervestiga saves only to the repositories you say yes to. Others can be opened, not changed.",
+              "The Assistant saves only to the repositories you say yes to. What you run in the terminal may save wherever your account may.",
               "A save adds to what is on GitHub and never writes over it. Passwords and key files are left out.",
             ]}
           />

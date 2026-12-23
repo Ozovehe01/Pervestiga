@@ -69,13 +69,14 @@ export default function SecurityPage() {
         <Topic title="GitHub key">
           <ul>
             <li><strong>Never inside the computer.</strong> Programs there ask our gate for GitHub, and the gate adds the key outside. Nothing you or the Assistant run can read it. On Android the gate is in the app, and the key is held in memory only.</li>
-            <li><strong>Saves only where you said yes.</strong> The gate refuses to send to any other repository.</li>
+            <li><strong>The Assistant saves only where you said yes.</strong> The gate refuses to send its work to any other repository. Commands you type in the terminal are yours: they may save wherever your GitHub account may.</li>
+            <li><strong>Sign-ins you make in the terminal,</strong> such as <code>gh auth login</code>, are different: theythey&apos;re kept with that note&apos;s files, and any commandapos;re kept on that computer (in the cloud, for that note only), and any command there can use them, the Assistant&apos;s too. <code>gh auth logout</code> removes one.</li>
             <li><strong>Encrypted</strong> on our server (AES-256-GCM) and never shown again.</li>
             <li><strong>Yours to revoke:</strong> disconnect in Settings, or on GitHub under Applications.</li>
           </ul>
         </Topic>
         <Topic title="The Assistant's computer">
-          <p>Your account has its own cloud machine, apart from everyone else&apos;s. It ends about ten minutes after its last command and runs for a day at most; one with a GPU ends two minutes after its last use. It can reach the whole internet. None of our keys are inside it, and your GitHub key never is; your Hugging Face key, if you connected one, is there as HF_TOKEN, as in your server runs. On Android, the second one runs inside the app without root, and sees only its own files and the folders you connected.</p>
+          <p>Your account has its own cloud machine, apart from everyone else&apos;s. It ends about ten minutes after its last command and runs for a day at most; one with a GPU ends two minutes after its last use. It can reach the whole internet. None of our keys are inside it, and the GitHub key you gave Pervestiga never is; your Hugging Face key, if you connected one, is there as HF_TOKEN, as in your server runs. On Android, the second one runs inside the app without root, and sees only its own files and the folders you connected.</p>
         </Topic>
         <Topic title="Code you run">
           <p>Browser runs stay in your browser. Server runs use an isolated sandbox that is discarded after. A run on your own Hugging Face account uses a machine there instead, with open internet access. The sandbox&apos;s network reaches common dataset sites unless you ask for more.</p>

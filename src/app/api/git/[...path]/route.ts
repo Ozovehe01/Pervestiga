@@ -1,7 +1,7 @@
 // /api/git/<owner>/<repo>.git/… — git on the user's cloud machine reaches GitHub through here (its
 // settings say so: lib/ai/github.ts). The ticket it carries was made for that machine's last command, and
-// only this server can open it: the user's key is added here, and a push goes through only to a
-// repository they said yes to. Nothing else of GitHub is reachable this way.
+// only this server can open it: the user's key is added here, and the Assistant's
+// push goes through only to a repository they said yes to; what they run themselves is up to them. Nothing else of GitHub is reachable this way.
 import { GIT_TICKET_HEADER, gitAsk, notAllowed } from "@/lib/ai/github";
 import { openGitTicket } from "@/lib/server/github";
 
@@ -17,7 +17,7 @@ async function pass(request: Request): Promise<Response> {
   if (!ask) return said(404, "Not something git asks for.");
   const ticket = openGitTicket(request.headers.get(GIT_TICKET_HEADER));
   if (!ticket) return said(403, "GitHub's sign-in for this command has ended. Run the command again.");
-  if (ask.writes && !ticket.repos.includes(ask.repo.toLowerCase())) return said(403, notAllowed(ask.repo));
+  if (ask.writes && !ticket.own && !ticket.repos.includes(ask.repo.toLowerCase())) return said(403, notAllowed(ask.repo));
   const headers = new Headers({ authorization: `Basic ${Buffer.from(`x-access-token:${ticket.a}`).toString("base64")}`, "user-agent": request.headers.get("user-agent") ?? "git", "accept-encoding": "identity" });
   for (const h of ["accept", "content-type", "content-encoding", "git-protocol"]) {
     const v = request.headers.get(h);

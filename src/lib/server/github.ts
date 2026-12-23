@@ -13,6 +13,8 @@ const CALLBACK_PATH = "/api/github/callback";
 export const GITHUB_COOKIE = "pv_github_connect";
 /** Longer than a command usually takes; a new one comes with every command. */
 const TICKET_MS = 2 * 3600_000;
+/** What the user has open (an agent of their own, say) goes on for as long as its machine may. */
+const OWN_TICKET_MS = 24 * 3600_000;
 
 const oauth = () => {
   const id = process.env.GITHUB_CLIENT_ID?.trim();
@@ -196,14 +198,18 @@ export const disallow = (session: Session, repo: string) => call(session, "githu
 
 // ------------------------------------------------------------------ the cloud's machine
 
-interface Ticket { a: string; repos: string[]; x: number }
+/** `own`: for what the user runs themselves, which may save wherever their account may. */
+interface Ticket { a: string; repos: string[]; x: number; own?: boolean }
 
-/** git's settings for the user's cloud machine: the way through /api/git, with a ticket only this server can open. */
-export async function machineGitConfig(session: Session, origin: string): Promise<string> {
+/**
+ * git's settings for the user's cloud machine: the way through /api/git, with a ticket only this server can
+ * open. `git` is for what the Assistant runs, `own` for what the user typed.
+ */
+export async function machineGitConfig(session: Session, origin: string): Promise<{ git: string; own: string }> {
   const g = await githubAccess(session).catch(() => null);
-  if (!g) return gitConfig(null);
-  const ticket = seal(JSON.stringify({ a: g.a, repos: g.repos, x: Date.now() + TICKET_MS } satisfies Ticket));
-  return gitConfig({ base: `${origin}/api/git`, ticket, user: { login: g.u, id: g.id } });
+  if (!g) return { git: gitConfig(null), own: gitConfig(null) };
+  const settings = (more: Omit<Ticket, "a" | "repos">) => gitConfig({ base: `${origin}/api/git`, ticket: seal(JSON.stringify({ a: g.a, repos: g.repos, ...more } satisfies Ticket)), user: { login: g.u, id: g.id } });
+  return { git: settings({ x: Date.now() + TICKET_MS }), own: settings({ x: Date.now() + OWN_TICKET_MS, own: true }) };
 }
 
 export function openGitTicket(t: string | null, now = Date.now()): Ticket | null {

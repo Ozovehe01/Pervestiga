@@ -301,17 +301,18 @@ class Machine(unittest.TestCase):
 
     def test_what_the_user_runs_reaches_github_with_their_own_sign_in(self):
         gate = '[init]\n\tdefaultBranch = main\n[url "https://gate/"]\n\tinsteadOf = https://github.com/\n[http "https://gate/"]\n\textraHeader = "t: 1"\n[user]\n\tname = Ada\n'
+        mine = gate.replace("//gate/", "//own/")
         home, etc = os.path.join(self.d, "home"), os.path.join(self.d, "etc")
         os.makedirs(home), os.makedirs(etc)
         self.env.update(PV_GITCONFIG=os.path.join(etc, "gitconfig"), GIT_CONFIG_SYSTEM=os.path.join(etc, "gitconfig"), PV_ETC=etc, HOME=home)
         where = lambda **kw: self.sh("git init -q r 2>/dev/null; git -C r ls-remote --get-url https://github.com/a/b; git config user.name", git=gate, **kw)["text"].split()  # noqa: E731
         tty = {"columns": 61, "lines": 17}
-        self.assertEqual(where(tty=tty, own=True), ["https://gate/a/b", "Ada"])  # not signed in here
+        self.assertEqual(where(tty=tty, own=mine), ["https://own/a/b", "Ada"])  # not signed in here
         os.makedirs(home + "/.config/gh")
         with open(home + "/.config/gh/hosts.yml", "w") as f:
             f.write("github.com:\n")
-        self.assertEqual(where(tty=tty, own=True), ["https://github.com/a/b", "Ada"])
-        self.assertIn("!gh auth git-credential", self.sh("git config --get-all credential.https://github.com.helper", git=gate, tty=tty, own=True)["text"])
+        self.assertEqual(where(tty=tty, own=mine), ["https://github.com/a/b", "Ada"])
+        self.assertIn("!gh auth git-credential", self.sh("git config --get-all credential.https://github.com.helper", git=gate, tty=tty, own=mine)["text"])
         # The Assistant's, in the same shell after it: the gate still asks the user.
         self.assertEqual((where(tty=tty), where()), (["https://gate/a/b", "Ada"],) * 2)
 

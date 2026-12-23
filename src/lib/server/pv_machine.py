@@ -409,7 +409,7 @@ def end_group(p):
             time.sleep(0.05)
 
 
-def run(command, wait=20, limit=0, mark=None, git=None, tty=None, tab=1, cwd=None, own=False, **_):
+def run(command, wait=20, limit=0, mark=None, git=None, tty=None, tab=1, cwd=None, own=None, **_):
     if not isinstance(command, str) or not command.strip():
         raise Said("Give a command to run.")
     ready()
@@ -435,8 +435,8 @@ def run(command, wait=20, limit=0, mark=None, git=None, tty=None, tab=1, cwd=Non
             job = str(int(job) + 1)
     open(os.path.join(d, "out"), "w").close()
     put(os.path.join(d, "command"), command)
-    if own:
-        put(os.path.join(d, "own"), "")  # typed by the user, not run by the Assistant (pv_shell.sh)
+    if isinstance(own, str):
+        put(os.path.join(d, "own"), own)  # typed by the user, not run by the Assistant: git's settings for it (pv_shell.sh)
     if tab != 1:
         put(os.path.join(d, "tab"), str(int(tab)))
         os.makedirs(shell_of(tab), exist_ok=True)

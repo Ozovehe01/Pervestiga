@@ -99,15 +99,17 @@ describe("/api/github", () => {
     await expect(readyRepo(session, "someone/else", true)).rejects.toThrow("There is no someone/else");
     expect((await status(session)).repos).toEqual(["ada/new-one", "ada/old"]);
     // The machine gets a ticket only this server can open, never the key.
-    const settings = await machineGitConfig(session, "https://app");
-    expect(settings).not.toContain(KEY);
+    const { git: settings, own } = await machineGitConfig(session, "https://app");
+    expect(settings + own).not.toContain(KEY);
+    expect(openGitTicket(/x-pervestiga-git: ([^"]+)/.exec(own)![1]!)).toMatchObject({ a: KEY, own: true });
+    expect(openGitTicket(/x-pervestiga-git: ([^"]+)/.exec(settings)![1]!)).not.toHaveProperty("own");
     expect(settings).toContain("name = Ada");
     expect(openGitTicket(/x-pervestiga-git: ([^"]+)/.exec(settings)![1]!)).toMatchObject({ a: KEY, repos: ["ada/new-one", "ada/old"] });
     await disallow(session, "Ada/old");
     expect((await status(session)).repos).toEqual(["ada/new-one"]);
     await disconnect(session);
     expect((await status(session)).connected).toBe(false);
-    expect(await machineGitConfig(session, "https://app")).not.toContain("insteadOf");
+    expect((await machineGitConfig(session, "https://app")).own).not.toContain("insteadOf");
   });
   it("a GitHub App: signs in, has the repositories picked, and ends where it began", async () => {
     vi.stubEnv("GITHUB_CLIENT_ID", "id");
@@ -221,9 +223,9 @@ describe("saving a folder", () => {
     seen.length = 0;
   });
 
-  const save = (repos = ["ada/notes"], x = Date.now() + 60_000) => {
+  const save = (repos = ["ada/notes"], x = Date.now() + 60_000, own?: true) => {
     const settings = join(root, "gitconfig");
-    writeFileSync(settings, gitConfig({ base: gate, ticket: seal(JSON.stringify({ a: KEY, repos, x })), user: { login: "Ada", id: 7 } }));
+    writeFileSync(settings, gitConfig({ base: gate, ticket: seal(JSON.stringify({ a: KEY, repos, x, own })), user: { login: "Ada", id: 7 } }));
     return run(saveScript({ folder: join(root, "work/My folder"), repo: "ada/notes", message: "Ada's first save" }), root, { GIT_CONFIG_SYSTEM: settings });
   };
   const there = (path: string) => run(`git -C hub/ada/notes.git show main:${path}`, root).then((r) => (r.code ? null : r.out));
@@ -297,6 +299,9 @@ describe("saving a folder", () => {
     expect(await there("a.txt")).toBeNull();
     expect((await save(["ada/notes"], Date.now() - 1)).code).toBe(1);
     expect(await there("a.txt")).toBeNull();
+    // What the user runs themselves is up to them.
+    expect((await save([], undefined, true)).code).toBe(0);
+    expect(await there("a.txt")).toBe("one\n");
   });
 });
 

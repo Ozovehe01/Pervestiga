@@ -55,7 +55,7 @@ interface Deps {
   others?: typeof otherMachines;
   env: () => Promise<Record<string, string>>;
   /** git's settings there: the way to the user's GitHub (github.ts). */
-  git?: () => Promise<string>;
+  git?: () => Promise<{ git: string; own: string }>;
   /**
    * Asked before a GPU is started: how long it may have, counted against the user's GPU hours, with what gives them
    * back if it never started; or the refusal to send. `agent`: the Assistant asks, and whether the user agreed to a GPU.
@@ -210,7 +210,8 @@ export async function askMachine(userId: string, { note, fresh, ...request }: z.
   m ??= await theMachine(userId, deps);
   // What cells and other machines wrote since shows after the storage is read again, which it can't be while a file in it is open.
   if ((fresh || ask.op === "mark" || (on && ask.op === "run")) && (await askIn(m, { op: "settle", space: note }, {}, on)).free) await m.readAgain().catch((e: unknown) => console.warn("machine: storage not read again", e));
-  const { ok, said, ...answer } = await askIn(m, { ...ask, space: note, ...(ask.op === "run" ? { git: await deps.git?.(), ...(mine ? { own: true } : {}) } : {}) }, ask.op === "run" ? hidden(await deps.env()) : {}, on);
+  const git = ask.op === "run" ? await deps.git?.() : undefined;
+  const { ok, said, ...answer } = await askIn(m, { ...ask, space: note, ...(git && { git: git.git }), ...(mine ? { own: git?.own ?? "" } : {}) }, ask.op === "run" ? hidden(await deps.env()) : {}, on);
   if (!ok) throw new MachineSaid(typeof said === "string" ? said : "The machine couldn't do that.");
   return on ? from(on, answer) : answer;
 }
