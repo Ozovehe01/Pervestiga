@@ -17,7 +17,7 @@ class Machine(unittest.TestCase):
         self.tmp = tempfile.TemporaryDirectory()
         d = os.path.realpath(self.tmp.name)
         self.work = os.path.join(d, "work", "note-1")
-        self.env = {**os.environ, "PV_WORK": os.path.join(d, "work"), "PV_MACHINE": os.path.join(d, "machine"), "PV_KEPT": os.path.join(d, "kept"), "PV_IDLE": "2"}
+        self.env = {**os.environ, "PV_WORK": os.path.join(d, "work"), "PV_MACHINE": os.path.join(d, "machine"), "PV_KEPT": os.path.join(d, "kept"), "PV_IDLE": "2", "PV_ETC": os.path.join(d, "no-etc")}
         os.makedirs(self.work)
         self.d = d
         self.addCleanup(self.tmp.cleanup)
@@ -298,6 +298,39 @@ class Machine(unittest.TestCase):
             time.sleep(0.05)
         r = self.sh("python3 -c 'import shutil,subprocess; subprocess.run([shutil.which(\"open\"), \"https://github.com/login/device\"])'", tty={"columns": 61, "lines": 17})
         self.assertIn("\x1b]777;open;https://github.com/login/device\x07", r["text"])
+
+    def test_what_the_user_runs_reaches_github_with_their_own_sign_in(self):
+        gate = '[init]\n\tdefaultBranch = main\n[url "https://gate/"]\n\tinsteadOf = https://github.com/\n[http "https://gate/"]\n\textraHeader = "t: 1"\n[user]\n\tname = Ada\n'
+        home, etc = os.path.join(self.d, "home"), os.path.join(self.d, "etc")
+        os.makedirs(home), os.makedirs(etc)
+        self.env.update(PV_GITCONFIG=os.path.join(etc, "gitconfig"), GIT_CONFIG_SYSTEM=os.path.join(etc, "gitconfig"), PV_ETC=etc, HOME=home)
+        where = lambda **kw: self.sh("git init -q r 2>/dev/null; git -C r ls-remote --get-url https://github.com/a/b; git config user.name", git=gate, **kw)["text"].split()  # noqa: E731
+        tty = {"columns": 61, "lines": 17}
+        self.assertEqual(where(tty=tty, own=True), ["https://gate/a/b", "Ada"])  # not signed in here
+        os.makedirs(home + "/.config/gh")
+        with open(home + "/.config/gh/hosts.yml", "w") as f:
+            f.write("github.com:\n")
+        self.assertEqual(where(tty=tty, own=True), ["https://github.com/a/b", "Ada"])
+        self.assertIn("!gh auth git-credential", self.sh("git config --get-all credential.https://github.com.helper", git=gate, tty=tty, own=True)["text"])
+        # The Assistant's, in the same shell after it: the gate still asks the user.
+        self.assertEqual((where(tty=tty), where()), (["https://gate/a/b", "Ada"],) * 2)
+
+    def test_codex_may_use_the_internet_unless_the_user_says_otherwise(self):
+        etc = os.path.join(self.d, "etc")
+        os.makedirs(etc)
+        self.env["PV_ETC"], at, tty = etc, os.path.join(etc, "codex", "config.toml"), {"columns": 61, "lines": 17}
+        text = lambda: open(at).read()  # noqa: E731, SIM115
+        self.sh("true", tty=tty)
+        kept = text()
+        self.assertIn("\n[sandbox_workspace_write]\nnetwork_access = true\n", kept)
+        with open(at, "w") as f:
+            f.write("# Kept by Pervestiga. An older one\n")
+        self.sh("true", tty=tty)
+        self.assertEqual(text(), kept)
+        with open(at, "w") as f:
+            f.write("mine = 1\n")
+        self.sh("true", tty=tty)
+        self.assertEqual(text(), "mine = 1\n")
 
     def test_it_sleeps_when_nothing_happens_but_not_during_a_job(self):
         s = subprocess.Popen([sys.executable, PROGRAM, "serve"], env=self.env, cwd=self.d)

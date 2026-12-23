@@ -5,7 +5,7 @@ import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useStat
 import { commandShown } from "@/lib/ai/github";
 import { machineHere } from "@/lib/machine-client";
 import { cells, type ScreenLine, type TextStyle } from "@/lib/run/screen";
-import { asksSecret, going, isHandBack, keyBytes, placeName, signInOf, tabName, Terminals, unfinished, type Block, type Terminal } from "@/lib/run/terminal";
+import { asksSecret, type Block, going, HELD, isHandBack, keyBytes, placeName, retyped, signInOf, tabName, type Terminal, Terminals, unfinished } from "@/lib/run/terminal";
 import { cn } from "@/lib/ui/format";
 import { useKeyboardInset } from "@/lib/ui/use-keyboard-inset";
 import { userMessage } from "@/lib/ui/user-message";
@@ -360,6 +360,13 @@ function Typing({ t, live, whole, field, onSend, onExit }: { t: Terminal; live: 
   const [lines, setLines] = useState<Record<number, string>>({});
   const line = lines[t.tab] ?? "";
   const setLine = (v: string) => setLines((all) => ({ ...all, [t.tab]: v }));
+  // What the keyboard has given a whole-screen program since the last key that ended a word for good. The field
+  // is left alone in between: writing to it would make a phone's keyboard forget the word it is on.
+  const held = useRef(HELD);
+  const hold = useCallback((v: string) => {
+    held.current = v;
+    if (field.current && field.current.value !== v) field.current.value = v;
+  }, [field]);
   const [ctrl, setCtrl] = useState(false);
   const [options, setOptions] = useState<string[]>([]);
   // Going back through what was given before: the place in it, and what had been typed.
@@ -381,6 +388,9 @@ function Typing({ t, live, whole, field, onSend, onExit }: { t: Terminal; live: 
     if (!touch || had.current) el?.focus({ preventScroll: true });
     had.current = true;
   }, [field, touch, whole]);
+  useLayoutEffect(() => {
+    if (whole) hold(HELD);
+  }, [whole, t, hold]);
   useLayoutEffect(() => {
     const el = field.current;
     if (!el || whole) return;
@@ -467,6 +477,7 @@ function Typing({ t, live, whole, field, onSend, onExit }: { t: Terminal; live: 
       if (bytes === null) return false;
       // What was typed so far goes first, so the program can complete it, or go back in it.
       t.type((whole ? "" : line) + bytes);
+      if (whole) hold(HELD);
       if (line) change("");
       onSend();
       return true;
@@ -501,26 +512,28 @@ function Typing({ t, live, whole, field, onSend, onExit }: { t: Terminal; live: 
       const at = clamp((el?.selectionStart ?? 0) + (k === "←" ? -1 : 1), 0, line.length);
       return el?.setSelectionRange(at, at);
     }
-    if (whole) return t.type(ctrl ? (keyBytes({ key: k, ctrlKey: true }) ?? k) : k);
+    if (whole) return hold(HELD), t.type(ctrl ? (keyBytes({ key: k, ctrlKey: true }) ?? k) : k);
     const el = field.current;
     const at = el?.selectionStart ?? line.length;
     change(line.slice(0, at) + k + line.slice(el?.selectionEnd ?? at));
     requestAnimationFrame(() => el?.setSelectionRange(at + 1, at + 1));
   }
 
+  // Out of sight but wide and on one line: where its words wrap, the browser loses the caret in the middle of one.
   const area = (
     <textarea
       ref={field}
-      value={whole ? HELD : line}
+      value={whole ? undefined : line}
       rows={1}
       onChange={(e) => {
         const v = e.target.value;
         if (whole) {
           onSend();
-          // Kept with one mark in it, so a phone's backspace has something to take away.
-          const text = v.replace(HELD, "").replace(/\n/g, "\r");
-          if (isHandBack(text)) return passOn(text);
-          t.type(!v.includes(HELD) && !text ? "\u007f" : ctrl && text.length === 1 ? (keyBytes({ key: text, ctrlKey: true }) ?? text) : text);
+          const { back, text } = retyped(held.current, v);
+          if (isHandBack(text)) return hold(HELD), passOn(text);
+          const code = ctrl && !back && text.length === 1 ? keyBytes({ key: text, ctrlKey: true }) : null;
+          t.type(code ?? back + text);
+          hold(code || !v || text.includes("\r") ? HELD : v);
           return setCtrl(false);
         }
         if (ctrl && v.length === line.length + 1) {
@@ -542,6 +555,7 @@ function Typing({ t, live, whole, field, onSend, onExit }: { t: Terminal; live: 
         const text = line + e.clipboardData.getData("text");
         if (isHandBack(text)) passOn(text);
         else t.paste(text);
+        if (whole) hold(HELD);
         change("");
       }}
       aria-label={live ? `Type to ${firstWord(live.command)}` : "Command"}
@@ -550,7 +564,7 @@ function Typing({ t, live, whole, field, onSend, onExit }: { t: Terminal; live: 
       autoCorrect="off"
       spellCheck={false}
       enterKeyHint="send"
-      className={cn("block w-full resize-none bg-transparent text-fg caret-run outline-none text-[13px] leading-[1.5] max-sm:text-base max-sm:leading-[1.5]", !whole && "relative max-h-40 overflow-y-auto p-0", secret && "[-webkit-text-security:disc]")}
+      className={cn("block resize-none bg-transparent text-fg caret-run outline-none text-[13px] leading-[1.5] max-sm:text-base max-sm:leading-[1.5]", whole ? "w-[200vw] shrink-0 whitespace-pre" : "relative w-full max-h-40 overflow-y-auto p-0", secret && "[-webkit-text-security:disc]")}
     />
   );
   return (
@@ -648,7 +662,6 @@ function Return({ port, busy, refused, onAddress }: { port: number; busy: boolea
   );
 }
 
-const HELD = "\u200b";
 
 function useTouch() {
   return useSyncExternalStore(

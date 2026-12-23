@@ -441,3 +441,17 @@ export function unfinished(command: string): boolean {
   if (here) return !new RegExp(`\\n\\s*${here[2]}\\s*$`).test(command) && !new RegExp(`\\n\\s*${here[2]}\\s*\\n`).test(command);
   return !!quote || /(\||&&)\s*$/.test(plain);
 }
+
+/** One mark kept in the field a whole-screen program is typed in, so a phone's backspace always has something to take away. */
+export const HELD = "\u200b";
+/**
+ * What a change of that field means to the program. A phone's keyboard changes words it has already given (a
+ * correction, a suggestion, a swipe), so what went away is taken back first, then the new letters go.
+ */
+export function retyped(was: string, now: string): { back: string; text: string } {
+  const [a, b] = [was, now].map((s) => [...s.replaceAll(HELD, "")]) as [string[], string[]];
+  if (!a.length && !b.length) return { back: now.includes(HELD) ? "" : "\u007f", text: "" };
+  let same = 0;
+  while (same < a.length && a[same] === b[same]) same++;
+  return { back: "\u007f".repeat(a.length - same), text: b.slice(same).join("").replace(/\r?\n/g, "\r") };
+}

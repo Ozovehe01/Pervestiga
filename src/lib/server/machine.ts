@@ -166,6 +166,8 @@ export async function askMachine(userId: string, { note, fresh, ...request }: z.
   const find = deps.find ?? findMachine;
   let ask: Record<string, unknown> & { op: string } = request;
   let on = "";
+  /** Typed by the user in their terminal, not run by the Assistant. */
+  let mine = false;
   let m: CloudMachine | null = null;
   // Only looking: never a reason to start one.
   if (request.op === "jobs") return allJobs(userId, note, deps);
@@ -184,7 +186,10 @@ export async function askMachine(userId: string, { note, fresh, ...request }: z.
   }
   if (request.op === "run") {
     const { gpuOk, ...run } = request;
+    // An app that doesn't say so yet: only the user's own terminal has a screen.
+    const agent = gpuOk === undefined && run.tty ? null : { gpuOk: !!gpuOk };
     ask = run;
+    mine = !agent;
     const other = elsewhere(run.command, GPUS);
     if (other) {
       on = other.on;
@@ -194,8 +199,6 @@ export async function askMachine(userId: string, { note, fresh, ...request }: z.
         there?.end();
         throw new MachineSaid(there ? (on === "gpu" ? "GPU machine stopped." : `Machine ${on} stopped.`) : on === "gpu" ? "No GPU machine is running." : `No machine named ${on} is running.`);
       }
-      // An app that doesn't say so yet: only the user's own terminal has a screen.
-      const agent = gpuOk === undefined && run.tty ? null : { gpuOk: !!gpuOk };
       // It starts in the folder the user's own shell is in.
       const own = await find(machineName(userId)).then((o) => o && askIn(o, { op: "jobs", space: note }, {})).catch(() => null);
       const tabs = (own?.tabs as { tab: number; cwd: string }[] | undefined) ?? [];
@@ -207,7 +210,7 @@ export async function askMachine(userId: string, { note, fresh, ...request }: z.
   m ??= await theMachine(userId, deps);
   // What cells and other machines wrote since shows after the storage is read again, which it can't be while a file in it is open.
   if ((fresh || ask.op === "mark" || (on && ask.op === "run")) && (await askIn(m, { op: "settle", space: note }, {}, on)).free) await m.readAgain().catch((e: unknown) => console.warn("machine: storage not read again", e));
-  const { ok, said, ...answer } = await askIn(m, { ...ask, space: note, ...(ask.op === "run" ? { git: await deps.git?.() } : {}) }, ask.op === "run" ? hidden(await deps.env()) : {}, on);
+  const { ok, said, ...answer } = await askIn(m, { ...ask, space: note, ...(ask.op === "run" ? { git: await deps.git?.(), ...(mine ? { own: true } : {}) } : {}) }, ask.op === "run" ? hidden(await deps.env()) : {}, on);
   if (!ok) throw new MachineSaid(typeof said === "string" ? said : "The machine couldn't do that.");
   return on ? from(on, answer) : answer;
 }

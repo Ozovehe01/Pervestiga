@@ -1,7 +1,7 @@
 // The note's terminal (lib/run/terminal.ts) over a machine that is only told here.
 import { describe, expect, it, vi } from "vitest";
 import type { Machine, ShellOutput } from "@/lib/ai/machine";
-import { completed, going, isHandBack, keyBytes, placeName, signInOf, tabName, Terminal, Terminals } from "@/lib/run/terminal";
+import { completed, going, HELD, retyped, isHandBack, keyBytes, placeName, signInOf, tabName, Terminal, Terminals } from "@/lib/run/terminal";
 
 const wait = (ms = 0) => new Promise((r) => setTimeout(r, ms));
 /** Commands end when told to; what was asked is kept. */
@@ -124,6 +124,15 @@ describe("the note's terminal", () => {
     await vi.advanceTimersByTimeAsync(700);
     expect([asked, all.on.live?.screen.columns]).toEqual([["\u001b[8;29;48t", "\u001b[8;30;48t"], 48]);
     vi.useRealTimers();
+  });
+  it("what a phone's keyboard corrects is corrected in the program", () => {
+    const said = (was: string, now: string) => Object.values(retyped(HELD + was, now)).join("|");
+    expect(said("", `${HELD}i`)).toBe("|i");
+    expect(said("ik", `${HELD}I'm `)).toBe("\u007f\u007f|I'm ");
+    expect(said("the terinal", `${HELD}the terminal `)).toBe("\u007f".repeat(4) + "|minal ");
+    expect(said("ab", `${HELD}a`)).toBe("\u007f|");
+    expect(said("", "")).toBe("\u007f|");
+    expect(said("a😀", `${HELD}a\n`)).toBe("\u007f|\r");
   });
   it("one that hasn't started can be taken back", async () => {
     const f = fake();
