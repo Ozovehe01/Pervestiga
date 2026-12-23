@@ -199,8 +199,9 @@ function LoginForm() {
 
 export default function LoginPage() {
   return (
-    <div className="relative isolate min-h-dvh overflow-x-clip px-5">
-      <Strike at={0.9} seed={4} spread={0.42} />
+    <div className="relative isolate min-h-dvh overflow-clip px-5">
+      {/* As tall as the screen ever is: a phone's address bar coming and going doesn't redraw it. */}
+      <Strike at={0.9} seed={4} spread={0.42} className="h-full min-h-lvh" />
       <header className="mx-auto flex h-16 w-full max-w-[1400px] items-center lg:px-5">
         <span data-insulator><Logo /></span>
       </header>
