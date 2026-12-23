@@ -168,6 +168,15 @@ class Machine(unittest.TestCase):
         at = os.path.join(self.d, "envs", "note-1")
         self.assertEqual(self.sh("command -v pip python3; echo ~; pip --version >/dev/null && python3 -c 'import sys; print(sys.prefix)'")["text"], f"{at}/py/bin/pip\n{at}/py/bin/python3\n{at}/home\n{at}/py\n")
 
+    def test_a_program_from_npm_comes_before_pips_of_the_same_name(self):
+        self.env["PV_ENVS"] = os.path.join(self.d, "envs")
+        self.assertEqual(self.sh("""for d in "$VIRTUAL_ENV" "$NPM_CONFIG_PREFIX"; do mkdir -p "$d/bin"; printf '#!/bin/sh\\necho %s "$@"\\n' "${d##*/}" > "$d/bin/codex"; chmod +x "$d/bin/codex"; done; codex --version""")["text"], "npm --version\n")
+        # A shell kept from when pip's came first, and a phone keyboard's large first letter.
+        self.sh('export PATH="$VIRTUAL_ENV/bin:$NPM_CONFIG_PREFIX/bin:/usr/bin:/bin"')
+        self.assertEqual(self.sh("Codex --version 'a b'")["text"], "npm --version a b\n")
+        self.assertIn("It is written cd", self.sh("Cd /tmp")["text"])
+        self.assertIn("apt search nosuch", self.sh("nosuch")["text"])
+
     def test_the_first_command_starts_in_the_workspace(self):
         self.assertEqual(self.sh("pwd")["text"], self.work + "\n")
 

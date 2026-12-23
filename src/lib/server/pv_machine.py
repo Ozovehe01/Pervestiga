@@ -317,7 +317,8 @@ def lasting():
             put(os.path.join(py, "bin", name), f'#!/bin/sh\nexec "{py}/bin/python3" -m pip "$@"\n')
             os.chmod(os.path.join(py, "bin", name), 0o755)
     return {"HOME": home, "VIRTUAL_ENV": py, "NPM_CONFIG_PREFIX": os.path.join(at, "npm"), "XDG_CACHE_HOME": "/tmp/cache", "PIP_CACHE_DIR": "/tmp/cache/pip", "NPM_CONFIG_CACHE": "/tmp/cache/npm",
-            "PATH": ":".join([os.path.join(py, "bin"), os.path.join(at, "npm", "bin"), os.path.join(home, ".local", "bin"), os.environ.get("PATH", os.defpath)])}
+            # npm's first: only what was asked for by name is there, where pip may have another program of the same name (codex).
+            "PATH": ":".join([os.path.join(at, "npm", "bin"), os.path.join(py, "bin"), os.path.join(home, ".local", "bin"), os.environ.get("PATH", os.defpath)])}
 
 
 def surroundings(d, tty, tab=1):
