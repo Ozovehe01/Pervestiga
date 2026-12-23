@@ -57,10 +57,10 @@ const NOT_SAVED = ["node_modules/", ".venv/", "venv/", "__pycache__/", ".cache/"
  * The commands that save `folder` to `repo`, in the shell the Assistant uses. New work goes on
  * top of what is there: nothing on GitHub is ever written over, and a file only there is brought in.
  */
-export function saveScript({ folder, repo, message, install = false, skip = [] }: { /** "": the note's own. */ folder: string; repo: string; message: string; /** The phone's Linux starts without git. */ install?: boolean; /** Folders in it that are not part of it: the user's connected ones, seen in the note's. */ skip?: readonly string[] }): string {
+export function saveScript({ folder, repo, message, install = false, skip = [] }: { /** "": the note's own. */ folder: string; repo: string; message: string; /** The phone's Linux installs git the first time. */ install?: boolean; /** Folders in it that are not part of it: the user's connected ones, seen in the note's. */ skip?: readonly string[] }): string {
   return [
     `cd ${folder ? quote(folder) : '"$PV_WORKDIR"'} || exit 1`,
-    ...(install ? [`command -v git >/dev/null || apk add --no-progress git || exit 1`] : []),
+    ...(install ? [`git --version >/dev/null || exit 1`] : []),
     // The folder's own repository, not one it happens to be inside.
     `[ -e .git ] || git init -q || exit 1`,
     `git remote set-url origin https://github.com/${repo}.git 2>/dev/null || git remote add origin https://github.com/${repo}.git || exit 1`,
@@ -99,7 +99,7 @@ const NAMED = /^# (Save to GitHub|Open from GitHub): ([\w.-]+\/[\w.-]+)\n/;
 export const saveCommand = (o: Parameters<typeof saveScript>[0]) => `# Save to GitHub: ${o.repo}\n${saveScript(o)}`;
 /** Copies a repository into a folder of its own name and goes there. */
 export const openCommand = (repo: string, install = false) =>
-  `# Open from GitHub: ${repo}\n${install ? "command -v git >/dev/null || apk add --no-progress git || exit 1\n" : ""}cd "$PV_WORKDIR" && git clone https://github.com/${repo}.git && cd ${quote(repo.split("/")[1]!)} && ls`;
+  `# Open from GitHub: ${repo}\n${install ? "git --version >/dev/null || exit 1\n" : ""}cd "$PV_WORKDIR" && git clone https://github.com/${repo}.git && cd ${quote(repo.split("/")[1]!)} && ls`;
 /** A command as the user is shown it. */
 export const commandShown = (command: string) => {
   const m = NAMED.exec(command);
