@@ -219,6 +219,12 @@ export class Terminal {
     this.changed();
   }
 
+  /** The page it asked for is open. */
+  opened(b: Block): void {
+    b.screen.asked = null;
+    this.changed();
+  }
+
   async stop(b: Block): Promise<void> {
     if (!b.job) {
       // Not started yet: it never is.

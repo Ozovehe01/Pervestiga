@@ -3,7 +3,7 @@
 // core/Screen.kt; tests/fixtures/screen.json holds both to it.
 
 /** How a stretch of text looks. Colours: 0–255 a terminal colour, 0x1000000 + rgb an exact one; undefined the page's own. */
-export interface TextStyle { fg?: number; bg?: number; bold?: boolean; dim?: boolean; italic?: boolean; underline?: boolean; inverse?: boolean }
+export interface TextStyle { fg?: number; bg?: number; bold?: boolean; dim?: boolean; italic?: boolean; underline?: boolean; inverse?: boolean; /** The web address it opens. */ link?: string }
 export interface Run { text: string; style: TextStyle }
 /** One line as it reads: a long one the terminal had to break is one again. */
 export type ScreenLine = Run[];
@@ -21,6 +21,53 @@ export function cells(cp: number): number {
   if (cp <= 0x36f || cp === 0x200d || cp === 0x200b || (cp >= 0xfe00 && cp <= 0xfe0f) || (cp >= 0x1ab0 && cp <= 0x1aff) || (cp >= 0x20d0 && cp <= 0x20ff) || (cp >= 0x1f3fb && cp <= 0x1f3ff)) return 0;
   if ((cp >= 0x1100 && cp <= 0x115f) || (cp >= 0x2e80 && cp <= 0xa4cf && cp !== 0x303f) || (cp >= 0xac00 && cp <= 0xd7a3) || (cp >= 0xf900 && cp <= 0xfaff) || (cp >= 0xfe30 && cp <= 0xfe6f) || (cp >= 0xff00 && cp <= 0xff60) || (cp >= 0xffe0 && cp <= 0xffe6) || (cp >= 0x1f300 && cp <= 0x1f64f) || (cp >= 0x1f680 && cp <= 0x1f6ff) || (cp >= 0x1f900 && cp <= 0x1f9ff) || (cp >= 0x20000 && cp <= 0x3fffd)) return 2;
   return 1;
+}
+
+const ADDRESS = /https?:\/\/[^\s"'<>`]+/g;
+const REST = /^[\w\-.~:/?#[\]@!$&()*+,;=%]+$/;
+const wide = (text: string) => [...text].reduce((n, c) => n + cells(c.codePointAt(0)!), 0);
+
+/**
+ * The addresses in what was printed, as links. A program that breaks its own lines (Rich, Ink) breaks a long
+ * address too: one that ends at the last column goes on in a next line that has nothing else.
+ */
+function linked(lines: ScreenLine[], columns: number): ScreenLine[] {
+  const out = lines.slice();
+  const words = (i: number) => lines[i]!.map((r) => r.text).join("");
+  for (let i = 0; i < lines.length; i++) {
+    if (!lines[i]!.some((r) => r.text.includes("://"))) continue;
+    const text = words(i);
+    for (const m of text.matchAll(ADDRESS)) {
+      const parts = [{ line: i, from: m.index, text: m[0] }];
+      if (m.index + m[0].length === text.length) {
+        for (let k = i, last = text; k + 1 < lines.length && last && wide(last) % columns === 0; ) {
+          last = words(++k);
+          const rest = last.trimEnd();
+          if (!REST.test(rest) || rest.includes("://")) break;
+          parts.push({ line: k, from: 0, text: rest });
+        }
+      }
+      const url = parts.map((p) => p.text).join("").replace(/[.,;:!?)\]}]+$/, "");
+      let left = url.length;
+      for (const p of parts) {
+        out[p.line] = marked(out[p.line]!, p.from, p.from + Math.min(left, p.text.length), url);
+        left -= p.text.length;
+        if (left <= 0) break;
+      }
+    }
+  }
+  return out;
+}
+/** A line with its letters `from`–`to` linking to `url`, where they don't link already. */
+function marked(line: ScreenLine, from: number, to: number, url: string): ScreenLine {
+  let at = 0;
+  return line.flatMap((r) => {
+    const a = Math.max(0, from - at);
+    const b = Math.min(r.text.length, to - at);
+    at += r.text.length;
+    if (a >= b || r.style.link) return [r];
+    return [{ ...r, text: r.text.slice(0, a) }, { text: r.text.slice(a, b), style: { ...r.style, link: url } }, { ...r, text: r.text.slice(b) }].filter((p) => p.text);
+  });
 }
 
 export class Screen {
@@ -47,6 +94,10 @@ export class Screen {
   /** Pasted text is asked to be marked as pasted. */
   marksPaste = false;
   cursorShown = true;
+  /** The page the program asked to have opened (the machine's `open`, pv_get.sh), until it is. */
+  asked: string | null = null;
+  /** What is written now links here (OSC 8). */
+  private href: string | null = null;
 
   columns: number;
   lines: number;
@@ -66,7 +117,7 @@ export class Screen {
   /** What is erased keeps the background being written with. */
   private erased(): number { return this.style?.bg === undefined ? 0 : this.intern({ bg: this.style.bg }); }
   private intern(s: TextStyle): number {
-    const key = JSON.stringify(s, ["fg", "bg", "bold", "dim", "italic", "underline", "inverse"]);
+    const key = JSON.stringify(s, ["fg", "bg", "bold", "dim", "italic", "underline", "inverse", "link"]);
     let i = this.known.get(key);
     if (i === undefined) {
       i = this.styles.push(s) - 1;
@@ -196,8 +247,10 @@ export class Screen {
     }
     if (kind === "]" || kind === "P" || kind === "_" || kind === "^" || kind === "X") {
       for (let j = i + 2; j < s.length; j++) {
-        if (s[j] === "\u0007") return j + 1;
-        if (s[j] === "\u001b") return j + 1 >= s.length ? -1 : s[j + 1] === "\\" ? j + 2 : j;
+        if (s[j] !== "\u0007" && s[j] !== "\u001b") continue;
+        if (s[j] === "\u001b" && j + 1 >= s.length) return -1;
+        if (kind === "]") this.told(s.slice(i + 2, j));
+        return s[j] === "\u0007" ? j + 1 : s[j + 1] === "\\" ? j + 2 : j;
       }
       return -1;
     }
@@ -219,15 +272,28 @@ export class Screen {
     return i + 2;
   }
 
+  /** Said to the terminal itself: a link's address, or a page to open. */
+  private told(said: string): void {
+    const m = /^(?:8;[^;]*;|(777;open;))(.*)$/s.exec(said);
+    if (!m) return;
+    const url = /^https?:\/\/[^\s\u0000-\u001f]+$/.test(m[2]!) ? m[2]! : null;
+    if (m[1]) this.asked = url ?? this.asked;
+    else {
+      this.href = url;
+      this.wear(this.style);
+    }
+  }
+
   private restore(): void {
     this.go(this.kept.x, this.kept.y);
     this.wear(this.kept.style);
   }
   private wear(style: TextStyle): void {
     this.style = style;
-    this.st = this.intern(style);
+    this.st = this.intern(this.href ? { ...style, link: this.href } : style);
   }
   private reset(): void {
+    this.href = null;
     this.wear(PLAIN);
     this.main = null;
     this.rows = Array.from({ length: this.lines }, () => this.blank());
@@ -482,7 +548,7 @@ export class Screen {
   /** Every line there is to see, earlier ones first; `caret`: with the cursor drawn, for a program that waits. */
   show(caret = false): ScreenLine[] {
     const drawn = caret && this.cursorShown;
-    if (this.main) return this.rows.map((r, y) => this.line([r], drawn && y === this.y ? this.x : -1));
+    if (this.main) return linked(this.rows.map((r, y) => this.line([r], drawn && y === this.y ? this.x : -1)), this.columns);
     let last = this.rows.length - 1;
     while (last >= 0 && (!drawn || last !== this.y) && this.rows[last]!.ch.every((c, x) => c === " " && this.rows[last]!.st[x] === 0)) last--;
     const all = [...this.past.slice(-HISTORY), ...this.rows.slice(0, last + 1)];
@@ -493,7 +559,7 @@ export class Screen {
       while (all[i]!.on && i + 1 < all.length) i++;
       out.push(this.line(all.slice(from, i + 1), drawn && caretRow >= from && caretRow <= i ? (caretRow - from) * this.columns + this.x : -1));
     }
-    return out;
+    return linked(out, this.columns);
   }
 
   /** The same as plain words. */

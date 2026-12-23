@@ -25,6 +25,7 @@ const CASES: { name: string; columns: number; lines: number; feed: string[]; /**
   { name: "made narrower", columns: 12, lines: 4, feed: ["one two three four\r\nab"], fit: [5, 3] },
   { name: "made wider", columns: 5, lines: 3, feed: ["0\r\nabcdefghijklm\r\n"], fit: [20, 6] },
   { name: "made smaller, in a whole-screen program", columns: 10, lines: 4, feed: [`shell line\r\n$ vim${E}[?1049h${E}[Hhello you${E}[4;8Hend`], fit: [6, 3] },
+  { name: "links: named, broken by the program, and plain", columns: 24, lines: 9, feed: [`${E}]8;id=1;https://a.co/flow/tf-123${E}\\${E}[4;94mhttps://a.co/fl${E}[0m${E}]8;;${E}\\ x\r\nhttps://example.com/abcd\r\nefgh?i=${E}[1mj${E}[0mk.\r\nsee (http://b.co/x), and\r\nhttps://example.com/1234\r\nis next${E}]777;open;https://c.co/${E}`, "\\"] },
   { name: "bash's own prompt line", columns: 20, lines: 3, feed: [`${E}[?2004h$ lx\b${E}[Ks\r\n${E}[?2004la b`] },
 ];
 
@@ -32,7 +33,7 @@ const seen = CASES.map((c) => {
   const s = new Screen(c.columns, c.lines);
   c.feed.forEach((f) => s.feed(f));
   if (c.fit) s.resize(...c.fit);
-  return { ...c, whole: s.whole, cursor: s.cursor, show: s.show(), caret: s.show(true) };
+  return { ...c, whole: s.whole, asked: s.asked, cursor: s.cursor, show: s.show(), caret: s.show(true) };
 });
 if (process.env.UPDATE_SCREEN) writeFileSync(FILE, `${JSON.stringify(seen, null, 1)}\n`);
 

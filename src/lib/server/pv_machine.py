@@ -159,7 +159,7 @@ def surroundings(d, tty):
     env = {**os.environ, **lasting(), "PV_HOME": HOME, "PV_RUN": d, "PV_WORKDIR": WORK, "TERM": "xterm-256color", "PAGER": "cat", "GIT_PAGER": "cat", "PYTHONUNBUFFERED": "1",
            # A file changed and run again within a second would run its old compiled copy (same time, same size).
            "PYTHONDONTWRITEBYTECODE": "1", "PIP_DISABLE_PIP_VERSION_CHECK": "1", "PIP_ROOT_USER_ACTION": "ignore", "PIP_BREAK_SYSTEM_PACKAGES": "1", "DEBIAN_FRONTEND": "noninteractive"}
-    env.update({"GIT_TERMINAL_PROMPT": "1", "COLORTERM": "truecolor"} if tty else {"GIT_TERMINAL_PROMPT": "0", "CI": "1"})
+    env.update({"GIT_TERMINAL_PROMPT": "1", "COLORTERM": "truecolor", "BROWSER": "open"} if tty else {"GIT_TERMINAL_PROMPT": "0", "CI": "1"})
     if tty:
         env.pop("CI", None)
     if os.path.isdir(TOOLS):

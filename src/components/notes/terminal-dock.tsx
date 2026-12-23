@@ -230,17 +230,17 @@ function Lines({ lines }: { lines: ScreenLine[] }) {
       {lines.map((l, i) => (
         <div key={i} className="min-h-[1.5em]">
           {l.map((r, k) => (
-            <span key={k} style={dress(r.style)}>{linked(r.text)}</span>
+            r.style.link ? (
+              <a key={k} href={r.style.link} target="_blank" rel="noreferrer noopener" style={dress(r.style)} className="underline underline-offset-2">{r.text}</a>
+            ) : (
+              <span key={k} style={dress(r.style)}>{r.text}</span>
+            )
           ))}
         </div>
       ))}
     </pre>
   );
 }
-
-const LINK = /(https?:\/\/[^\s"'<>`]+[^\s"'<>`.,;:!?)\]}])/;
-const linked = (text: string) =>
-  text.includes("://") ? text.split(LINK).map((p, i) => (i % 2 ? <a key={i} href={p} target="_blank" rel="noreferrer noopener" className="underline underline-offset-2">{p}</a> : p)) : text;
 
 /** A terminal colour: the sixteen are the app's own (globals.css), the rest as every terminal has them. */
 function colour(c: number): string {
@@ -440,6 +440,12 @@ function Typing({ t, live, whole, field, onSend, onExit }: { t: Terminal; live: 
   );
   return (
     <div className="relative shrink-0 pb-[env(safe-area-inset-bottom)]">
+      {live?.screen.asked && (
+        <p className="flex items-center gap-3 border-t border-line px-4 font-sans text-[13px] text-muted sm:px-5">
+          <span className="min-w-0 flex-1 truncate">It asks you to open <span className="text-fg">{live.screen.asked.split("/")[2]}</span></span>
+          <a href={live.screen.asked} target="_blank" rel="noreferrer noopener" onClick={() => t.opened(live)} className="grid min-h-11 place-items-center px-2 font-medium text-fg underline underline-offset-4 outline-none focus-visible:ring-2 focus-visible:ring-fg/40">Open page</a>
+        </p>
+      )}
       {awaitsHandBack(live) && <p className="px-4 pb-2 font-sans text-xs text-muted sm:px-5">Sign in with the link above. If it ends on a page that doesn’t open, paste that page’s address here.</p>}
       {options.length > 0 && (
         <ul aria-label="It could be" className="flex max-h-24 flex-wrap gap-x-5 overflow-y-auto border-t border-line px-4 py-1.5 text-muted sm:px-5">
