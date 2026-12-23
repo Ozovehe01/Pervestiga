@@ -167,6 +167,8 @@ export function TerminalDock({ under, noteId, working, given, onTaken, onClose }
       style={{ bottom: lifted, height: `min(${size.height * 100}dvh, calc(100dvh - ${lifted}px - 0.5rem))` }}
       className={cn("terminal-dock fixed inset-x-0 z-[35] flex flex-col border-t border-line bg-shell font-mono text-[13px] leading-[1.5] [font-variant-ligatures:none] lg:left-64", !size.dragging && "transition-[height] duration-200 ease-out motion-reduce:transition-none")}
     >
+      {/* Under it, down to the keyboard: while that opens and closes the note never shows through. */}
+      {lifted > 0 && <span aria-hidden className="pointer-events-none absolute inset-x-0 top-full h-40 bg-shell" />}
       <span ref={least} aria-hidden className="pointer-events-none invisible absolute h-svh w-px" />
       <span ref={letter} aria-hidden className="pointer-events-none invisible absolute whitespace-pre">MMMMMMMMMMMMMMMMMMMM</span>
       {/* Drag it up or down; a tap goes to full height and back. */}
