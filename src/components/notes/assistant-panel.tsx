@@ -4,8 +4,8 @@
 // and runs code cells, reads what they gave, fixes what failed, and writes into the note's text when
 // asked. The thread reads like a chat with a colleague who works in your notebook:
 //   - your message on the right; the reply as plain text, full width;
-//   - while it works, one live line says what it's doing and for how long, with each thing done in
-//     the note listed under it as it happens (tap one to go to that cell);
+//   - while it works, what it says as it says it, with what it did between folded into one line each
+//     time ("Ran 5 commands"), and one live line of what it's doing and for how long;
 //   - when it's done, the work folds into one line ("Worked 41 s · ran 2 cells") above the answer,
 //     with Copy, Undo (everything it changed, in one tap) and Delete under it;
 //   - the composer: a growing box, the microphone, and one button that sends, or stops. It takes
@@ -278,11 +278,16 @@ export function AssistantPanel({ noteId, memoryHref = null, open, onClose, lates
     ].sort((a, b) => (Date.parse(a.at) || 0) - (Date.parse(b.at) || 0));
   }, [saved, runs]);
 
-  // New words in the thread: keep the newest in view.
+  // New words in the thread: keep the newest in view, until the reader scrolls up; and again once they are back at the end.
+  const reading = useRef({ up: false, at: 0 });
   const lastState = working ? `${working.state.steps.length}:${working.state.status === "working" ? working.state.doing : ""}` : "";
   useEffect(() => {
+    reading.current.up = false; // a message was sent
     end.current?.scrollIntoView({ block: "end", behavior: "smooth" });
-  }, [thread.length, lastState, waiting.length]);
+  }, [thread.length, waiting.length]);
+  useEffect(() => {
+    if (!reading.current.up) end.current?.scrollIntoView({ block: "end", behavior: "smooth" });
+  }, [lastState]);
 
   const setRun = (id: number, patch: Partial<Run>) => setRuns((rs) => rs.map((r) => (r.id === id ? { ...r, ...patch } : r)));
   const runsRef = useRef(runs);
@@ -740,7 +745,16 @@ export function AssistantPanel({ noteId, memoryHref = null, open, onClose, lates
             </span>
           </header>
 
-          <div aria-live="polite" className="min-h-0 flex-1 overflow-y-auto px-4 [overscroll-behavior:contain]">
+          <div
+            aria-live="polite"
+            onScroll={({ currentTarget: el }) => {
+              const r = reading.current;
+              if (el.scrollHeight - el.scrollTop - el.clientHeight < 80) r.up = false;
+              else if (el.scrollTop < r.at) r.up = true;
+              r.at = el.scrollTop;
+            }}
+            className="min-h-0 flex-1 overflow-y-auto px-4 [overscroll-behavior:contain]"
+          >
             {empty && (
               <section aria-label="Start" className="flex min-h-full flex-col justify-center py-8">
                 <p className="mighty text-[28px] leading-[1.05] text-fg">What should we do with this note?</p>

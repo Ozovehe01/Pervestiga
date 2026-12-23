@@ -13,7 +13,7 @@ import { cn } from "@/lib/ui/format";
 import { StaticCode } from "../code/static-code";
 import { IconCheck, IconChevron, IconCopy, IconDatabase, IconMic, IconArrowUp, IconPen, IconSend, IconStop, IconTrash, IconUndo, IconX, Notice, Arc, Mark } from "../ui";
 import { Markdown } from "../ui/markdown";
-import { inOrder } from "@/lib/ai/agent-answer";
+import { didLine, inOrder } from "@/lib/ai/agent-answer";
 import { WithReferee } from "./referee-card";
 import { AskedToSave } from "./github";
 import { TerminalBlock } from "./terminal";
@@ -555,9 +555,10 @@ export function WorkingLine({ doing, secs }: { doing: string; secs: number }) {
 }
 
 /**
- * Compact, collapsible chain-of-thought while the Assistant is working (like Claude):
- * stays as a single status row by default so it doesn't occupy the whole screen,
- * while interactive cards meant for the user (proposals, delete asks) stay visible outside.
+ * A request under way, read like a colleague's messages: what it says, as it says it, and between
+ * the words what it did, folded into one line each time ("Ran 5 commands"). Under them, the line of
+ * what it's doing now; a tap opens the plan and the command that is running. No command, code or
+ * output shows unless it's opened. Cards that ask the user something are always in view.
  */
 export function WorkingThoughts({
   doing,
@@ -580,39 +581,52 @@ export function WorkingThoughts({
   const [open, setOpen] = useState(false);
   const cards = actions.filter((a) => isAsk(a.detail));
   const steps = actions.filter((a) => !isAsk(a.detail));
-  const hasDetails = Boolean(plan || narration.length || steps.length > 0);
-  const stepBadge = steps.length > 0 ? ` · ${steps.length} ${steps.length === 1 ? "step" : "steps"}` : "";
+  const more = Boolean(plan || live);
 
   return (
-    <div className="space-y-2.5">
-      {hasDetails ? (
+    <div className="space-y-3">
+      {inOrder(narration, steps).map((x, i) => (typeof x === "string" ? <Reply key={i} text={x} /> : <DidLine key={i} actions={x} onGoToCell={onGoToCell} />))}
+      {cards.length > 0 && <ActivityList actions={cards} onGoToCell={onGoToCell} />}
+      {more ? (
         <button
           type="button"
           aria-expanded={open}
           onClick={() => setOpen((o) => !o)}
-          className="flex min-h-9 w-full items-center gap-2 rounded-lg px-1 text-left text-sm transition-colors hover:bg-tint/60"
+          className="flex min-h-9 w-full items-center gap-2 rounded-lg text-left text-sm transition-colors hover:bg-tint/60"
         >
           <Arc className="size-3.5" />
           <span className="min-w-0 flex-1 truncate">{doing}</span>
-          <span className="shrink-0 font-mono text-xs text-faint">
-            {duration(secs)}
-            {stepBadge}
-          </span>
+          <span className="shrink-0 font-mono text-xs text-faint">{duration(secs)}</span>
           <IconChevron aria-hidden className={cn("size-3.5 shrink-0 text-faint transition-transform", open && "rotate-90")} />
         </button>
       ) : (
         <WorkingLine doing={doing} secs={secs} />
       )}
-      {open && hasDetails && (
-        <div className="max-h-[260px] space-y-3 overflow-y-auto pr-1">
+      {open && more && (
+        <div className="space-y-3">
           {plan && <PlanList plan={plan} working />}
-          <Told narration={narration} actions={steps} onGoToCell={onGoToCell} />
+          {live && <TerminalBlock command={live.command} output={live.output.split("\n").slice(-12).join("\n")} live />}
         </div>
       )}
-      {/* What it said it is doing, and the terminal as it moves: read without opening anything. */}
-      {!open && narration.length > 0 && <Narration text={narration.at(-1)!} />}
-      {live && <TerminalBlock command={live.command} output={live.output.split("\n").slice(-12).join("\n")} live />}
-      {cards.length > 0 && <ActivityList actions={cards} onGoToCell={onGoToCell} />}
+    </div>
+  );
+}
+
+/** What it did between two things it said: one thing as its own line, more as one line that opens to them. */
+function DidLine({ actions, onGoToCell }: { actions: readonly AgentAction[]; onGoToCell: (id: string) => void }) {
+  const [open, setOpen] = useState(false);
+  if (actions.length === 1) return <ActivityRow action={actions[0]!} onGoToCell={onGoToCell} />;
+  return (
+    <div>
+      <button type="button" aria-expanded={open} onClick={() => setOpen((o) => !o)} className="flex min-h-8 w-full items-center gap-2 text-left font-mono text-xs text-muted transition-colors hover:text-fg">
+        <span className="min-w-0 truncate">{didLine(actions)}</span>
+        <IconChevron aria-hidden className={cn("ml-auto size-3 shrink-0 text-faint transition-transform", open && "rotate-90")} />
+      </button>
+      {open && (
+        <div className="border-l border-line pl-3">
+          <ActivityList actions={actions} onGoToCell={onGoToCell} />
+        </div>
+      )}
     </div>
   );
 }

@@ -87,7 +87,8 @@ export default function GuidePage() {
             <li><strong>Clear instructions</strong> (&ldquo;run cell 2&rdquo;) it just does.</li>
             <li><strong>New work</strong> it proposes first: a plan, a GPU budget and what you asked for. Nothing starts until you say go.</li>
             <li><strong>Decisions</strong> that are yours, it asks with options to pick (press 1 to 4).</li>
-            <li><strong>While it works</strong> you can write to it: it reads your message after the step it&apos;s on, or at once with <strong>Read now</strong>.</li>
+            <li><strong>While it works</strong> it tells you what it found and what comes next. The commands and code stay folded; tap a line to see them.</li>
+            <li><strong>To change its course</strong>, write to it: it reads your message after the step it&apos;s on, or at once with <strong>Read now</strong>.</li>
             <li><strong>By voice:</strong> tap the microphone and speak. Your words go in the box, to check and send.</li>
             <li><strong>Limits:</strong> runs past the budget are refused. Stop ends it; Undo reverses it. Other notes change only when you tap <strong>Apply</strong>.</li>
           </ul>

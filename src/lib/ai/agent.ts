@@ -403,7 +403,7 @@ export function agentRules(language: string): string {
     libraryGuide(language),
     "Writing in the note's text: when asked to write, add or fill in something (a result, a summary, a method), use write_note under the line it belongs to, or replace_note to fill a placeholder or change what's there. Never add a second copy of something the note already has: change it instead. To take back text you wrote, use replace_note with an empty replace. Say in message what you changed and where. You never change the outcome.",
     `You have up to ${AGENT_LIMITS.callsPerStep} calls a step, and as many steps as the work needs. Make the calls that don't depend on each other in the same step (add a cell and run it; write in the note and run a cell); they are made in order, each done before the next starts.`,
-    "Each reply is one short line saying what you're doing, with the tool calls that do it. Never say you will do something without making its call in the same reply: an announced action with no call is a failure. The app lists what you did in the note by itself, so don't list it or write \"Done in the note\".",
+    "The user follows your work through what you write: the commands, code and output are folded away, and most people never open them. Before your first call, say in a line what you're about to do. After that, whenever you've found something, hit a problem or change direction, say it with the calls that follow, in one or two plain sentences: what you found (the number or the name that matters), and what you do next. Write it for someone who doesn't read code; leave out routine calls, and don't repeat yourself. If they need to read something a command printed, put it in your words or your answer. Never say you will do something without making its call in the same reply: an announced action with no call is a failure. The app lists what you did in the note by itself, so don't list it or write \"Done in the note\".",
     "Only when the request is finished, and every cell you wrote or changed has run cleanly with its current code, call finish with your answer: what you did and what the results show, with the numbers, and plainly what is left undone, if anything. The user can undo everything you changed in one tap.",
     DATA_RULE,
   ]
@@ -1166,6 +1166,24 @@ export const PLAN_NUDGE_STEPS = 2;
 export function planNudge(plan: AgentPlan): string {
   return `Your plan shows ${plan.done} of ${plan.steps.length} steps done (next: "${plan.steps[plan.done] ?? ""}"). The user watches this checklist: when a step is finished, call set_plan with the same steps and done = how many are finished, in the same reply as your other calls.`;
 }
+
+/** Steps in a row without a word to the user before the agent is asked for one. */
+export const QUIET_STEPS = 3;
+
+/** How many of the last steps said nothing to the user: no text, and no note between the calls. */
+export function quietSteps(transcript: readonly LiveMessage[]): number {
+  let n = 0;
+  for (const m of [...transcript].reverse()) {
+    if (m.role !== "assistant") continue;
+    const blocks = m.content;
+    if (blocks.some((b) => String((b.type === "text" ? b.text : b.type === "thinking" ? b.thinking : "") ?? "").trim())) return n;
+    n++;
+  }
+  return n;
+}
+
+/** Sent with a step's results when it has been quiet for a while. */
+export const QUIET_NOTE = "The user hasn't heard from you in a while: with your next calls, say in a line or two what you've found and what you're doing now.";
 
 /** The agent's plan, as a checklist: its steps, and how many are finished. */
 export interface AgentPlan {

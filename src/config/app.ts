@@ -45,8 +45,8 @@ export const ASSISTANT_LONG = { batches: 3, budgetMs: 240_000 } as const;
 export const AGENT_LIMITS = { steps: 8, callsPerStep: 6, maxCodeChars: 30_000, maxResultChars: 3_000, maxHistoryCodeChars: 1_500, maxMessageChars: 4_000 } as const;
 // Effort medium: the agent thinks across steps anyway (it reads each run back). One answer may take
 // up to 110 s (a long cell). 16k tokens a reply: a whole simulation cell fits in one tool call, with
-// room for the model's thinking.
-export const AGENT_STYLE = { effort: "medium", maxTokens: 16_000, timeoutMs: 110_000 } as const;
+// room for the model's thinking. notes: what it says between its calls comes back to be shown.
+export const AGENT_STYLE = { effort: "medium", maxTokens: 16_000, timeoutMs: 110_000, notes: true } as const;
 // Dictation: the browser's (or the phone's) own speech recognition; it stops listening at maxSeconds.
 export const VOICE_LIMITS = { maxSeconds: 120 } as const;
 export const ASSISTANT_HISTORY = { days: 30, turns: 6, maxSummaryChars: 1_500, maxStoredSummaryChars: 4_000, maxTurnRequestChars: 400, maxTurnAnswerChars: 1_200 } as const;

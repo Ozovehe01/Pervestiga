@@ -36,6 +36,8 @@ type ModelStyle = {
   readonly uncounted?: boolean;
   /** Asked of AI.refereeModel instead (the Referee), at twice Sonnet's rates. */
   readonly heavy?: boolean;
+  /** What it says between its calls comes back as text (the Assistant shows it while it works). */
+  readonly notes?: boolean;
 };
 const EXACT: ModelStyle = { effort: "low", maxTokens: FIX_LIMITS.maxReplyTokens };
 /** A one-word check the app makes for itself (the Assistant's "do it now or propose first"): short, and not counted. */
@@ -190,19 +192,28 @@ export function toClaudeTools(tools: readonly unknown[]): Anthropic.Beta.BetaToo
 }
 
 /**
- * What Claude answered: its text, its tool calls (in the chat shape the readers take), why it
+ * What Claude answered: its text, what it told the user (the same with its notes between calls, in
+ * order), its tool calls (in the chat shape the readers take), why it
  * stopped, what it cost (credits), and the reply itself, block by block, to send back unchanged
  * (thinking blocks included: Claude keeps its reasoning across the agent's steps).
  */
-function fromClaude(model: AiModel, msg: Anthropic.Beta.BetaMessage): { content: string; calls: NativeToolCall[]; stop: string | null; credits: number; turn: ClaudeTurn } {
+function fromClaude(model: AiModel, msg: Anthropic.Beta.BetaMessage): { content: string; told: string; calls: NativeToolCall[]; stop: string | null; credits: number; turn: ClaudeTurn } {
   let content = "";
+  let told = "";
+  let noted = false;
   const calls: NativeToolCall[] = [];
   const turn: ClaudeTurn = [];
   for (const b of msg.content) {
     if (b.type === "text") {
       content += b.text;
+      told = noted ? paragraphs(told, b.text) : told + b.text;
+      noted = false;
       turn.push({ type: "text", text: b.text });
     } else {
+      if (b.type === "thinking" && b.thinking.trim() && b.thinking.trim() !== INTERRUPTED) {
+        told = paragraphs(told, b.thinking);
+        noted = true;
+      }
       if (b.type === "tool_use") calls.push({ id: b.id, type: "function", function: { name: b.name, arguments: JSON.stringify(b.input ?? {}) } });
       // A web search or fetch that failed on Anthropic's side comes back as a result holding an error
       // (HTTP 200, nothing raised): logged, so a run of them shows in the logs.
@@ -218,8 +229,10 @@ function fromClaude(model: AiModel, msg: Anthropic.Beta.BetaMessage): { content:
   const credits = creditsFor(model, u);
   // One line per answer, so where the money goes (fresh input, cache writes, cache reads, output) can be read from the logs.
   console.info(`ai usage ${msg.model} in=${u.input_tokens ?? 0} write=${u.cache_creation_input_tokens ?? 0} read=${u.cache_read_input_tokens ?? 0} out=${u.output_tokens ?? 0} searches=${u.server_tool_use?.web_search_requests ?? 0} cents=${credits.toFixed(2)}`);
-  return { content, calls, stop: msg.stop_reason, credits, turn };
+  return { content, told, calls, stop: msg.stop_reason, credits, turn };
 }
+
+const paragraphs = (a: string, b: string) => [a.trim(), b.trim()].filter(Boolean).join("\n\n");
 
 /** The referee model costs twice Sonnet's rates (input, output, cache): its credits are doubled. */
 function priced<T extends { credits: number }>(style: ModelStyle, r: T): T {
@@ -267,6 +280,14 @@ export function webTools(model: AiModel): Anthropic.Beta.BetaToolUnion[] {
 
 /** Sonnet falls back on Anthropic's side when its safety check declines (server-side fallbacks); Haiku has none. */
 const FALLBACK_BETA = "server-side-fallback-2026-07-01";
+/**
+ * Sonnet writes its longer notes between tool calls as thinking blocks, empty unless asked for with
+ * this. Its reasoning stays empty: a thinking block with text is a note for the user. (Haiku writes
+ * them as text.)
+ */
+const NOTES_BETA = "thinking-display-updates-2026-08-18";
+/** What stands in for a note when the reply was cut off: not one to show. */
+const INTERRUPTED = "This part of the response was interrupted before it finished.";
 
 /**
  * One request to Claude. The system prompt (and the tools before it) is cached, and with tools the
@@ -310,6 +331,7 @@ async function ask(model: AiModel, system: string, messages: Anthropic.Beta.Beta
 async function askOnce(model: AiModel, system: string, messages: Anthropic.Beta.BetaMessageParam[], style: ModelStyle, timeoutMs: number, tools?: Anthropic.Beta.BetaToolUnion[]): Promise<Anthropic.Beta.BetaMessage> {
   const api = claude()!;
   const sonnet = model === "sonnet" || !!style.heavy;
+  const notes = !!style.notes && sonnet && !style.heavy;
   return api.beta.messages.create(
     {
       model: style.heavy ? AI.refereeModel : AI.models[model],
@@ -318,7 +340,8 @@ async function askOnce(model: AiModel, system: string, messages: Anthropic.Beta.
       messages,
       output_config: { effort: style.effort },
       ...(tools?.length ? { tools, cache_control: { type: "ephemeral" as const } } : {}),
-      ...(sonnet ? { betas: [FALLBACK_BETA], fallbacks: "default" as const } : {}),
+      ...(sonnet ? { betas: [FALLBACK_BETA, ...(notes ? [NOTES_BETA] : [])], fallbacks: "default" as const } : {}),
+      ...(notes ? { thinking: { type: "adaptive" as const, display: "updates" as const } } : {}),
     },
     { timeout: timeoutMs },
   );
@@ -432,7 +455,7 @@ export async function askModel<T>(session: Session, model: AiModel, action: Erro
         for (let more = 0; r.stop === "pause_turn" && more < 3 && left() >= RETRY_MIN_MS; more++) {
           const next = priced(style, fromClaude(model, await ask(model, system, [...messages, { role: "assistant", content: r.turn }], style, left(), tools)));
           spent += next.credits;
-          Object.assign(r, { content: r.content + next.content, calls: [...r.calls, ...next.calls], turn: [...r.turn, ...next.turn], stop: next.stop });
+          Object.assign(r, { content: r.content + next.content, told: paragraphs(r.told, next.told), calls: [...r.calls, ...next.calls], turn: [...r.turn, ...next.turn], stop: next.stop });
         }
         // Kept for the next step only with its server-side calls answered (a paused one is sent back whole above).
         r.turn = pairedTurn(r.turn);
@@ -442,7 +465,7 @@ export async function askModel<T>(session: Session, model: AiModel, action: Erro
         }
         if (native) {
           // Cut off at the length limit: its calls are incomplete, so none are made; the loop has it write less.
-          response = NextResponse.json(r.stop === "max_tokens" ? native.cut(r.content) : native.read(r.content, r.calls, r.turn));
+          response = NextResponse.json(r.stop === "max_tokens" ? native.cut(r.content) : native.read(r.calls.length ? r.told : r.content, r.calls, r.turn));
           ok = true;
         } else if (r.stop === "max_tokens") {
           response = apiError("too_large", 413, action);

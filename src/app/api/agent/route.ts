@@ -9,7 +9,7 @@
 // step and reads all but the newest part from the prompt cache. Old apps send `steps` instead: the
 // request is rebuilt from them each time.
 import { NextResponse } from "next/server";
-import { agentMessages, agentRequest, cutNativeReply, liveAnswer, parseAgentReply, readNativeReply, rulesFor, salvageAgentReply, toolsFor, type LiveMessage } from "@/lib/ai/agent";
+import { agentMessages, agentRequest, cutNativeReply, liveAnswer, parseAgentReply, QUIET_NOTE, QUIET_STEPS, quietSteps, readNativeReply, rulesFor, salvageAgentReply, toolsFor, type LiveMessage } from "@/lib/ai/agent";
 import { AGENT_STYLE, ASSISTANT_LONG } from "@/config/app";
 import { CHECK, askModel, modelFrom, toClaude, type ClaudeChat } from "@/lib/server/llm";
 import { readBody, requireSession, type Session } from "@/lib/server/session";
@@ -154,7 +154,8 @@ async function step(request: Request, session: Session, input: AgentInput, ctx: 
       cut: (content) => ({ ...cutNativeReply(content), turns: kept }),
     });
   // Where it stands, at each step: the step, and the AI requests and GPU runs left today.
-  const status = await agentStatus(session, before.filter((m) => m.role === "assistant").length + 1);
+  const quiet = quietSteps(before);
+  const status = [await agentStatus(session, before.filter((m) => m.role === "assistant").length + 1), quiet > 0 && quiet % QUIET_STEPS === 0 ? QUIET_NOTE : ""].filter(Boolean).join("\n");
   const last = added.at(-1);
   // The first step's messages come from toClaude, whose content may be plain text.
   if (last?.role === "user") {

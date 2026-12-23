@@ -5,7 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 // The server's Supabase client is never used here (the session is a stand-in), only imported.
 vi.mock("@/lib/server/session", () => ({ apiError: (kind: string, status: number) => new Response(JSON.stringify({ code: kind }), { status }), jsonError: (status: number, error: string) => new Response(JSON.stringify({ error }), { status }) }));
 import { AI_BAD_KEY, AI_NO_CREDIT, AI_REFUSED_KEY, askModel, redacted, askVision, creditsFor, limitMessage, modelFrom, toClaude } from "@/lib/server/llm";
-import { AGENT_TOOLS, agentMessages, agentRequest, cutNativeReply, parseAgentReply, readNativeReply } from "@/lib/ai/agent";
+import { AGENT_TOOLS, agentMessages, agentRequest, cutNativeReply, parseAgentReply, quietSteps, readNativeReply } from "@/lib/ai/agent";
 import { AGENT_STYLE, AI } from "@/config/app";
 import type { Session } from "@/lib/server/session";
 
@@ -59,6 +59,7 @@ describe("the Assistant asks Claude with native tools", () => {
     expect(b.temperature).toBeUndefined();
     expect((b.system as { cache_control?: unknown }[])[0]!.cache_control).toEqual({ type: "ephemeral" });
     expect(b.fallbacks).toBe("default");
+    expect(b.thinking).toEqual({ type: "adaptive", display: "updates" }); // its notes between calls come back with their words
     expect(rpcs.map((r) => r.name)).toEqual(["ai_claim", "ai_spent", "ai_release"]);
     expect(rpcs[0]!.args).toEqual({ per_day: AI.perDay, per_month: AI.creditsPerMonth, max_concurrent: 3 });
     // 10 input and 5 output tokens on Sonnet: (10 × $2 + 5 × $10) / 1M = $0.00007 = 0.007 credits.
@@ -87,6 +88,25 @@ describe("the Assistant asks Claude with native tools", () => {
     await askModel(session(), "haiku", "agent", agentMessages(input), (c) => parseAgentReply("python", c), AGENT_STYLE, undefined, native);
     expect(bodies[0]!.model).toBe(AI.models.haiku);
     expect(bodies[0]!.fallbacks).toBeUndefined();
+    expect(bodies[0]!.thinking).toBeUndefined();
+  });
+  it("what it says between its calls is shown, in order; an empty or interrupted note isn't, and an answer is only the answer", async () => {
+    const note = (thinking: string) => ({ type: "thinking", thinking, signature: "s" });
+    const call = { type: "tool_use", id: "t1", name: "run_cell", input: { cell: 1 } };
+    globalThis.fetch = vi.fn(async () => message([note(""), { type: "text", text: "Checking the file." }, note("It holds 9,054 signals. Running the baseline next."), call])) as typeof fetch;
+    expect((await (await ask()).json()).message).toBe("Checking the file.\n\nIt holds 9,054 signals. Running the baseline next.");
+    globalThis.fetch = vi.fn(async () => message([note("This part of the response was interrupted before it finished."), call])) as typeof fetch;
+    expect((await (await ask()).json()).message).toBe("");
+    globalThis.fetch = vi.fn(async () => message([note("Looking it up."), { type: "text", text: "It is 12." }])) as typeof fetch;
+    expect((await (await ask()).json()).message).toBe("It is 12.");
+  });
+  it("steps without a word are counted, so it is asked for one", () => {
+    const step = (...content: Record<string, unknown>[]) => ({ role: "assistant" as const, content });
+    const call = { type: "tool_use", id: "t", name: "run_cell", input: {} };
+    const got = { role: "user" as const, content: [{ type: "tool_result", tool_use_id: "t", content: "ok" }] };
+    const silent = step({ type: "thinking", thinking: "", signature: "s" }, call);
+    expect(quietSteps([got, step({ type: "text", text: "Starting." }, call), got, silent, got, silent, got])).toBe(2);
+    expect(quietSteps([got, silent, got, step({ type: "thinking", thinking: "Found it.", signature: "s" }, call)])).toBe(0);
   });
 });
 

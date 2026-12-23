@@ -6,10 +6,13 @@ import { headCut, type AssistantAnswer } from "./assistant";
 /** Whole seconds between two times (to now when `to` is left out). */
 export const seconds = (from: string, to?: string) => Math.max(0, Math.round(((to ? Date.parse(to) : Date.now()) - Date.parse(from)) / 1000));
 
+/** How much of what it said is kept with the turn (lib/ai/assistant.ts agentLog); while it works, all of it is read. */
+const KEPT_WORDS = 12;
+
 /** What it said along the way (its last words are the answer once it is done), and what it did, each knowing the words it came after. */
 export function toldInOrder(s: AgentState): { narration: string[]; actions: AgentAction[] } {
   const said = s.steps.flatMap((st, i) => (st.message.trim() ? [{ i, text: st.message.trim() }] : []));
-  const kept = (s.status === "done" ? said.slice(0, -1) : said).slice(-12);
+  const kept = (s.status === "done" ? said.slice(0, -1) : said).slice(s.status === "working" ? 0 : -KEPT_WORDS);
   const actions = s.steps.flatMap((st, i) => {
     const after = kept.findLastIndex((w) => w.i <= i);
     return st.actions.map((a) => (after < 0 ? a : { ...a, after }));
@@ -33,6 +36,29 @@ export function inOrder(narration: readonly string[], actions: readonly AgentAct
   }
   say(narration.length);
   return out;
+}
+
+/** Several things done one after the other, in one line: "Ran 5 commands · changed 2 files · 1 failed". */
+export function didLine(actions: readonly AgentAction[]): string {
+  const kinds: [(a: AgentAction) => boolean, string, string][] = [
+    [(a) => a.detail?.kind === "terminal", "ran", "command"],
+    [(a) => a.text.startsWith("Ran cell "), "ran", "cell"],
+    [(a) => /^Read (?!note )/.test(a.text), "read", "file"],
+    [(a) => /^(Created|Rewrote|Changed) (?!cell )/.test(a.text), "changed", "file"],
+  ];
+  const counts = kinds.map(() => 0);
+  let others = 0;
+  for (const a of actions) {
+    const k = kinds.findIndex(([is]) => is(a));
+    if (k < 0) others++;
+    else counts[k]!++;
+  }
+  const parts = kinds.flatMap(([, did, what], i) => (counts[i] ? [`${did} ${counts[i]} ${what}${counts[i] === 1 ? "" : "s"}`] : []));
+  if (others) parts.push(`${others} ${parts.length ? "other " : ""}step${others === 1 ? "" : "s"}`);
+  const failed = actions.filter((a) => a.tone === "fail").length;
+  if (failed) parts.push(`${failed} failed`);
+  const line = parts.join(" · ");
+  return line.charAt(0).toUpperCase() + line.slice(1);
 }
 
 /** What a finished request keeps with its turn: the summary the history reads, its answer, how it went, and what Undo needs. */
