@@ -49,6 +49,9 @@ export default function GuidePage() {
             <li><strong>Same files:</strong> the Assistant works in the same folder, so each sees what the other did.</li>
             <li><strong>Tabs:</strong> tap <strong>+</strong> for another terminal, and its name to go to it. Closing one stops what runs in it.</li>
             <li><strong>Cells:</strong> a cell runs Python. As in Jupyter, mark a command to run it there: <code>%pip install …</code>, <code>!git clone …</code> or a whole <code>%%bash</code> cell. Without the mark, the cell offers to run it in the Terminal.</li>
+            <li><strong>Size:</strong> up to 16 CPUs and 64 GB of memory. CPU work has no daily limit; one machine runs for up to 24 hours.</li>
+            <li><strong>GPU:</strong> put <code>gpu</code> in front, with a card and a time if you like: <code>gpu A100 2h python train.py</code>. It starts with a T4 for an hour, and each hour counts as one GPU run. <code>gpu off</code> ends it.</li>
+            <li><strong>A clean machine:</strong> <code>on test1 npm test</code> runs on a separate one with installs of its own and the same files. <code>on test1 off</code> ends it.</li>
           </ul>
         </Topic>
         <Topic title="On your Android phone">

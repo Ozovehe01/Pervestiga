@@ -50,6 +50,41 @@ class Machine(unittest.TestCase):
         self.sh("rm -rf 'a b'; mkdir gone; cd gone; rmdir ../gone")
         self.assertEqual(self.sh("pwd")["done"]["exit"], 0)
 
+    def test_installs_are_kept_and_put_back(self):
+        """What changes outside the storage is there again on the next machine, made from the same system."""
+        root, kept = os.path.join(self.d, "usr"), os.path.join(self.d, "kept-system")
+        fresh = lambda: (subprocess.run(["rm", "-rf", root, self.env["PV_MACHINE"]], check=True), os.makedirs(root + "/bin"), open(root + "/bin/old", "w").close(), open(root + "/bin/gone", "w").close(), subprocess.run(["sh", "-c", f"find {root} -xdev \\( -type f -o -type l \\) -printf '%y %s %Ts %p\\t%l\\n' > {self.d}/listed"], check=True))  # noqa: E731
+        self.env.update(PV_SYSTEM=kept, PV_ROOTS=root, PV_LIFE="3600", PV_LISTED=os.path.join(self.d, "listed"))
+        serve = lambda: subprocess.Popen([sys.executable, PROGRAM, "serve"], env=self.env)  # noqa: E731
+        fresh()
+        p = serve()
+        self.assertEqual(self.sh(f"echo new > {root}/bin/tool; chmod 755 {root}/bin/tool; ln -s tool {root}/bin/link; mkdir -p {root}/share/x; echo d > {root}/share/x/d; rm {root}/bin/gone; echo more >> {root}/bin/old")["done"]["exit"], 0)
+        self.assertGreater(self.ask("settle")["left"], 3500)
+        self.assertEqual(p.wait(timeout=20), 0)
+        fresh()
+        p = serve()
+        self.assertEqual(self.sh(f"cat {root}/bin/link {root}/share/x/d {root}/bin/old; ls {root}/bin; test -x {root}/bin/tool")["text"], "new\nd\nmore\nlink\nold\ntool\n")
+        before = os.stat(os.path.join(kept, os.listdir(kept)[0])).st_mtime_ns
+        self.assertEqual(p.wait(timeout=20), 0)
+        self.assertEqual(os.stat(os.path.join(kept, os.listdir(kept)[0])).st_mtime_ns, before)  # nothing new: not written again
+        # One that only reads them (a machine with a GPU) has them, and keeps nothing.
+        fresh()
+        self.env["PV_SYSTEM_READ"] = "1"
+        p = serve()
+        self.sh(f"cat {root}/bin/tool; echo x > {root}/bin/here")
+        self.assertEqual(p.wait(timeout=20), 0)
+        self.assertEqual(os.stat(os.path.join(kept, os.listdir(kept)[0])).st_mtime_ns, before)
+
+    def test_beside_the_users_own(self):
+        self.file("sub/a", "")
+        self.env["PV_ON"] = "gpu"
+        r = self.sh("pwd", cwd=os.path.join(self.work, "sub"))
+        self.assertEqual(r["text"], self.work + "/sub\n")
+        os.makedirs(self.env["PV_MACHINE"], exist_ok=True)
+        with open(os.path.join(self.env["PV_MACHINE"], "until"), "w") as f:
+            f.write(str(time.time() + 10))
+        self.assertIn("time is over", self.ask("run", command="ls")["said"])
+
     def test_each_tab_is_a_shell_of_its_own(self):
         self.sh("mkdir one two; cd one; X=1")
         self.assertEqual(self.sh("cd two; X=2; pwd", tab=2)["cwd"], self.work + "/two")

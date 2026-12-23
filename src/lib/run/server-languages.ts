@@ -60,7 +60,12 @@ export function pythonImageLayers(packages: readonly string[] = []): string[][] 
 }
 
 /** What the workspace's machine has on top of the cells' Python image: the tools a terminal needs (search, git hosting, Node, tests). */
-export const machineLayers = (): string[][] => [...pythonImageLayers(), pythonImage.machine];
+export const machineLayers = (): string[][] => [
+  ...pythonImageLayers(),
+  pythonImage.machine,
+  // The system as it was made, so what is installed later is known and kept (pv_machine.py as_made).
+  ["RUN find /usr /etc /opt /var /srv /root /home -xdev \\( -type f -o -type l \\) -printf '%y %s %Ts %p\\t%l\\n' > /opt/pv.system"],
+];
 
 /** Server runs return figures, tables and charts inline after this mark on stdout (pv_capture.BUNDLE_MARK). */
 export const BUNDLE_MARK = "\n\u0000PV-OUTPUTS\u0000";

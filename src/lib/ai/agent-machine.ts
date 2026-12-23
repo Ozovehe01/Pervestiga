@@ -42,7 +42,7 @@ export function machineTools(phone: boolean, phoneMachine = false, typing = fals
       command: str(`The command, or a few joined with && ; quote paths with spaces. ${typing ? "One that asks something needs interactive, or its own flag (-y, --no-input)" : "Never one that waits for typing (use -y, --no-input)"}`),
       about: str("What it does, in three to eight plain words for a user who doesn't read commands, such as: Running the tests"),
       background: { type: "boolean", description: "true for a server or a long job: it is left running and you go on" },
-      minutes: { type: "number", description: `Optional: end it after this many minutes (${MACHINE_COMMAND_S.default / 60} when left out, up to ${MACHINE_COMMAND_S.max / 60})` },
+      minutes: { type: "number", description: `Optional: end it after this many minutes. Left out, it runs until it ends` },
       ...(typing ? { interactive: { type: "boolean", description: "true for a program that talks to a person: it asks questions, or draws the whole screen (a login, a REPL, a setup wizard, vim, htop, another agent's CLI). It opens in a terminal, you see its screen, and shell_type types to it" } } : {}),
     }, phoneMachine ? ["where", "command", "about"] : ["command", "about"]),
     tool("shell_more", "Waits for more output of a command left running, or its end.", { job: str("Its job number") }, ["job"]),
@@ -84,8 +84,9 @@ const phoneMachineRule = (typing: boolean) => [
 export function machineRule(noteId: string | undefined, phone: boolean, phoneMachine = false, typing = false): string {
   const home = noteId ? `/lab/work/${noteId}` : "/lab/work";
   return [
-    `Your computer: this note has a workspace on a Linux machine in the cloud (4 CPUs, 8 GB memory, no GPU, the whole internet, you are root). Its folder is ${home}. It has bash, git, gh, ripgrep (rg), fd, jq, Python with the server's libraries, uv, pytest, ruff, Node and npm, gcc, cmake, sqlite3, pandoc and ffmpeg; install anything else with apt-get, pip or npm (everyday programs that are missing install themselves when called). The user has the same shell open as the note's terminal: they see each command you run, may have run their own, and may have moved it: run pwd and ls first.`,
-    `Files under /lab are kept, and server cells see the same ones: put a module, a script or prepared data in ${home} and a cell imports or opens it by that whole path. What pip and npm install is kept for this note, and its server cells import it too; the home folder (~) is kept. What apt-get installs, and files elsewhere, go when the machine sleeps, about ten minutes after its last use, so keep apt-get lines in ${home}/setup.sh when the work needs them again.`,
+    `Your computer: this note has a workspace on a Linux machine in the cloud (up to 16 CPUs and 64 GB memory, the whole internet, you are root). Its folder is ${home}. It has bash, git, gh, ripgrep (rg), fd, jq, Python with the server's libraries, uv, pytest, ruff, Node and npm, gcc, cmake, sqlite3, pandoc and ffmpeg; install anything else with apt-get, pip or npm (everyday programs that are missing install themselves when called). The user has the same shell open as the note's terminal: they see each command you run, may have run their own, and may have moved it: run pwd and ls first.`,
+    `Files under /lab are kept, and server cells see the same ones: put a module, a script or prepared data in ${home} and a cell imports or opens it by that whole path. What pip and npm install is kept for this note, and its server cells import it too; the home folder (~) is kept. What apt-get installs is kept too, and put back when the machine wakes. It sleeps about ten minutes after its last command ends, and runs for a day at most, so a longer job saves checkpoints.`,
+    `Two words at the very start of a shell command run it on another machine${phoneMachine ? " in the cloud (where: cloud)" : ""}, with the same /lab files, starting in the same folder. gpu: one with a GPU, with this note's installs: gpu python3 train.py is a T4 for up to an hour; gpu 3h A100 python3 train.py asks for a card (T4, L4, A10G, A100, L40S, A100-80GB, H100) and a time. It spends the user's GPU hours, so use it only when they agreed to a GPU, ask for the time the work needs, and end it with gpu off when done. on <name>: a separate clean machine you make for yourself, to test an install from nothing, run things that would clash, or work in parallel: on test1 bash setup.sh, and on test1 off when done. CPU machines have no allowance; Docker doesn't run on any of them.`,
     "Work as an engineer at a terminal does. Look first (ls, rg, git status, read_file), change files with edit_file or write_file, then run it. Check your own work before you say it is done: run the tests or the program, read what it printed, and look over your changes (git diff). For a program or a project, write files and tests here; keep cells for the experiment the note records: its results, figures and tables.",
     "Search with rg and read only the part you need; send long output to a file and look at its end. Start a server or a long job with background, go on working, and look at it with shell_more. A command that failed is read and understood before it is run again.",
     "GitHub: git already reaches the user's own account when they have connected it, so git clone, fetch and pull of https://github.com/owner/name work without a sign-in (gh is not signed in). To put work there, call save_to_github; once the user has said yes to a repository, git push to it works too. Commit only what the user would want kept, never a password or key, and never force-push or delete a branch unless they asked for exactly that.",
@@ -205,7 +206,7 @@ function told(job: string, command: string, about: string, last: ShellOutput, ou
     : d.why === "stopped"
       ? `Stopped after ${time(d.seconds)}.`
       : d.why === "limit"
-        ? `Ended at its time limit, after ${time(d.seconds)}. Give minutes for longer work, or run it with background.`
+        ? `Ended at its time limit, after ${time(d.seconds)}. Give it more minutes, or none.`
         : d.why === "output"
           ? "Ended: it printed more than 50 MB. Send its output to a file."
           : d.why
@@ -234,19 +235,19 @@ export function askToSave(call: Extract<MachineCall, { tool: "save_to_github" }>
 }
 
 /** Makes one call on the machine: what goes back to the agent, and the line the user reads. Throws with words when it can't. */
-export async function machineCall(call: MachineCall, m: Machine, undo: AgentUndo, signal: AbortSignal, onLive?: OnLive): Promise<{ result: string; action: AgentAction }> {
+export async function machineCall(call: MachineCall, m: Machine, undo: AgentUndo, signal: AbortSignal, onLive?: OnLive, gpuOk = false): Promise<{ result: string; action: AgentAction }> {
   if (call.tool === "save_to_github") return askToSave(call);
   const jobs = jobsOf(m);
   if (call.tool === "shell") {
     const mark = await keepFirst(m, undo, signal);
     if (call.interactive) {
       const screen = screenOf("", TTY.columns, TTY.lines);
-      const first = await m.ask({ op: "run", command: call.command, wait: 1, limit: MACHINE_COMMAND_S.max, tty: { ...TTY }, ...(mark ? { mark } : {}) }, signal);
+      const first = await m.ask({ op: "run", command: call.command, wait: 1, limit: MACHINE_COMMAND_S.max, tty: { ...TTY }, gpuOk, ...(mark ? { mark } : {}) }, signal);
       const last = await watch(m, first, call.command, screen, mark, signal, onLive);
       if (!last.done) jobs.set(first.job, { command: call.command, about: call.about, at: last.at, screen });
       return told(first.job, call.command, call.about, last, screen.text().trimEnd(), newlyChanged(undo, last.files), false, true);
     }
-    const first = await m.ask({ op: "run", command: call.command, wait: call.background ? BACKGROUND_S : FIRST_S, ...(call.minutes ? { limit: Math.ceil(call.minutes * 60) } : call.background ? { limit: MACHINE_COMMAND_S.max } : {}), ...(mark ? { mark } : {}) }, signal);
+    const first = await m.ask({ op: "run", command: call.command, wait: call.background ? BACKGROUND_S : FIRST_S, ...(call.minutes ? { limit: Math.min(MACHINE_COMMAND_S.max, Math.ceil(call.minutes * 60)) } : {}), gpuOk, ...(mark ? { mark } : {}) }, signal);
     const { last, output } = await follow(m, first, call.command, call.background ? 0 : FOREGROUND_S, mark, signal, onLive);
     if (!last.done) jobs.set(first.job, { command: call.command, about: call.about, at: last.at });
     return told(first.job, call.command, call.about, last, output, newlyChanged(undo, last.files), !!call.background);

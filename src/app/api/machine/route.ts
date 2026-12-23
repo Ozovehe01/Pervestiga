@@ -5,8 +5,8 @@ import { NextResponse } from "next/server";
 import { machineRequest } from "@/lib/ai/machine";
 import { appOrigin } from "@/lib/server/background-runs";
 import { machineGitConfig } from "@/lib/server/github";
-import { takeLab } from "@/lib/server/lab-limits";
 import { askMachine, MachineRefused, MachineSaid } from "@/lib/server/machine";
+import { machineGpu } from "@/lib/server/machine-gpu";
 import { runEnv } from "@/lib/server/run-prep";
 import { apiError, jsonError, readBody, requireSession } from "@/lib/server/session";
 
@@ -19,7 +19,7 @@ export async function POST(request: Request) {
   const input = await readBody(request, (v) => machineRequest.safeParse(v));
   if (input instanceof NextResponse) return input;
   try {
-    return NextResponse.json(await askMachine(session.userId, input, { env: () => runEnv(session, request), git: () => machineGitConfig(session, appOrigin(request)), allow: () => takeLab(session, "machine") }));
+    return NextResponse.json(await askMachine(session.userId, input, { env: () => runEnv(session, request), git: () => machineGitConfig(session, appOrigin(request)), gpu: (want) => machineGpu(session, want) }));
   } catch (e) {
     if (e instanceof MachineSaid) return jsonError(422, e.message);
     if (e instanceof MachineRefused) return e.response;

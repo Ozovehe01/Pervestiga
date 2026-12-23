@@ -163,6 +163,8 @@ export async function startOnModal(language: ServerLanguageId, code: string, d: 
 
 /** Deletes a user's own persistent volumes (lab and download cache), for account deletion. Gone already is fine. */
 export async function deleteUserVolumes(userId: string): Promise<void> {
+  // The machines beside their own end first: one still going would write there again.
+  await otherMachines(userId).then((all) => all.forEach((o) => o.machine.end())).catch(() => {});
   const mine = [labVolumeName(userId), cacheVolumeName(userId)].filter((n): n is string => n !== null);
   await Promise.all(mine.map((n) => modal().volumes.delete(n, { allowMissing: true }).catch(() => {})));
 }
@@ -224,8 +226,25 @@ export async function runOnModal(language: ServerLanguageId, code: string, d: Di
 
 // ------------------------------------------------------------------ the workspace's machine (machine.ts)
 
-/** Longest one lives, whatever it is doing; it ends by itself long before when nobody uses it. */
-const MACHINE_LIFE_MS = 6 * 3600_000;
+/** Longest one lives, whatever it is doing (the provider's own longest); it ends by itself long before when nobody uses it. */
+export const MACHINE_LIFE_S = 24 * 3600;
+/**
+ * What a machine may grow to. It holds the first of each pair and pays for more only while it uses it,
+ * so the size is a ceiling, not a price.
+ */
+const MACHINE_SIZE = { cpu: 2, cpuLimit: 16, memoryMiB: 2048, memoryLimitMiB: 65_536 } as const;
+const GPU_MACHINE_SIZE = { cpu: 2, cpuLimit: 8, memoryMiB: 8192, memoryLimitMiB: 32_768 } as const;
+
+/** What a machine is started as: its name, its program, that program's settings, how long it lives, and its card. */
+export interface MachineStart {
+  name: string;
+  command: string[];
+  env: Record<string, string>;
+  lifeSec: number;
+  /** Which of the user's machines it is: "" their own, "gpu", or a separate one's name. */
+  on: string;
+  gpu?: string;
+}
 
 /** A machine that stays: what machine.ts needs of it, whoever provides it. */
 export interface CloudMachine {
@@ -263,16 +282,28 @@ export async function findMachine(name: string): Promise<CloudMachine | null> {
   }
 }
 
-/** Starts the user's cloud machine: the cells' Python with a terminal's tools, their storage, and the whole web. No GPU. "taken" when one of that name started meanwhile. */
-export async function startMachine(userId: string, name: string, command: string[]): Promise<CloudMachine | "taken"> {
+/** The user's machines running beside their own: which each is, and how to ask it. */
+export async function otherMachines(userId: string): Promise<{ on: string; machine: CloudMachine }[]> {
   const m = modal();
   const app = await m.apps.fromName(APP_NAME, { createIfMissing: true });
-  const kept = await userCache(m, userId, {});
+  const out: { on: string; machine: CloudMachine }[] = [];
+  for await (const sb of m.sandboxes.list({ appId: app.appId, tags: { beside: userId } })) {
+    const { on } = await sb.getTags();
+    if (on) out.push({ on, machine: machineOf(sb) });
+  }
+  return out;
+}
+
+/** Starts one of the user's cloud machines: the cells' Python with a terminal's tools, their storage, and the whole web. "taken" when one of that name started meanwhile. */
+export async function startMachine(userId: string, { name, command, env, lifeSec, on, gpu }: MachineStart): Promise<CloudMachine | "taken"> {
+  const m = modal();
+  const app = await m.apps.fromName(APP_NAME, { createIfMissing: true });
+  const kept = await userCache(m, userId, env);
   // Its files would go with it: better to say it can't start than to lose them.
   if (!("volumes" in kept) || !kept.volumes?.[LAB_DIR]) throw new Error("the user's storage isn't available");
   const image = machineLayers().reduce((img, layer) => img.dockerfileCommands(layer), m.images.fromRegistry(IMAGES.python));
   try {
-    return machineOf(await m.sandboxes.create(app, image, { cpu: 2, cpuLimit: LIMITS.cpu, memoryMiB: 2048, memoryLimitMiB: LIMITS.memoryLimitMiB, timeoutMs: MACHINE_LIFE_MS, name, command, ...kept }));
+    return machineOf(await m.sandboxes.create(app, image, { ...(gpu ? { ...GPU_MACHINE_SIZE, gpu } : MACHINE_SIZE), timeoutMs: lifeSec * 1000, name, command, ...(on ? { tags: { beside: userId, on } } : {}), ...kept }));
   } catch (e) {
     if (e instanceof AlreadyExistsError) return "taken";
     throw e;

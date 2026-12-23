@@ -85,7 +85,7 @@ const phoneCalls = (maxText: number) =>
 /** A cell's "Note before run" or "Note after run" (CELL_NOTE_TOOLS): made by an app that says it can (agentRequest.cellNotes). */
 const cellNoteCall = z.object({ tool: z.literal("write_cell_note"), cell: cellNumber, side: z.enum(["before", "after"]), text: z.string().trim().min(1).max(4_000) });
 /** On the workspace's cloud machine (agent-machine.ts): made by an app that says it can (agentRequest.machine). */
-const machineJob = z.string().regex(/^p?\d{1,9}$/); // p: the phone's own
+const machineJob = z.string().regex(/^(?:p\d{1,9}|\d{1,9}(?:@[a-z][a-z0-9]{0,9})?)$/); // p: the phone's own; @: another machine than the user's own
 const shellCalls = [
   z.object({ tool: z.literal("shell"), where: z.enum(["phone", "cloud"]).optional().catch(undefined), command: z.string().trim().min(1).max(AGENT_LIMITS.maxCodeChars), about: z.string().trim().max(200).default(""), background: z.boolean().optional().catch(undefined), minutes: z.number().positive().max(240).optional().catch(undefined), interactive: z.boolean().optional().catch(undefined) }),
   z.object({ tool: z.literal("shell_type"), job: machineJob, text: z.string().max(20_000).default(""), keys: z.array(z.string().max(20)).max(60).optional().catch(undefined) }),
@@ -911,6 +911,8 @@ export interface AgentNote {
   setCode(id: string, code: string): Promise<void>;
   /** Runs a cell on the device (moving to the server by itself when it must), or on the server when asked; resolves when its run is saved. */
   run(id: string, where?: RunWhere, agent?: { gpuOk: boolean }): Promise<void>;
+  /** Whether the user agreed to a GPU for this request (runAgent sets it), for the machine's commands. */
+  gpuOk?: () => boolean;
   /** Deletes a cell (cells the agent added: delete_cell, and Undo). */
   remove(id: string): Promise<void>;
   /** Replaces the note's text (write_note, replace_note, and Undo); saved like typing. */
@@ -1330,6 +1332,7 @@ export async function runAgent(
   const acting: AgentNote = {
     ...note,
     run: (id, where) => note.run(id, where, { gpuOk }),
+    gpuOk: () => gpuOk,
     ...(models ? { models: { ...models, try: (e, prompt) => (gpuOk ? models.try(e, prompt) : Promise.reject(new Error(GPU_ASK))) } } : {}),
   };
   const keep = (step: AgentStep, ids?: readonly string[]) => {
@@ -1885,7 +1888,7 @@ async function papersCall(query: string, since: number | undefined, note: AgentN
 /** Makes one call on the note: what goes back to the agent, and the line the user reads. */
 export async function makeCall(call: AgentCall, note: AgentNote, undo: AgentUndo, signal: AbortSignal = new AbortController().signal, reach?: Reach, onLive?: OnLive): Promise<{ result: string; action: AgentAction }> {
   try {
-    if (note.machine && isMachineCall(call)) return await machineCall(call, note.machine, undo, signal, onLive);
+    if (note.machine && isMachineCall(call)) return await machineCall(call, note.machine, undo, signal, onLive, note.gpuOk?.() ?? false);
     if (call.tool === "find_notes" || call.tool === "read_note" || call.tool === "ask_note" || call.tool === "propose_change") return await notesCall(call, reach, signal);
     if (call.tool === "list_data" || call.tool === "save_data" || call.tool === "delete_data" || call.tool === "find_datasets") return await dataCall(call, note.data);
     if (call.tool === "find_papers") return await papersCall(call.query, call.since, note);

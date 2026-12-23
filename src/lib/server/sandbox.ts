@@ -13,7 +13,10 @@ export {
   labDownloadOnModal as labDownload, // a short-lived private download of one lab path
   findMachine, // the user's cloud machine, when it is running (machine.ts asks it)
   startMachine, // … and one started
+  otherMachines, // the ones running beside it
+  MACHINE_LIFE_S,
   type CloudMachine,
+  type MachineStart,
   deleteUserVolumes, // a deleted account's own storage (lab, download cache)
 } from "./modal";
 /** As startInBackground, on the user's own account. */

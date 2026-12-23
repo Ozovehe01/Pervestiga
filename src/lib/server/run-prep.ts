@@ -30,7 +30,7 @@ const runBody = z.object({
 
 /** Said to the Assistant (and shown on the cell) when it would use a GPU the user didn't agree to: nothing ran, nothing was counted. */
 export const AGENT_GPU_ASK =
-  "Not run: this cell would use a GPU, and the user hasn't agreed to GPU use for this request. Ask them first (call finish and say why it needs a GPU), or add # gpu: none at the top of the cell to run it on the CPU.";
+  "Not run: this would use a GPU, and the user hasn't agreed to GPU use for this request. Ask them first (call finish and say why it needs a GPU), or run it on the CPU: # gpu: none at the top of a cell, or no gpu in front of a command.";
 
 interface PreparedRun {
   session: Session;
@@ -130,7 +130,7 @@ export async function agentRunLimits(session: Session, cellId: string | undefine
 }
 
 /** Less GPU time left than this: no new GPU run (it couldn't do anything useful). */
-const GPU_MIN_LEFT = 2;
+export const GPU_MIN_LEFT = 2;
 
 /** Said to the Assistant (and on the cell) when the plan's GPU budget is used up: nothing ran. */
 export const budgetUsed = (total: number, used: number) =>
@@ -166,7 +166,7 @@ export async function takeGpuRun(session: Session, d: Directives): Promise<NextR
  * (run_refund checks it, so a user can't refund themselves); without it, or if the refund fails,
  * nothing changes. Never throws.
  */
-export async function refundGpuRun(session: Session, d: Directives): Promise<void> {
+export async function refundGpuRun(session: Session, d: { gpu: string | null }): Promise<void> {
   const key = process.env.RUN_REFUND_KEY;
   if (!d.gpu || !key) return;
   const r = await Promise.resolve(session.db.rpc("run_refund", { key })).catch((e: unknown) => ({ data: null, error: e }));

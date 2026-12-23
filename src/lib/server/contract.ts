@@ -22,7 +22,7 @@ export type Contract = {
 
 export const NO_CONTRACT: Contract = { pending: null, active: null, reqs: [], owner: null, used: null };
 
-const db = (session: Session) => session.db.from?.bind(session.db);
+export const db = (session: Session) => session.db.from?.bind(session.db);
 
 export async function loadContract(session: Session, noteId: string | undefined): Promise<Contract> {
   const from = db(session);
@@ -54,7 +54,16 @@ async function gpuUsed(session: Session, noteId: string, p: Proposal): Promise<n
     return null;
   }
   const n = Number(r.data);
-  return Number.isFinite(n) ? n : null;
+  if (!Number.isFinite(n)) return null;
+  // The machines with a GPU the Assistant started for the note (machine-gpu.ts) have no cell to be counted by.
+  const from = db(session);
+  if (!from) return n;
+  const own = await from("server_runs").select("started_at, finished_at").eq("meta->>machine", noteId).gte("started_at", p.decided_at ?? p.created_at);
+  if (own.error) {
+    console.warn("contract: GPU machines not read", own.error);
+    return null;
+  }
+  return ((own.data ?? []) as { started_at: string; finished_at: string }[]).reduce((sum, m) => sum + (Date.parse(m.finished_at) - Date.parse(m.started_at)) / 60_000, n);
 }
 
 /** The note's figures and words now (for the gate, and the start count of a report item). */
@@ -197,11 +206,15 @@ export async function noteOf(session: Session, cellId: string): Promise<string |
 
 /** The approved plan of the cell's note and the GPU minutes it has used; null when there's none. */
 export async function runBudget(session: Session, cellId: string): Promise<RunBudget | null> {
+  const noteId = await noteOf(session, cellId);
+  return noteId ? noteBudget(session, noteId) : null;
+}
+
+/** The same, for a note. */
+export async function noteBudget(session: Session, noteId: string): Promise<RunBudget | null> {
   const from = db(session);
   if (!from) return null;
   try {
-    const noteId = await noteOf(session, cellId);
-    if (!noteId) return null;
     const p = await from("assistant_proposals").select(P_COLS).eq("note_id", noteId).eq("status", "approved").order("created_at", { ascending: false }).limit(1).maybeSingle();
     const proposal = p.data as Proposal | null;
     if (!proposal) return null;

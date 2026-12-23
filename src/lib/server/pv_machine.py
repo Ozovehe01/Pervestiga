@@ -17,12 +17,18 @@ on after the request that started them, and their output is read as it grows.
     write  {path, text}  edit {path, find, replace, all}
     mark   {label}       undo {mark, only}  keep every file as it is now; put them back
     diff   {mark}                       what changed since
-    settle {}                           save now; whether the storage may be read again
+    settle {}                           save now; whether the storage may be read again, and how long this machine has left
 Each request names its `space`: the note. `tab`, with run, complete and clear: which of its terminals, each a shell
 with a folder and variables of its own; 1, when it isn't said, is the Assistant's too.
+
+A user has one machine, and others beside it when they ask: one with a GPU, or a separate one by name (PV_ON).
+What is installed outside the storage (apt-get, /usr/local, /opt, /etc) is kept there too, and put back when a
+machine starts again (keep, put_back).
 """
 import errno
 import fcntl
+import hashlib
+import io
 import json
 import os
 import pty
@@ -33,6 +39,7 @@ import signal
 import struct
 import subprocess
 import sys
+import tarfile
 import tempfile
 import termios
 import time
@@ -64,6 +71,18 @@ GET = os.path.join(HERE, "pv_get.sh")
 TOOLS = os.path.join(ROOT, "tools")
 # What is installed for a note stays in the user's storage: pip's and npm's packages, and the home folder's settings and sign-ins.
 ENVS = os.environ.get("PV_ENVS", "")
+# Which machine this is: "" the user's own, "gpu", or a separate one's name. The first has no word for itself.
+ON = os.environ.get("PV_ON", "")
+# How long it lives in all, in seconds: its provider ends it then, whatever it is doing.
+LIFE = int(os.environ.get("PV_LIFE", "0"))
+# Where the system's own changes are kept, whether this machine keeps its own, and the folders looked at for them.
+SYSTEM = os.environ.get("PV_SYSTEM", "")
+# Every file of the system as it was made, listed when its image was built (server-languages.ts machineLayers).
+LISTED = os.environ.get("PV_LISTED", "/opt/pv.system")
+KEEPS_SYSTEM = os.environ.get("PV_SYSTEM_READ", "") != "1"
+ROOTS = os.environ.get("PV_ROOTS", "/usr:/etc:/opt:/var:/srv:/root:/home").split(":")
+NOT_KEPT = ("/opt/pv", "/opt/pv.system", "/var/cache", "/var/log", "/var/tmp", "/var/run", "/var/lib/apt/lists", "/etc/hosts", "/etc/hostname", "/etc/resolv.conf", "/etc/mtab", "/etc/gitconfig", "/root/.cache")
+SYSTEM_MOST = 20 * 1024**3
 
 
 class Said(Exception):
@@ -121,6 +140,135 @@ def alive():
     os.makedirs(ROOT, exist_ok=True)
     with open(ALIVE, "a"):
         os.utime(ALIVE)
+
+
+def left():
+    """Seconds this machine still has; None when nobody said."""
+    until = text_of(os.path.join(ROOT, "until"))
+    return max(0, int(float(until) - time.time())) if until else None
+
+
+# ------------------------------------------------------------------ what is installed, kept while the machine sleeps
+
+
+def system():
+    """Every file of the system, with what tells whether it changed: its size and time, or where a link points."""
+    out, stack = {}, [r for r in ROOTS if os.path.isdir(r) and not os.path.islink(r)]
+    mounts = {r: os.lstat(r).st_dev for r in stack}
+    dev = set(mounts.values())
+    while stack:
+        try:
+            entries = list(os.scandir(stack.pop()))
+        except OSError:
+            continue
+        for e in entries:
+            if e.path in NOT_KEPT or e.name == "__pycache__":
+                continue
+            try:
+                s = e.stat(follow_symlinks=False)
+            except OSError:
+                continue
+            if e.is_dir(follow_symlinks=False):
+                if s.st_dev in dev:
+                    stack.append(e.path)
+            elif e.is_symlink():
+                try:
+                    out[e.path] = os.readlink(e.path)
+                except OSError:
+                    pass
+            elif e.is_file(follow_symlinks=False):
+                out[e.path] = (s.st_size, int(s.st_mtime))
+    return out
+
+
+def as_made():
+    """The system before anything was installed on it."""
+    try:
+        with open(LISTED, encoding="utf-8", errors="surrogateescape") as f:
+            rows = [r.rstrip("\n").split(" ", 3) for r in f]
+    except FileNotFoundError:
+        return system()
+    out = {}
+    for kind, size, at, p in (r for r in rows if len(r) == 4):
+        p, _, link = p.partition("\t")
+        if "/__pycache__/" not in p and not any(p == n or p.startswith(n + "/") for n in NOT_KEPT):
+            out[p] = link if kind == "l" else (int(size), int(at))
+    return out
+
+
+def fits():
+    """What the kept changes belong to: this system as it was made. Another one's packages would break it."""
+    h = hashlib.sha256(sys.version.encode())
+    for p in ("/var/lib/dpkg/status", "/etc/os-release"):
+        h.update(text_of(p).encode("utf-8", "replace"))
+    return h.hexdigest()[:12]
+
+
+def put_back(kept):
+    """What was installed the last time, back where it was. Returns what that is, as keep does."""
+    had = None
+    try:
+        with tarfile.open(kept) as t:
+            t.extraction_filter = tarfile.fully_trusted_filter  # the user's own files, on the user's own machine
+            for m in t:
+                if m.name == ".gone":
+                    said = json.load(t.extractfile(m))
+                    had = {p: v if isinstance(v, str) else tuple(v) for p, v in said["new"].items()}, said["gone"]
+                    for p in had[1]:
+                        if os.path.lexists(p):
+                            os.remove(p)
+                    continue
+                try:
+                    p = "/" + m.name
+                    if os.path.lexists(p) and not (os.path.isdir(p) and not os.path.islink(p)):
+                        os.remove(p)
+                    t.extract(m, "/", numeric_owner=True)
+                except OSError as e:
+                    print("not put back:", m.name, e, file=sys.stderr)
+    except FileNotFoundError:
+        pass
+    except (OSError, tarfile.TarError, ValueError) as e:
+        print("what was installed wasn't put back:", e, file=sys.stderr)
+    return had
+
+
+def keep(first, kept, last):
+    """The system's changes since it was made, in the user's storage. Returns what they were, to do it only when they differ."""
+    now = system()
+    new = {p: v for p, v in now.items() if first.get(p) != v}
+    gone = [p for p in first if p not in now]
+    if (new, gone) == last or not (new or gone or last):
+        return new, gone
+    if sum(v[0] for v in new.values() if isinstance(v, tuple)) > SYSTEM_MOST:
+        print("what was installed is too large to keep", file=sys.stderr)
+        return new, gone
+    os.makedirs(os.path.dirname(kept), exist_ok=True)
+    part = kept + ".part"
+    with tarfile.open(part, "w") as t:
+        said = json.dumps({"new": new, "gone": gone}).encode()
+        info = tarfile.TarInfo(".gone")
+        info.size = len(said)
+        t.addfile(info, io.BytesIO(said))
+        for p in sorted(new):
+            try:
+                t.add(p, recursive=False)
+            except OSError:
+                pass  # gone or changed while it was read: the next time has it
+    os.replace(part, kept)
+    for other in os.listdir(os.path.dirname(kept)):
+        if other.endswith(".tar") and other != os.path.basename(kept):
+            os.remove(os.path.join(os.path.dirname(kept), other))
+    share()
+    return new, gone
+
+
+def ready(patience=100):
+    """Waits until the machine has put back what was installed."""
+    until = time.time() + patience
+    while SYSTEM and not os.path.exists(os.path.join(ROOT, "ready")):
+        if time.time() > until:
+            raise Said("This machine is still putting back what you installed. Try again in a moment.")
+        time.sleep(0.05)
 
 
 # ------------------------------------------------------------------ jobs
@@ -258,9 +406,15 @@ def end_group(p):
             time.sleep(0.05)
 
 
-def run(command, wait=20, limit=0, mark=None, git=None, tty=None, tab=1, **_):
+def run(command, wait=20, limit=0, mark=None, git=None, tty=None, tab=1, cwd=None, **_):
     if not isinstance(command, str) or not command.strip():
         raise Said("Give a command to run.")
+    ready()
+    more = left()
+    if more is not None:
+        if more < 60:
+            raise Said("This machine's time is over in a moment. Run it again in a minute, on a new one.")
+        limit = min(limit or more, more - 20)
     if GITCONFIG and isinstance(git, str):
         try:
             put(GITCONFIG, git)
@@ -281,6 +435,9 @@ def run(command, wait=20, limit=0, mark=None, git=None, tty=None, tab=1, **_):
     if tab != 1:
         put(os.path.join(d, "tab"), str(int(tab)))
         os.makedirs(shell_of(tab), exist_ok=True)
+    # Beside the user's own machine: it starts in the folder that one is in.
+    if cwd and os.path.isdir(cwd) and (ON == "gpu" or not os.path.exists(os.path.join(shell_of(tab), "cwd"))):
+        put(os.path.join(shell_of(tab), "cwd"), cwd + "\n")
     if tty:
         put(os.path.join(d, "size"), f"cols {tty['columns']} rows {tty['lines']}")
         os.mkfifo(os.path.join(d, "keys"))
@@ -328,7 +485,7 @@ def poll(job, at=0, wait=20, mark=None, **_):
                 raw = raw[:-back] if need > back else raw
                 break
     done = json.loads(end) if end and at + len(raw) >= size else None
-    answer = {"job": job, "text": raw.decode("utf-8", "replace"), "at": at + len(raw), "done": done, "cwd": cwd_of(tab_of(d)), "running": running()}
+    answer = {"job": job, "text": raw.decode("utf-8", "replace"), "at": at + len(raw), "done": done, "cwd": "" if ON and typed_to else cwd_of(tab_of(d)), "running": running()}
     if done and mark:
         # What has changed since the mark, looked at rather than believed: the command may have done anything.
         try:
@@ -402,7 +559,7 @@ def jobs(**_):
                 raw = f.read().decode("utf-8", "replace").lstrip("\ufffd")
         except OSError:
             continue
-        out.append({"job": str(j), "command": text_of(os.path.join(d, "command"))[:4000], "text": raw, "cut": size > TAIL, "done": json.loads(end) if end else None, "size": size, "tab": tab_of(d), **columns(d)})
+        out.append({"job": str(j), "command": text_of(os.path.join(d, "command"))[:4000], "text": raw, "cut": size > TAIL, "done": json.loads(end) if end else None, "size": size, "tab": tab_of(d), "began": os.path.getmtime(os.path.join(d, "command")), **columns(d)})
     tabs = os.path.join(HOME, "tabs")
     return {"jobs": out, "cwd": cwd_of(1), "tabs": [{"tab": int(n), "cwd": cwd_of(int(n))} for n in sorted(os.listdir(tabs) if os.path.isdir(tabs) else [], key=int)]}
 
@@ -618,7 +775,7 @@ def undo(mark, only=None, **_):
 def settle(**_):
     """Whether the user's storage may be read again (what cells wrote): not while a job has files open in it."""
     share()
-    return {"free": not busy()}
+    return {"free": not busy(), "left": left(), "gpu": text_of(os.path.join(ROOT, "gpu"))}
 
 
 ASK = {"settle": settle, "run": run, "poll": poll, "type": type_in, "stop": stop, "complete": complete, "jobs": jobs, "clear": clear, "read": read, "write": write, "edit": edit, "mark": mark, "diff": diff, "undo": undo}
@@ -644,14 +801,45 @@ def serve():
     """The machine's own command: it ends (and stops costing) when nothing runs and nobody has asked for a while."""
     os.makedirs(WORKS, exist_ok=True)
     alive()
+    if LIFE:
+        put(os.path.join(ROOT, "until"), str(time.time() + LIFE))
+    put(os.path.join(ROOT, "gpu"), os.environ.get("PV_GPU", ""))
     if os.path.exists(GET):
         subprocess.run(["bash", GET, "--setup", TOOLS], check=False)
+        # They stand for a machine only at the start of a line (lib/server/machine.ts reads them there).
+        for name in ("gpu", "on"):
+            put(os.path.join(TOOLS, name), f"#!/bin/sh\necho 'Put {name} first on the line, before everything else in it.' >&2\nexit 2\n")
+            os.chmod(os.path.join(TOOLS, name), 0o755)
+    last, kept = None, os.path.join(SYSTEM, fits() + ".tar") if SYSTEM else ""
+    if SYSTEM:
+        last = put_back(kept)
+        put(os.path.join(ROOT, "ready"), "")
+    seen, saved = 0, time.time()
     while True:
-        if busy():
+        going, given = busy(), commands()
+        if going:
             alive()
-        elif time.time() - os.path.getmtime(ALIVE) >= IDLE:
+        idle = time.time() - os.path.getmtime(ALIVE)
+        # Soon after the work pauses; in a long one, every ten minutes.
+        if SYSTEM and KEEPS_SYSTEM and given != seen and (time.time() - saved > 600 if going else idle >= min(IDLE / 2, 45)):
+            seen, saved = given, time.time()
+            try:
+                last = keep(as_made(), kept, last)
+            except OSError as e:
+                print("what was installed wasn't kept:", e, file=sys.stderr)
+        elif not going and idle >= IDLE:
             return
         time.sleep(1 if IDLE < 30 else 5)
+
+
+def commands():
+    """How many commands have started, and ended, for every note: whether there is something new to keep."""
+    n = 0
+    for note in os.listdir(ROOT) if os.path.isdir(ROOT) else []:
+        jobs = os.path.join(ROOT, note, "jobs")
+        for j in os.listdir(jobs) if os.path.isdir(jobs) else []:
+            n += int(j) * 2 + os.path.exists(os.path.join(jobs, j, "end")) if j.isdigit() else 0
+    return n
 
 
 if __name__ == "__main__":

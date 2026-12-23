@@ -8,12 +8,14 @@ import { z } from "zod";
 export const MACHINE_WAIT_S = 45;
 /** Longest wait for a command in the user's own terminal: it is theirs, and goes on until it ends or they stop it. */
 export const TERMINAL_LIMIT_S = 24 * 3600;
-/** A command's own time limit unless it asks for longer; the machine ends it then. */
-export const MACHINE_COMMAND_S = { default: 30 * 60, max: 4 * 3600 } as const;
+/** A command's own time limit when it asks for one: as long as a machine lives. */
+export const MACHINE_COMMAND_S = { default: 24 * 3600, max: 24 * 3600 } as const;
 
 /** Which of the note's terminals: each is a shell of its own, and the first, when none is said, the Assistant's too. */
 const tab = z.number().int().min(1).max(999).optional();
-const job = z.string().regex(/^\d{1,9}$/);
+/** A job's number, and after @ the machine it is on when that isn't the user's own: 3@gpu. */
+export const MACHINE_JOB = /^\d{1,9}(?:@[a-z][a-z0-9]{0,9})?$/;
+const job = z.string().regex(MACHINE_JOB);
 const wait = z.number().min(0).max(MACHINE_WAIT_S).default(20);
 const path = z.string().trim().min(1).max(1_000);
 const text = z.string().max(400_000);
@@ -21,7 +23,7 @@ const mark = z.string().regex(/^[0-9a-f]{40}$/);
 /** The terminal a command runs in, for a person (or the agent) to type in. */
 const tty = z.object({ columns: z.number().int().min(20).max(400), lines: z.number().int().min(5).max(200) });
 export const machineAsk = z.discriminatedUnion("op", [
-  z.object({ op: z.literal("run"), command: z.string().trim().min(1, "Give a command to run").max(60_000), wait, limit: z.number().int().min(1).max(TERMINAL_LIMIT_S).default(MACHINE_COMMAND_S.default), mark: mark.optional(), tty: tty.optional(), tab }),
+  z.object({ op: z.literal("run"), command: z.string().trim().min(1, "Give a command to run").max(60_000), wait, limit: z.number().int().min(1).max(TERMINAL_LIMIT_S).default(MACHINE_COMMAND_S.default), mark: mark.optional(), tty: tty.optional(), tab, /** Sent by the Assistant: whether the user agreed to a GPU for its request. */ gpuOk: z.boolean().optional() }),
   // What is typed to a command in a terminal: Enter is \r, Ctrl+C is \u0003; ESC[8;lines;columns t alone is its new size.
   z.object({ op: z.literal("type"), job, text: z.string().min(1).max(60_000) }),
   z.object({ op: z.literal("poll"), job, at: z.number().int().min(0).default(0), wait, mark: mark.optional() }),
@@ -93,7 +95,10 @@ export function machineOver(note: string, post: (body: unknown, signal?: AbortSi
       const again = fresh;
       fresh = false;
       try {
-        return (await post({ note, ...ask, ...(again ? { fresh: true } : {}) }, signal)) as never;
+        const answer = (await post({ note, ...ask, ...(again ? { fresh: true } : {}) }, signal)) as Partial<ShellOutput>;
+        // What another machine wrote is read again too.
+        if (answer.done && answer.job?.includes("@")) fresh = true;
+        return answer as never;
       } catch (e) {
         fresh ||= again;
         throw e;
@@ -101,6 +106,28 @@ export function machineOver(note: string, post: (body: unknown, signal?: AbortSi
     },
     cellRan: () => void (fresh = true),
   };
+}
+
+/** Another machine than the user's own, asked for at the start of a command: `gpu 2h A100 python3 train.py`, `on test1 make`. */
+export interface Elsewhere { on: string; /** What to run; "" when nothing was given, "off" to end it. */ command: string; card?: string; seconds?: number }
+/** What the command says of where it runs; null: on the user's own machine, as every other. */
+export function elsewhere(command: string, cards: readonly string[]): Elsewhere | null {
+  const named = /^on[ \t]+([a-z][a-z0-9]{0,9})(?:\s+([\s\S]*))?$/.exec(command);
+  if (named && named[1] !== "gpu") return { on: named[1]!, command: (named[2] ?? "").trim() };
+  const gpu = /^(?:on[ \t]+)?gpu(?:\s+([\s\S]*))?$/.exec(command);
+  if (!gpu) return null;
+  let rest: string = (gpu[1] ?? "").trim();
+  const out: Elsewhere = { on: "gpu", command: "" };
+  for (;;) {
+    const word: string = /^(\S+)(?:\s+|$)/.exec(rest)?.[1] ?? "";
+    const time = /^(\d+(?:\.\d+)?)(m|min|h|hr|hours?)$/.exec(word);
+    const card = cards.find((c) => c.toLowerCase() === word.toLowerCase());
+    if (time && out.seconds === undefined) out.seconds = Math.ceil(Number(time[1]) * (time[2]!.startsWith("h") ? 3600 : 60));
+    else if (card && !out.card) out.card = card;
+    else break;
+    rest = rest.slice(word.length).trim();
+  }
+  return { ...out, command: rest };
 }
 
 // CSI and OSC sequences, and the other control characters a terminal acts on rather than shows.

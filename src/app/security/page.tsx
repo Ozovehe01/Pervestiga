@@ -75,7 +75,7 @@ export default function SecurityPage() {
           </ul>
         </Topic>
         <Topic title="The Assistant's computer">
-          <p>Your account has its own cloud machine, apart from everyone else&apos;s, that ends about ten minutes after the last command. It can reach the whole internet. None of our keys are inside it, and your GitHub key never is; your Hugging Face key, if you connected one, is there as HF_TOKEN, as in your server runs. On Android, the second one runs inside the app without root, and sees only its own files and the folders you connected.</p>
+          <p>Your account has its own cloud machine, apart from everyone else&apos;s. It ends about ten minutes after its last command and runs for a day at most; one with a GPU ends two minutes after its last use. It can reach the whole internet. None of our keys are inside it, and your GitHub key never is; your Hugging Face key, if you connected one, is there as HF_TOKEN, as in your server runs. On Android, the second one runs inside the app without root, and sees only its own files and the folders you connected.</p>
         </Topic>
         <Topic title="Code you run">
           <p>Browser runs stay in your browser. Server runs use an isolated sandbox that is discarded after. A run on your own Hugging Face account uses a machine there instead, with open internet access. The sandbox&apos;s network reaches common dataset sites unless you ask for more.</p>

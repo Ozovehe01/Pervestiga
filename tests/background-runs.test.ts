@@ -179,7 +179,7 @@ describe("POST /api/runs", () => {
     const byAgent = (code: string, gpuOk: boolean) => new Request("https://pervestiga.vercel.app/api/runs", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ language: "python", code, cellId: CELL, agent: { gpuOk } }) });
     const r = await json(await start(byAgent(CNN, false)));
     expect(r.status).toBe(409);
-    expect(r.body!.error).toMatch(/^Not run: this cell would use a GPU.*# gpu: none/);
+    expect(r.body!.error).toMatch(/^Not run: this would use a GPU.*# gpu: none/);
     expect(rpc.mock.calls.some(([fn]) => fn === "run_take")).toBe(false);
     expect(startInBackground).not.toHaveBeenCalled();
     expect((await start(byAgent("# gpu: none\n" + CNN, false))).status).toBe(200);

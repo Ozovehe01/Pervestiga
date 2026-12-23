@@ -8,7 +8,7 @@ import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { agentRequest, agentRules, hasChanges, keptChanges, makeCall, rulesFor, toolsFor, undoAgent, undoFromKept, readNativeReply, type AgentNote, type AgentUndo } from "@/lib/ai/agent";
 import { typed } from "@/lib/ai/agent-machine";
 import { actionDetail, agentChanges } from "@/lib/ai/assistant";
-import { machineOver, machineRequest, middleCut, plainOutput, type Machine } from "@/lib/ai/machine";
+import { elsewhere, machineOver, machineRequest, middleCut, plainOutput, type Machine } from "@/lib/ai/machine";
 import type { CloudMachine } from "@/lib/server/sandbox";
 import { askMachine, machineName, MachineRefused, MachineSaid } from "@/lib/server/machine";
 
@@ -180,6 +180,18 @@ describe("the agent at work", () => {
   });
 });
 
+describe("where a command says it runs", () => {
+  const at = (c: string) => elsewhere(c, ["T4", "A100", "A100-80GB"]);
+  it("only at its very start, and anything else is an ordinary command", () => {
+    expect(at("gpu python3 train.py --gpu 1")).toEqual({ on: "gpu", command: "python3 train.py --gpu 1" });
+    expect(at("gpu 1.5h A100-80gb python3 a.py\necho b")).toEqual({ on: "gpu", seconds: 5400, card: "A100-80GB", command: "python3 a.py\necho b" });
+    expect(at("gpu t4 30m nvidia-smi")).toEqual({ on: "gpu", seconds: 1800, card: "T4", command: "nvidia-smi" });
+    expect(at("gpu")).toEqual({ on: "gpu", command: "" });
+    expect(at("on test1 make -j")).toEqual({ on: "test1", command: "make -j" });
+    for (const c of ["ls", "gpustat", "cd x && gpu ls", "one two", "on", "on A b", "echo on test1"]) expect(at(c), c).toBeNull();
+  });
+});
+
 describe("output as a person reads it", () => {
   it("colours go, a progress bar shows as it ended, long output keeps its start and end", () => {
     expect(plainOutput("\u001b[1;32mok\u001b[0m\r\n10%\r50%\r100%\n\u001b]0;t\u0007x\u0008")).toBe("ok\n100%\nx");
@@ -203,7 +215,7 @@ describe("the server's side", () => {
     },
   });
   const none = async () => null;
-  const deps = (over: Record<string, unknown>) => ({ env: async () => ({ HF_TOKEN: "x" }), allow: async () => null, ...over }) as unknown as Parameters<typeof askMachine>[2];
+  const deps = (over: Record<string, unknown>) => ({ env: async () => ({ HF_TOKEN: "x" }), others: async () => [], gpu: async () => new Response(null, { status: 429 }), ...over }) as unknown as Parameters<typeof askMachine>[2];
   const ask = (a: Record<string, unknown>) => machineRequest.parse({ note: NOTE, ...a });
 
   it("finds the one running; the terminal looking on never starts one", async () => {
@@ -219,14 +231,64 @@ describe("the server's side", () => {
     expect(start).not.toHaveBeenCalled();
     expect(log).toEqual(["run +key"]); // the user's own key goes with commands only
   });
-  it("starts one when there is none, unless the hour's limit says no", async () => {
+  it("starts one when there is none, as often as it takes", async () => {
     const log: string[] = [];
     await askMachine(USER, ask({ op: "read", path: "x" }), deps({ find: none, start: async () => fake(log) })).catch((e: unknown) => expect(e).toBeInstanceOf(MachineSaid));
     expect(log).toEqual(["put /opt/pv/pv_shell.sh", "put /opt/pv/pv_complete.sh", "put /opt/pv/pv_get.sh", "put /opt/pv/machine.py.part", "read"]);
-    const start = vi.fn();
-    await expect(askMachine(USER, ask({ op: "run", command: "ls" }), deps({ find: none, start, allow: async () => new Response(null, { status: 429 }) }))).rejects.toBeInstanceOf(MachineRefused);
-    expect(start).not.toHaveBeenCalled();
   });
+  it("a machine beside the user's own: its jobs say so, it starts in the same folder, and it is ended by its name", async () => {
+    const own: string[] = [];
+    const other: string[] = [];
+    let there = false;
+    const start = vi.fn(async () => ((there = true), fake(other)));
+    const find = async (name: string) => (name === machineName(USER) ? fake(own) : there ? fake(other) : null);
+    const d = deps({ find, start, others: async () => (there ? [{ on: "test1", machine: fake(other) }] : []) });
+    const r = await askMachine(USER, ask({ op: "run", command: "on test1 echo hi", wait: 10 }), d);
+    expect(r).toMatchObject({ text: "hi\n", done: { exit: 0 }, running: [] });
+    expect(r.job).toMatch(/^\d+@test1$/);
+    expect(start).toHaveBeenCalledWith(USER, expect.objectContaining({ name: machineName(USER, "test1"), on: "test1", lifeSec: 86_400 }));
+    expect(machineName(USER, "abcdefghij").length).toBeLessThanOrEqual(64);
+    expect(other.slice(-3)).toEqual(["settle", "reload", "run +key"]);
+    expect(await askMachine(USER, ask({ op: "poll", job: r.job }), d)).toMatchObject({ job: r.job, text: "hi\n" });
+    const seen = (await askMachine(USER, ask({ op: "jobs" }), d)).jobs as Record<string, unknown>[];
+    expect(seen.map((j) => j.job)).toContain(r.job);
+    expect(seen.every((j) => !("began" in j))).toBe(true);
+    await expect(askMachine(USER, ask({ op: "run", command: "on test1 off" }), d)).rejects.toThrow("The machine test1 is off.");
+    expect(other.at(-1)).toBe("end");
+    await expect(askMachine(USER, ask({ op: "run", command: "on test1" }), d)).rejects.toThrow("Put a command after the name");
+    there = false;
+    await expect(askMachine(USER, ask({ op: "poll", job: r.job }), d)).rejects.toThrow("The machine test1 has ended.");
+  }, 20_000);
+  it("a GPU: its hours are asked for first, given back when it can't start, and one is used again", async () => {
+    const log: string[] = [];
+    const run = (command: string, over: object = {}) => ask({ op: "run", command, wait: 10, ...over });
+    const start = vi.fn(async () => fake(log));
+    const back = vi.fn(async () => {});
+    const gpu = vi.fn(async (w: { seconds: number }) => ({ seconds: w.seconds, back }));
+    // Refused: nothing starts.
+    await expect(askMachine(USER, run("gpu python3 x.py"), deps({ find: none, start }))).rejects.toBeInstanceOf(MachineRefused);
+    expect(start).not.toHaveBeenCalled();
+    await askMachine(USER, run("gpu 90m a100 echo hi", { gpuOk: true }), deps({ find: none, start, gpu }));
+    expect(gpu).toHaveBeenLastCalledWith({ note: NOTE, card: "A100", seconds: 5400, agent: { gpuOk: true } });
+    expect(start).toHaveBeenCalledWith(USER, expect.objectContaining({ gpu: "A100", lifeSec: 5400, on: "gpu" }));
+    // The user's own terminal asks for itself; the Assistant in an older app is taken to have no yes.
+    await askMachine(USER, run("gpu echo hi", { tty: { columns: 80, lines: 24 } }), deps({ find: none, start, gpu }));
+    expect(gpu).toHaveBeenLastCalledWith(expect.objectContaining({ card: "T4", seconds: 3600, agent: null }));
+    await askMachine(USER, run("gpu echo hi"), deps({ find: none, start, gpu }));
+    expect(gpu).toHaveBeenLastCalledWith(expect.objectContaining({ agent: { gpuOk: false } }));
+    await askMachine(USER, run("gpu 99h echo hi", { gpuOk: true }), deps({ find: none, start, gpu }));
+    expect(gpu).toHaveBeenLastCalledWith(expect.objectContaining({ seconds: 12 * 3600 }));
+    expect(back).not.toHaveBeenCalled();
+    await expect(askMachine(USER, run("gpu echo hi", { gpuOk: true }), deps({ find: none, gpu, start: async () => Promise.reject(new Error("no room")) }))).rejects.toThrow("no room");
+    expect(back).toHaveBeenCalledTimes(1);
+    // One is running: used while it has time left, replaced when another card is asked for, never while it is busy.
+    const card = (is: object) => async (name: string) => (name === machineName(USER, "gpu") ? { ...fake(log), exec: async (cmd: string[], opts?: { input?: string }) => ((JSON.parse(opts!.input!) as { op: string }).op === "settle" ? { out: JSON.stringify({ ok: true, ...is }), err: "", code: 0 } : fake(log).exec(cmd, opts)) } : null);
+    gpu.mockClear();
+    await askMachine(USER, run("gpu echo hi", { gpuOk: true }), deps({ find: card({ free: true, left: 900, gpu: "T4" }), start, gpu }));
+    expect(gpu).not.toHaveBeenCalled();
+    await expect(askMachine(USER, run("gpu H100 echo hi", { gpuOk: true }), deps({ find: card({ free: false, left: 900, gpu: "T4" }), start, gpu }))).rejects.toThrow("Your T4 GPU is busy, with 15 min left");
+    expect(gpu).not.toHaveBeenCalled();
+  }, 30_000);
   it("two starting at once share one; any other failure is said", async () => {
     let n = 0;
     const later = async () => (n++ ? fake([]) : null);
