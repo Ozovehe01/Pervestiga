@@ -88,7 +88,7 @@ const cellNoteCall = z.object({ tool: z.literal("write_cell_note"), cell: cellNu
 const machineJob = z.string().regex(/^(?:p\d{1,9}|\d{1,9}(?:@[a-z][a-z0-9]{0,9})?)$/); // p: the phone's own; @: another machine than the user's own
 const shellCalls = [
   z.object({ tool: z.literal("shell"), where: z.enum(["phone", "cloud"]).optional().catch(undefined), command: z.string().trim().min(1).max(AGENT_LIMITS.maxCodeChars), about: z.string().trim().max(200).default(""), background: z.boolean().optional().catch(undefined), minutes: z.number().positive().max(240).optional().catch(undefined), interactive: z.boolean().optional().catch(undefined) }),
-  z.object({ tool: z.literal("shell_type"), job: machineJob, text: z.string().max(20_000).default(""), keys: z.array(z.string().max(20)).max(60).optional().catch(undefined) }),
+  z.object({ tool: z.literal("shell_type"), job: machineJob, text: z.string().max(20_000).default(""), keys: z.array(z.string().max(100)).max(60).optional().catch(undefined) }),
   z.object({ tool: z.literal("shell_more"), job: machineJob }),
   z.object({ tool: z.literal("shell_stop"), job: machineJob }),
   z.object({ tool: z.literal("save_to_github"), where: z.enum(["phone", "cloud"]).optional().catch(undefined), folder: z.string().trim().max(1_000).default(""), repo: z.string().trim().min(1).max(210), message: z.string().trim().max(300).default("") }),

@@ -21,7 +21,7 @@ const path = z.string().trim().min(1).max(1_000);
 const text = z.string().max(400_000);
 const mark = z.string().regex(/^[0-9a-f]{40}$/);
 /** The terminal a command runs in, for a person (or the agent) to type in. */
-const tty = z.object({ columns: z.number().int().min(20).max(400), lines: z.number().int().min(5).max(200) });
+const tty = z.object({ columns: z.number().int().min(20).max(400), lines: z.number().int().min(5).max(200), /** It is drawn on a light ground, for a program that asks. */ light: z.boolean().optional() });
 export const machineAsk = z.discriminatedUnion("op", [
   z.object({ op: z.literal("run"), command: z.string().trim().min(1, "Give a command to run").max(60_000), wait, limit: z.number().int().min(1).max(TERMINAL_LIMIT_S).default(MACHINE_COMMAND_S.default), mark: mark.optional(), tty: tty.optional(), tab, /** Sent by the Assistant: whether the user agreed to a GPU for its request. */ gpuOk: z.boolean().optional() }),
   // What is typed to a command in a terminal: Enter is \r, Ctrl+C is \u0003; ESC[8;lines;columns t alone is its new size.
@@ -51,6 +51,9 @@ export interface ShellOutput {
   at: number;
   done: { exit: number | null; why: string; seconds: number } | null;
   cwd: string;
+  /** The terminal it runs in, as large as it is now. */
+  columns?: number;
+  lines?: number;
   /** Jobs still going, this one included. */
   running: string[];
   /** Once it is over: every file changed since the mark it was given. */

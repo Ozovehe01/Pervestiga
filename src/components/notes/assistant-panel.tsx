@@ -715,7 +715,7 @@ export function AssistantPanel({ noteId, memoryHref = null, open, onClose, lates
           style={{ bottom: inset, ["--sheet-h" as string]: `min(${sheet.height * 100}dvh, calc(100dvh - ${inset}px - 0.5rem))` }}
           className={cn(
             "pointer-events-auto absolute inset-x-0 flex h-[var(--sheet-h)] max-h-full flex-col rounded-t-3xl border-t border-line bg-bg shadow-float sm:pointer-events-auto sm:inset-x-0 sm:bottom-0 sm:top-0 sm:h-auto sm:rounded-none sm:border-l sm:border-t-0",
-            !sheet.dragging && "transition-[height] duration-200 ease-out motion-reduce:transition-none",
+            sheet.moving && "transition-[height] duration-200 ease-out motion-reduce:transition-none",
           )}
         >
           {/* The handle: drag it (or the header) to any height; dragged well down it closes. A tap is full height and back. */}

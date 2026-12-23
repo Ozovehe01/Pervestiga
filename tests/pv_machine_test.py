@@ -217,10 +217,28 @@ class Machine(unittest.TestCase):
         self.ask("stop", job=r["job"])
 
     def test_a_whole_screen_program_is_known_as_one_later(self):
-        r = self.sh("printf '\\033[?1049h\\033[?2004h\\033[?25l\\033[?25h'; for i in $(seq 3000); do printf '\\033[Hé%s' $i; done; sleep 30", wait=2, tty={"columns": 61, "lines": 17})
+        r = self.sh("printf '\\033[?1049h\\033[?2004h\\033[?1000;1006h\\033[?25l\\033[?25h'; for i in $(seq 3000); do printf '\\033[Hé%s' $i; done; sleep 30", wait=2, tty={"columns": 61, "lines": 17})
         j = self.ask("jobs")["jobs"][-1]
-        self.assertEqual((j["cut"], j["text"][:19], j["text"][-5:]), (True, "\x1b[?1049h\x1b[?2004h\x1b[H", "é3000"))
+        self.assertEqual((j["cut"], j["text"].split("é")[0], j["text"][-5:]), (True, "\x1b[?1049h\x1b[?1000h\x1b[?1006h\x1b[?2004h\x1b[H", "é3000"))
         self.ask("stop", job=r["job"])
+
+    def test_a_program_is_answered_at_once_as_a_terminal_would(self):
+        """What it is, what it can, its size and colours; where the cursor is, only the screen knows."""
+        self.file("ask.py", """
+import os, select, sys, time, tty
+tty.setraw(0)
+def ask(q):
+    for part in q: os.write(1, part.encode()); time.sleep(0.15 if len(q) > 1 else 0)
+    got = b""
+    while select.select([0], [], [], 0.6 if not got else 0.1)[0]: got += os.read(0, 999)
+    return got.decode().replace(chr(27), "^")
+E = chr(27)
+open("said", "w").write(repr([ask(q) for q in [[E+"[c"], [E+"[>c"], [E+"[?2026$p"+E+"[?9$p"], [E+"[18t"], [E+"]11;?"+E+chr(92)], [E+"[?20", "04$p"], [E+"[6n"], [E+"[5n"]]]))
+""")
+        r = self.sh("python3 ask.py", tty={"columns": 61, "lines": 17, "light": True})
+        while not r["done"]:
+            r = self.ask("poll", job="1", at=r["at"], wait=5)
+        self.assertEqual(eval(self.file("said")), ["^[?1;2c", "^[>0;277;0c", "^[?2026;2$y^[?9;0$y", "^[8;17;61t", "^]11;rgb:e3e3/e9e9/ecec^\\", "^[?2004;2$y", "", "^[0n"])
 
     def test_a_long_job_is_read_as_it_grows(self):
         r = self.sh("echo one; sleep 3; echo two", wait=10)

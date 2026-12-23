@@ -334,7 +334,35 @@ def surroundings(d, tty, tab=1):
         env["PV_OWN"] = "1"
     if os.path.isdir(TOOLS):
         env["PATH"] = env.get("PATH", os.defpath) + ":/usr/games:" + TOOLS
+        env["PV_OPEN"] = os.path.join(TOOLS, ".open")
     return env
+
+
+ASKED = re.compile(rb"\x1b\[(?:([>=]?)0?c|(>)0?q|(5)n|\?(\d+)\$p|(1[48])t)|\x1b\](1[012]);\?(?:\x07|\x1b\\)")
+# What the terminal does, of the modes a program can ask about (screen.ts mode()), and its colours: on a dark ground, on a light one.
+HAS = {1, 6, 7, 25, 1000, 1002, 1003, 1006, 1007, 1048, 1049, 2004, 2026}
+GROUND = (("c9d1d5", "080a0b"), ("0b0d0f", "e3e9ec"))
+
+
+def answers(raw, tty):
+    """What a terminal says back to a program that asks what it is, how large, and its colours. Said here, at once: a program waits a moment for it, and takes what comes later for typing. Where the cursor is, only the screen knows (screen.ts)."""
+    out = b""
+    for m in ASKED.finditer(raw):
+        kind, name, well, mode, size, colour = m.groups()
+        if name:
+            out += b"\x1bP>|Pervestiga\x1b\\"
+        elif well:
+            out += b"\x1b[0n"
+        elif mode:
+            out += b"\x1b[?%s;%d$y" % (mode, 2 if int(mode) in HAS else 0)
+        elif size:
+            out += b"\x1b[%d;%d;%dt" % ((8, tty["lines"], tty["columns"]) if size == b"18" else (4, tty["lines"] * 20, tty["columns"] * 8))
+        elif colour:
+            c = GROUND[bool(tty.get("light"))][colour == b"11"]
+            out += b"\x1b]%s;rgb:%s\x1b\\" % (colour, "/".join(c[i : i + 2] * 2 for i in (0, 2, 4)).encode())
+        elif kind != b"=":
+            out += b"\x1b[>0;277;0c" if kind else b"\x1b[?1;2c"
+    return out
 
 
 def supervise(d, limit, tty=None):
@@ -351,11 +379,11 @@ def supervise(d, limit, tty=None):
     else:
         p = subprocess.Popen(["bash", SHELL], stdin=subprocess.DEVNULL, stdout=out, stderr=out, env=surroundings(d, tty, tab_of(d)), cwd=WORK, start_new_session=True)
     put(os.path.join(d, "pid"), str(p.pid))
-    began, why, typed = time.time(), "", b""
+    began, why, typed, half = time.time(), "", b"", b""
 
     def listen(wait):
         """What the terminal shows goes to the file, and what is typed to the terminal. False: nothing more."""
-        nonlocal typed
+        nonlocal typed, half
         ready, room, _ = select.select([screen, keys], [screen] if typed else [], [], wait)
         if keys in ready:
             typed += os.read(keys, 65536)
@@ -369,6 +397,13 @@ def supervise(d, limit, tty=None):
                     return False
                 raise
             out.write(raw)
+            if b"\x1b" in raw or half:
+                raw = half + raw
+                if ASKED.search(raw):
+                    typed += answers(raw, {**tty, **columns(d)})
+                last = raw.rfind(b"\x1b")
+                # A question cut in two is read with its other half.
+                half = raw[last:] if len(raw) - last < 12 and not ASKED.match(raw, last) else b""
             return bool(raw)
         return bool(ready or room)
 
@@ -493,7 +528,7 @@ def poll(job, at=0, wait=20, mark=None, **_):
                 raw = raw[:-back] if need > back else raw
                 break
     done = json.loads(end) if end and at + len(raw) >= size else None
-    answer = {"job": job, "text": raw.decode("utf-8", "replace"), "at": at + len(raw), "done": done, "cwd": "" if ON and typed_to else cwd_of(tab_of(d)), "running": running()}
+    answer = {"job": job, "text": raw.decode("utf-8", "replace"), "at": at + len(raw), "done": done, "cwd": "" if ON and typed_to else cwd_of(tab_of(d)), "running": running(), **columns(d)}
     if done and mark:
         # What has changed since the mark, looked at rather than believed: the command may have done anything.
         try:
@@ -555,19 +590,20 @@ def stop(job, **_):
 
 MODES = re.compile(rb"\x1b(?:\[\?([\d;]+)([hl])|c)")
 SCREENS = (b"1049", b"1047", b"47")
+KEPT_MODES = (b"1", b"7", b"25", b"1000", b"1002", b"1003", b"1006", b"1007", b"2004")
 
 
 def modes(path, end):
-    """What a program had told its terminal in the first `end` bytes that still holds, told again: that it has the whole screen, whether the cursor shows, how keys and pastes come."""
+    """What a program had told its terminal in the first `end` bytes that still holds, told again: that it has the whole screen, whether the cursor shows, how keys, pastes and the mouse come."""
     on = {}
     with open(path, "rb") as f, mmap.mmap(f.fileno(), 0, access=mmap.ACCESS_READ) as m:
         for x in MODES.finditer(m, 0, end):
             if x[1] is None:
                 on.clear()
             for n in (x[1] or b"").split(b";"):
-                if n in (*SCREENS, b"1", b"25", b"2004"):
+                if n in (*SCREENS, *KEPT_MODES):
                     on[b"1049" if n in SCREENS else n] = x[2]
-    return "".join(f"\x1b[?{n.decode()}{on[n].decode()}" for n in (b"1049", b"1", b"25", b"2004") if on.get(n) == (b"l" if n == b"25" else b"h"))
+    return "".join(f"\x1b[?{n.decode()}{on[n].decode()}" for n in (b"1049", *KEPT_MODES) if on.get(n) == (b"l" if n in (b"25", b"7", b"1007") else b"h"))
 
 
 def jobs(**_):

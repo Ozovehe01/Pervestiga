@@ -9,6 +9,8 @@ import { asksSecret, type Block, going, HELD, isHandBack, keyBytes, placeName, r
 import { cn } from "@/lib/ui/format";
 import { MOST, useDrawer } from "@/lib/ui/use-drawer";
 import { useKeyboardInset } from "@/lib/ui/use-keyboard-inset";
+import { drawn, legible } from "@/lib/run/legible";
+import { usePan } from "@/lib/ui/use-pan";
 import { userMessage } from "@/lib/ui/user-message";
 import { Arc, IconChevron, IconPlus, IconX, Notice } from "../ui";
 
@@ -105,7 +107,7 @@ export function TerminalDock({ under, noteId, working, given, onTaken, onClose }
       const height = least.current?.offsetHeight ?? 0;
       screen.current = { width, height: screen.current.width === width ? Math.max(screen.current.height, height) : height };
       const room = touch ? screen.current.height * MOST - BARS - 45 : around.clientHeight - BARS;
-      tabs.resize(clamp(Math.floor((el.clientWidth - pad) / (one.width / 20)), 20, 400), clamp(Math.floor(room / one.height), 5, 200));
+      tabs.resize(clamp(Math.floor((el.clientWidth - pad) / (one.width / 20)), 20, 400), clamp(Math.floor(room / one.height), 5, 200), onLight(el));
     };
     const seen = new ResizeObserver(measure);
     seen.observe(el);
@@ -118,18 +120,37 @@ export function TerminalDock({ under, noteId, working, given, onTaken, onClose }
   // It stays at its end (a whole-screen program: where it is typed in), unless the user went up to read.
   const up = useRef(false);
   const put = useRef(0);
+  /** The program whose place in the view is set. */
+  const seat = useRef<Block | null>(null);
   const follow = useCallback(() => {
     const el = log.current;
     if (!el || up.current) return;
-    let to = el.scrollHeight - el.clientHeight;
     if (whole && live) {
+      // Moved only when what is typed in, or the little under it, is out of view: programs hide the cursor and
+      // show it again as they draw, and lines under it come and go.
+      const rows = el.querySelector("pre")?.children;
       const { caret, last } = live.screen.places;
-      const row = el.querySelector("pre")?.children[caret < 0 ? last : Math.min(last, caret + 4)];
-      if (row) to = row.getBoundingClientRect().bottom - el.getBoundingClientRect().top + el.scrollTop - el.clientHeight + 4;
-    }
-    el.scrollTop = Math.max(0, to);
+      const first = seat.current !== live;
+      if (!rows?.length || (caret < 0 && !first)) return;
+      seat.current = live;
+      const top = el.getBoundingClientRect().top - el.scrollTop;
+      const [from, to] = [rows[Math.max(0, caret)]!, rows[caret < 0 ? last : Math.min(last, caret + 4)]!].map((r) => r.getBoundingClientRect()) as [DOMRect, DOMRect];
+      if (to.bottom - top > el.scrollTop + el.clientHeight || first) el.scrollTop = to.bottom - top - el.clientHeight + 4;
+      if (caret >= 0 && from.top - top < el.scrollTop) el.scrollTop = from.top - top;
+    } else el.scrollTop = el.scrollHeight;
     put.current = el.scrollTop;
   }, [whole, live]);
+  usePan(log, whole, () => (letter.current?.getBoundingClientRect().height ?? 20), (lines, x, y, wheel) => {
+    const at = cellAt(log.current, x, y);
+    // A notch of a mouse's wheel is one turn to a program that hears the mouse: it decides how far that goes.
+    t.wheel(wheel && live?.screen.mouse ? Math.sign(lines) : lines, at?.row, at?.column);
+  }, (x, y) => tap(x, y));
+  /** A tap or click on what is shown: the program hears of it, and typing goes there. */
+  const tap = (x: number, y: number) => {
+    const at = whole && cellAt(log.current, x, y);
+    if (at) t.click(at.row, at.column);
+    field.current?.focus({ preventScroll: true });
+  };
   useLayoutEffect(follow);
   useEffect(() => {
     const el = log.current;
@@ -164,12 +185,12 @@ export function TerminalDock({ under, noteId, working, given, onTaken, onClose }
       onBlur={(e) => !e.currentTarget.contains(e.relatedTarget) && setMine(false)}
       style={{ bottom: lifted, height: `min(${size.height * 100}dvh, calc(100dvh - ${lifted}px - 0.5rem))` }}
       data-drawer
-      className={cn("terminal-dock fixed inset-x-0 z-[35] flex flex-col border-t border-line bg-shell font-mono text-[13px] leading-[1.5] [font-variant-ligatures:none] lg:left-64", !size.dragging && "transition-[height] duration-200 ease-out motion-reduce:transition-none")}
+      className={cn("terminal-dock fixed inset-x-0 z-[35] flex flex-col border-t border-line bg-shell font-mono text-[13px] leading-[1.5] [font-variant-ligatures:none] lg:left-64", size.moving && "transition-[height] duration-200 ease-out motion-reduce:transition-none")}
     >
       {/* Under it, down to the keyboard: while that opens and closes the note never shows through. */}
       {lifted > 0 && <span aria-hidden className="pointer-events-none absolute inset-x-0 top-full h-40 bg-shell" />}
       <span ref={least} aria-hidden className="pointer-events-none invisible absolute h-svh w-px" />
-      <span ref={letter} aria-hidden className="pointer-events-none invisible absolute whitespace-pre">MMMMMMMMMMMMMMMMMMMM</span>
+      <span ref={letter} data-letter aria-hidden className="pointer-events-none invisible absolute whitespace-pre">MMMMMMMMMMMMMMMMMMMM</span>
       {/* Drag it up or down; a tap goes to full height and back. */}
       <button
         type="button"
@@ -210,9 +231,12 @@ export function TerminalDock({ under, noteId, working, given, onTaken, onClose }
       )}
       <div
         ref={log}
-        onScroll={({ currentTarget: el }) => void (up.current = whole ? Math.abs(el.scrollTop - put.current) > 24 : el.scrollHeight - el.scrollTop - el.clientHeight > 40)}
-        onClick={(e) => !(e.target as HTMLElement).closest("a,button") && !window.getSelection()?.toString() && field.current?.focus({ preventScroll: true })}
-        className={cn("min-h-0 flex-1 cursor-text overflow-y-auto overflow-x-hidden px-4 [overscroll-behavior:contain] [scrollbar-gutter:stable] sm:px-5", !whole && "pb-2")}
+        onScroll={({ currentTarget: el }) => void (up.current = whole ? Math.abs(el.scrollTop - put.current) > 2 : el.scrollHeight - el.scrollTop - el.clientHeight > 40)}
+        onClick={(e) => {
+          if ((e.target as HTMLElement).closest("a,button") || window.getSelection()?.toString()) return;
+          tap(e.clientX, e.clientY);
+        }}
+        className={cn("min-h-0 flex-1 cursor-text overflow-y-auto overflow-x-hidden px-4 [overscroll-behavior:contain] [scrollbar-gutter:stable] sm:px-5", whole ? "touch-pinch-zoom" : "pb-2")}
       >
         {!whole && ready && !blocks.length && !problem && <p className="py-1 font-sans text-muted">A Linux computer for this note. What you install stays, and the Assistant uses the same one. For more room, drag or tap the bar at the top.</p>}
         {!whole && !ready && <Arc className="my-1 size-4" />}
@@ -293,9 +317,25 @@ function ending(b: Block): string {
   return [how, time].filter(Boolean).join(" · ");
 }
 
+/** The cell of a whole-screen program that is at a point of the page. */
+function cellAt(log: HTMLElement | null, x: number, y: number): { row: number; column: number } | null {
+  const rows = log?.querySelector("pre")?.children;
+  const box = rows?.[0]?.getBoundingClientRect();
+  const letter = log?.parentElement?.querySelector("[data-letter]")?.getBoundingClientRect();
+  if (!rows || !box?.height || !letter?.width) return null;
+  return { row: clamp(Math.floor((y - box.top) / box.height), 0, rows.length - 1), column: Math.max(0, Math.floor((x - box.left) / (letter.width / 20))) };
+}
+/** Whether it is drawn on a light ground. */
+function onLight(el: Element): boolean {
+  const [r = 0, g = 0, b = 0] = getComputedStyle(el.closest("[data-drawer]") ?? el).backgroundColor.match(/[\d.]+/g)?.map(Number) ?? [];
+  return r + g + b > 382;
+}
+
 const firstWord = (command: string) => commandShown(command).trim().split("\n")[0]!.slice(0, 60);
 const clamp = (v: number, least: number, most: number) => Math.max(least, Math.min(most, v));
 
+/** A ground fills its cells, so the lines of a coloured part have no gaps between them. */
+const FILLED = "inline-block h-[1.5em] align-top";
 /** `whole`: a program drew them to the terminal's own width, so none is broken again. */
 function Lines({ lines, whole }: { lines: ScreenLine[]; whole?: boolean }) {
   if (!lines.length) return null;
@@ -305,9 +345,9 @@ function Lines({ lines, whole }: { lines: ScreenLine[]; whole?: boolean }) {
         <div key={i} className="min-h-[1.5em]">
           {l.map((r, k) => (
             r.style.link ? (
-              <a key={k} href={r.style.link} target="_blank" rel="noreferrer noopener" style={dress(r.style)} className="underline underline-offset-2">{whole ? <Cells text={r.text} /> : r.text}</a>
+              <a key={k} href={r.style.link} target="_blank" rel="noreferrer noopener" style={dress(r.style, r.text)} className={cn("underline underline-offset-2", whole && r.style.bg !== undefined && FILLED)}>{whole ? <Cells text={r.text} /> : r.text}</a>
             ) : (
-              <span key={k} style={dress(r.style)}>{whole ? <Cells text={r.text} /> : r.text}</span>
+              <span key={k} style={dress(r.style, r.text)} className={whole && (r.style.bg !== undefined || r.style.inverse) ? FILLED : undefined}>{whole ? <Cells text={r.text} /> : r.text}</span>
             )
           ))}
         </div>
@@ -332,7 +372,28 @@ function colour(c: number): string {
   const at = (v: number) => (v ? 55 + v * 40 : 0);
   return `rgb(${at(Math.floor((c - 16) / 36))} ${at(Math.floor((c - 16) / 6) % 6)} ${at((c - 16) % 6)})`;
 }
-function dress(s: TextStyle): React.CSSProperties | undefined {
+/** A colour as a number, the theme's own looked up. */
+function known(c: string): number | null {
+  const v = c.startsWith("var(") ? getComputedStyle(document.documentElement).getPropertyValue(c.slice(4, -1)).trim() : c;
+  if (/^#[\da-f]{6}$/i.test(v)) return parseInt(v.slice(1), 16);
+  const [r, g, b] = v.match(/^rgb\((\d+) (\d+) (\d+)\)$/)?.slice(1).map(Number) ?? [];
+  return b === undefined ? null : (r! << 16) | (g! << 8) | b;
+}
+/** Each pair of colours met so far in this theme, and what the text is written in. */
+const pairs = new Map<string, string>();
+function readable(ink: string, ground: string): string {
+  const at = `${document.documentElement.className} ${ink} ${ground}`;
+  let c = pairs.get(at);
+  if (c === undefined) {
+    const [a, b] = [known(ink), known(ground)];
+    const to = a === null || b === null ? a : legible(a, b);
+    c = to === a ? ink : `#${to!.toString(16).padStart(6, "0")}`;
+    if (pairs.size > 4_000) pairs.clear();
+    pairs.set(at, c);
+  }
+  return c;
+}
+function dress(s: TextStyle, text: string): React.CSSProperties | undefined {
   const { fg, bg, inverse } = s;
   // Bold in the eight plain colours is the bright one, as terminals have always shown it.
   const front = fg === undefined ? undefined : colour(s.bold && fg < 8 ? fg + 8 : fg);
@@ -346,10 +407,11 @@ function dress(s: TextStyle): React.CSSProperties | undefined {
     if (front) css.color = front;
     if (back) css.background = back;
   }
+  if ((front || back) && !drawn(text)) css.color = readable(String(css.color ?? "var(--fg)"), String(css.background ?? "var(--shell)"));
   if (s.bold) css.fontWeight = 600;
   if (s.dim) css.opacity = 0.65;
   if (s.italic) css.fontStyle = "italic";
-  if (s.underline) css.textDecoration = "underline";
+  if (s.underline || s.strike) css.textDecoration = [s.underline && "underline", s.strike && "line-through"].filter(Boolean).join(" ");
   return Object.keys(css).length ? css : undefined;
 }
 
@@ -417,6 +479,12 @@ function Typing({ t, live, whole, field, onSend, onExit }: { t: Terminal; live: 
     page.opener = null;
     t.opened(asker);
   }, [wanted, asker, t]);
+  // Text it copied goes on the clipboard; where the browser wants a tap for that, there is one to give it.
+  const given = asker?.screen.copied ?? null;
+  const give = useCallback(() => {
+    if (given && asker) navigator.clipboard?.writeText(given).then(() => t.copied(asker), () => {});
+  }, [given, asker, t]);
+  useEffect(give, [give]);
   /** The address the browser ended on, to the program that waits for it. */
   const [passing, setPassing] = useState(false);
   const [refused, setRefused] = useState<{ page?: string; why: string } | null>(null);
@@ -572,6 +640,12 @@ function Typing({ t, live, whole, field, onSend, onExit }: { t: Terminal; live: 
         <p className="flex items-center gap-3 border-t border-line px-4 font-sans text-[13px] text-muted sm:px-5">
           <span className="min-w-0 flex-1 truncate">{signIn ? "Sign in at" : "It asks you to open"} <span className="text-fg">{(signIn?.page ?? wanted!).split("/")[2]}</span></span>
           <a href={signIn?.page ?? wanted!} target="_blank" rel="noreferrer noopener" onClick={() => t.opened(asker)} className="grid min-h-11 place-items-center px-2 font-medium text-fg underline underline-offset-4 outline-none focus-visible:ring-2 focus-visible:ring-fg/40">Open page</a>
+        </p>
+      )}
+      {given && (
+        <p className="flex items-center gap-3 border-t border-line px-4 font-sans text-[13px] text-muted sm:px-5">
+          <span className="min-w-0 flex-1 truncate">To copy: <span className="font-mono text-fg">{given.trim().split("\n")[0]}</span></span>
+          <button type="button" onClick={give} className="min-h-11 px-2 font-medium text-fg underline underline-offset-4 outline-none focus-visible:ring-2 focus-visible:ring-fg/40">Copy</button>
         </p>
       )}
       {live && signIn && <Return key={signIn.page} port={signIn.port} busy={passing} refused={refused?.page === signIn.page ? refused.why : null} onAddress={passOn} />}

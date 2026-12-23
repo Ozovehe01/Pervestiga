@@ -20,11 +20,23 @@ const tool = (name: string, description: string, properties: Record<string, unkn
 
 /** What each named key sends. */
 const KEYS: Record<string, string> = { enter: "\r", tab: "\t", esc: "\u001b", backspace: "\u007f", delete: "\u001b[3~", up: "A", down: "B", right: "C", left: "D", home: "H", end: "F", pageup: "\u001b[5~", pagedown: "\u001b[6~", space: " " };
-/** The keys as a terminal sends them; `app`: the program asked for the arrows in their other form. */
-export const typed = (text: string, keys: readonly string[] = [], app = false): string =>
+/** How far one scroll goes, in lines. */
+const SCROLL = 10;
+/** The keys as a terminal sends them; `app`: the program asked for the arrows in their other form. `screen`: what it shows, to scroll and click in. */
+export const typed = (text: string, keys: readonly string[] = [], app = false, screen?: Screen): string =>
   text.replace(/\r?\n/g, "\r") +
   keys
     .map((k) => {
+      const turn = /^scroll[-_ ]?(up|down)$/i.exec(k.trim())?.[1]?.toLowerCase();
+      if (turn) return screen?.wheel(turn === "up" ? -SCROLL : SCROLL) ?? KEYS[`page${turn}`]!;
+      const words = /^click:\s*(.+)$/is.exec(k.trim())?.[1];
+      if (words) {
+        const at = screen?.find(words);
+        if (!at) throw new Error(`“${words}” isn’t on its screen. Copy the words exactly as they show there.`);
+        const click = screen!.click(at.row, at.column);
+        if (click === null) throw new Error("This program doesn’t take clicks. Use the keys.");
+        return click;
+      }
       const name = k.trim().toLowerCase().replace(/^(?:ctrl|control|c)[-+ ]/, "ctrl-");
       const ctrl = /^ctrl-([a-z\\[\]])$/.exec(name)?.[1];
       if (ctrl) return String.fromCharCode(ctrl.toUpperCase().charCodeAt(0) & 31);
@@ -46,7 +58,7 @@ export function machineTools(phone: boolean, phoneMachine = false, typing = fals
       ...(typing ? { interactive: { type: "boolean", description: "true for a program that talks to a person: it asks questions, or draws the whole screen (a login, a REPL, a setup wizard, vim, htop, another agent's CLI). It opens in a terminal, you see its screen, and shell_type types to it" } } : {}),
     }, phoneMachine ? ["where", "command", "about"] : ["command", "about"]),
     tool("shell_more", "Waits for more output of a command left running, or its end.", { job: str("Its job number") }, ["job"]),
-    ...(typing ? [tool("shell_type", "Types to a program opened with interactive, as at a keyboard, and returns what its screen shows then.", { job: str("Its job number"), text: str("What to type, exactly; empty for keys alone"), keys: { type: "array", items: { type: "string" }, description: `Pressed after the text, in order: ${Object.keys(KEYS).join(", ")}, or ctrl-a to ctrl-z` } }, ["job", "text", "keys"])] : []),
+    ...(typing ? [tool("shell_type", "Types to a program opened with interactive, as at a keyboard, and returns what its screen shows then.", { job: str("Its job number"), text: str("What to type, exactly; empty for keys alone"), keys: { type: "array", items: { type: "string" }, description: `Pressed after the text, in order: ${Object.keys(KEYS).join(", ")}, or ctrl-a to ctrl-z; scroll-up and scroll-down to read what is above or below; click:words for a click on words its screen shows, in a program that takes the mouse` } }, ["job", "text", "keys"])] : []),
     tool("shell_stop", "Stops a command left running, and everything it started.", { job: str("Its job number") }, ["job"]),
     tool("save_to_github", "Shows the user a button that saves a workspace folder to their GitHub: it makes the repository if needed, commits and pushes, and connects GitHub first if they haven't. For a project the user wants on GitHub, and for the first push to any repository. Then finish, saying what will be saved.", {
       ...(phoneMachine ? { where: { type: "string", enum: ["phone", "cloud"], description: "Which computer the folder is on" } } : {}),
@@ -179,6 +191,8 @@ async function watch(m: Machine, first: ShellOutput, command: string, screen: Sc
   const until = Date.now() + 60_000;
   let last = first;
   const take = async () => {
+    // The user's own terminal shows it too, and may have made it another size.
+    if (last.columns && last.lines) screen.resize(last.columns, last.lines);
     screen.feed(last.text);
     onLive?.({ command, output: screen.text().slice(-LIVE_CHARS) });
     if (!screen.replies || last.done) return;
@@ -195,13 +209,25 @@ async function watch(m: Machine, first: ShellOutput, command: string, screen: Sc
   return last;
 }
 
+/** What a person at the screen sees that its words alone don't say. */
+function beside(screen: Screen): string {
+  const said = [];
+  const bright = [...new Set(screen.highlighted)].slice(0, 6).map((h) => `"${headCut(h, 90)}"`);
+  if (bright.length) said.push(`Highlighted: ${bright.join(", ")}`);
+  if (screen.whole && screen.cursorShown) said.push(`Cursor: line ${screen.cursor.row + 1}, column ${screen.cursor.column + 1}`);
+  if (screen.asked) said.push(`It asks to open ${screen.asked}. You can't: the user has the button for it in Terminal, so finish and tell them.`);
+  if (screen.copied) said.push(`It copied: ${headCut(screen.copied, 500)}`);
+  screen.copied = null;
+  return said.length ? `\n${said.join("\n")}` : "";
+}
+
 /** A command's outcome: for the agent in full, for the user as one line that opens to the terminal. */
-function told(job: string, command: string, about: string, last: ShellOutput, output: string, fresh: MachineFileChange[], background: boolean, open = false): { result: string; action: AgentAction } {
+function told(job: string, command: string, about: string, last: ShellOutput, output: string, fresh: MachineFileChange[], background: boolean, open?: Screen): { result: string; action: AgentAction } {
   const d = last.done;
   const ok = d?.exit === 0;
   const how = !d
     ? open
-      ? `Open in a terminal as job ${job}. Its screen is below. Type to it with shell_type; shell_stop ends it.`
+      ? `Open in a terminal as job ${job}. Its screen is below. Type to it with shell_type; shell_stop ends it.${beside(open)}`
       : `${background ? "Running in the background" : "Still running"} as job ${job}. Its output so far is below; call shell_more with job ${job} for the rest, or shell_stop.`
     : d.why === "stopped"
       ? `Stopped after ${time(d.seconds)}.`
@@ -245,7 +271,7 @@ export async function machineCall(call: MachineCall, m: Machine, undo: AgentUndo
       const first = await m.ask({ op: "run", command: call.command, wait: 1, limit: MACHINE_COMMAND_S.max, tty: { ...TTY }, gpuOk, ...(mark ? { mark } : {}) }, signal);
       const last = await watch(m, first, call.command, screen, mark, signal, onLive);
       if (!last.done) jobs.set(first.job, { command: call.command, about: call.about, at: last.at, screen });
-      return told(first.job, call.command, call.about, last, screen.text().trimEnd(), newlyChanged(undo, last.files), false, true);
+      return told(first.job, call.command, call.about, last, screen.text().trimEnd(), newlyChanged(undo, last.files), false, screen);
     }
     const first = await m.ask({ op: "run", command: call.command, wait: call.background ? BACKGROUND_S : FIRST_S, ...(call.minutes ? { limit: Math.min(MACHINE_COMMAND_S.max, Math.ceil(call.minutes * 60)) } : {}), gpuOk, ...(mark ? { mark } : {}) }, signal);
     const { last, output } = await follow(m, first, call.command, call.background ? 0 : FOREGROUND_S, mark, signal, onLive);
@@ -258,14 +284,14 @@ export async function machineCall(call: MachineCall, m: Machine, undo: AgentUndo
     const mark = undo.machine?.mark;
     if (call.tool === "shell_stop") await m.ask({ op: "stop", job: call.job }, signal);
     if (call.tool === "shell_type") {
-      const keys = typed(call.text, call.keys, screen.appKeys);
+      const keys = typed(call.text, call.keys, screen.appKeys, screen);
       if (keys) await m.ask({ op: "type", job: call.job, text: keys }, signal);
     }
     const first = await m.ask({ op: "poll", job: call.job, at: known.at, wait: call.tool === "shell_more" ? 20 : 1, ...(mark ? { mark } : {}) }, signal);
     const last = await watch(m, first, known.command, screen, mark, signal, onLive);
     if (last.done) jobs.delete(call.job);
     else jobs.set(call.job, { ...known, at: last.at, screen });
-    return told(call.job, known.command, known.about, last, screen.text().trimEnd(), newlyChanged(undo, last.files), false, true);
+    return told(call.job, known.command, known.about, last, screen.text().trimEnd(), newlyChanged(undo, last.files), false, screen);
   }
   if (call.tool === "shell_more" || call.tool === "shell_stop") {
     const known = jobs.get(call.job) ?? { command: `job ${call.job}`, about: "", at: 0 };

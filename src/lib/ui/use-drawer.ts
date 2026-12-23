@@ -1,5 +1,5 @@
 "use client";
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 /** The most of the screen a drawer takes: an edge of the note is left, to pull it down by. */
 export const MOST = 0.98;
@@ -22,6 +22,13 @@ export function useDrawer({ key, first, least, onClose, whole = false, only }: {
     setFilled(true);
   }
   const height = filled ? MOST : chosen;
+  // It glides to a height it was sent to. A keyboard, or the browser's own bars, coming and going only change
+  // the room there is, and it is there at once.
+  const [settled, setSettled] = useState(height);
+  useEffect(() => {
+    const later = setTimeout(() => setSettled(height), 220);
+    return () => clearTimeout(later);
+  }, [height]);
   const setHeight = (h: number) => {
     setFilled(false);
     setChosen(h);
@@ -76,6 +83,8 @@ export function useDrawer({ key, first, least, onClose, whole = false, only }: {
   return {
     height,
     dragging,
+    /** On its way to another height by itself. */
+    moving: !dragging && settled !== height,
     drag,
     tall,
     toggle,

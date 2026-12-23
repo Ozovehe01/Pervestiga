@@ -10,6 +10,7 @@ import { typed } from "@/lib/ai/agent-machine";
 import { actionDetail, agentChanges } from "@/lib/ai/assistant";
 import { elsewhere, machineOver, machineRequest, middleCut, plainOutput, type Machine } from "@/lib/ai/machine";
 import type { CloudMachine } from "@/lib/server/sandbox";
+import { Screen } from "@/lib/run/screen";
 import { askMachine, machineName, MachineRefused, MachineSaid } from "@/lib/server/machine";
 
 const PROGRAM = resolve("src/lib/server/pv_machine.py");
@@ -161,9 +162,47 @@ describe("the agent at work", () => {
     const end = await makeCall({ tool: "shell_type", job, text: "", keys: ["ctrl-c"] }, note, u, signal());
     expect(end.result).toMatch(/^Exit code 130 after/);
   }, 30_000);
+  it("a whole-screen program is used as a person uses it: what is highlighted is told, and it scrolls and clicks", async () => {
+    const note = noteWith(machine());
+    const u = undo();
+    writeFileSync(join(dir, "menu.py"), `import curses
+def main(w):
+    curses.curs_set(0); curses.mousemask(curses.ALL_MOUSE_EVENTS); on = 0; said = ""
+    while True:
+        w.erase()
+        for i, name in enumerate(["Ask first", "Full access", "Read only"]): w.addstr(i + 1, 2, name, curses.A_REVERSE if i == on else 0)
+        w.addstr(6, 2, said); w.refresh(); k = w.getch()
+        if k == curses.KEY_DOWN: on += 1
+        elif k == curses.KEY_MOUSE:
+            m = curses.getmouse(); said = "wheel" if m[4] & curses.BUTTON4_PRESSED else "click"
+            if said == "click": on = m[2] - 1
+curses.wrapper(main)
+`);
+    const opened = await makeCall({ tool: "shell", command: `python3 ${join(dir, "menu.py")}`, about: "Choosing", interactive: true }, note, u, signal());
+    expect(opened.result).toContain('Highlighted: "Ask first"');
+    const job = /job (\d+)/.exec(opened.result)![1]!;
+    expect((await makeCall({ tool: "shell_type", job, text: "", keys: ["down"] }, note, u, signal())).result).toContain('Highlighted: "Full access"');
+    // The user's terminal has made it their phone's size: the agent's picture of it is right all the same.
+    await machine().ask({ op: "type", job, text: "\u001b[8;12;40t" });
+    const clicked = await makeCall({ tool: "shell_type", job, text: "", keys: ["click:Read only"] }, note, u, signal());
+    expect(clicked.result).toContain('Highlighted: "Read only"');
+    expect(clicked.result).toMatch(/click$/);
+    expect((await makeCall({ tool: "shell_type", job, text: "", keys: ["scroll-up"] }, note, u, signal())).result).toMatch(/wheel$/);
+    await expect(makeCall({ tool: "shell_type", job, text: "", keys: ["click:Nothing"] }, note, u, signal())).resolves.toMatchObject({ result: expect.stringContaining("isn’t on its screen") });
+    await makeCall({ tool: "shell_stop", job }, note, u, signal());
+  }, 30_000);
   it("keys are sent as a terminal sends them", () => {
     expect(typed("a\nb", ["enter", "Ctrl+C", "up", "tab", "x"])).toBe("a\rb\r\u0003\u001b[A\tx");
     expect(typed("", ["down", "Esc"], true)).toBe("\u001bOB\u001b");
+    // Scrolled and clicked as the program takes it.
+    const s = new Screen(20, 5);
+    expect(typed("", ["scroll-up"], false, s)).toBe("\u001b[5~");
+    s.feed("\u001b[?1049h\u001b[2;3H日 Yes, go");
+    expect(typed("", ["Scroll-Down"], false, s)).toBe("\u001b[B".repeat(10));
+    expect(() => typed("", ["click:Yes, go"], false, s)).toThrow("doesn’t take clicks");
+    s.feed("\u001b[?1000h\u001b[?1006h");
+    expect(typed("", ["click:Yes, go"], false, s)).toBe("\u001b[<0;6;2M\u001b[<0;6;2m");
+    expect(() => typed("", ["click:No"], false, s)).toThrow("isn’t on its screen");
   });
 
   it("Stop stops the command too", async () => {

@@ -46,7 +46,7 @@ export class Terminal {
   /** Commands put away: the up arrow still finds them. */
   private past: string[] = [];
 
-  constructor(private readonly machine: Machine, private size: { columns: number; lines: number } = { columns: 80, lines: 24 }, readonly tab = 1) {}
+  constructor(private readonly machine: Machine, private size: { columns: number; lines: number; light?: boolean } = { columns: 80, lines: 24 }, readonly tab = 1) {}
 
   subscribe = (f: () => void) => {
     this.told.add(f);
@@ -79,6 +79,7 @@ export class Terminal {
       if (this.starting) continue; // one of these is the command just given
       const b: Block = { key: this.next++, job: j.job, command: j.command, screen: screenOf(j.text, j.columns, j.lines), at: j.size ?? 0, cut: j.cut, open: j.columns !== undefined, done: j.done };
       b.screen.replies = "";
+      b.screen.copied = null; // copied when it was printed
       if (b.done) b.screen.asked = null; // a page from another time
       this.blocks.splice(after++, 0, b);
       if (going(b)) {
@@ -193,6 +194,15 @@ export class Terminal {
   type(text: string): void {
     if (this.live) this.send(this.live, text);
   }
+  /** The wheel, or a finger, went over the program's screen: `lines` turns (up: less than 0) over a cell. False: it isn't the program's. */
+  wheel(lines: number, row?: number, column?: number): boolean {
+    const said = this.live?.screen.wheel(lines, row, column) ?? null;
+    if (said) this.type(said);
+    return said !== null;
+  }
+  click(row: number, column: number): void {
+    this.type(this.live?.screen.click(row, column) ?? "");
+  }
   /** Text put in at once: marked as pasted when the program asks for that. */
   paste(text: string): void {
     const t = text.replace(/\r?\n/g, "\r");
@@ -216,10 +226,10 @@ export class Terminal {
   }
 
   /** The window is another size now: what runs in it is told, once it settles. */
-  resize(columns: number, lines: number): void {
-    if (this.sized && columns === this.size.columns && lines === this.size.lines) return;
+  resize(columns: number, lines: number, light?: boolean): void {
+    if (this.sized && columns === this.size.columns && lines === this.size.lines && light === this.size.light) return;
     this.sized = true;
-    this.size = { columns, lines };
+    this.size = { columns, lines, light };
     clearTimeout(this.settling);
     this.settling = setTimeout(() => {
       for (const b of this.blocks) void this.fit(b);
@@ -250,6 +260,11 @@ export class Terminal {
     this.changed();
   }
 
+  /** The text it gave is on the clipboard. */
+  copied(b: Block): void {
+    b.screen.copied = null;
+    this.changed();
+  }
   /** The page it asked for is open. */
   opened(b: Block): void {
     b.screen.asked = null;
@@ -293,7 +308,7 @@ export class Terminals {
   on: Terminal;
   version = 0;
   private told = new Set<() => void>();
-  private size: { columns: number; lines: number } | null = null;
+  private size: { columns: number; lines: number; light?: boolean } | null = null;
   private closing = new Set<number>();
   private seen = false;
 
@@ -310,7 +325,7 @@ export class Terminals {
   };
   private add(tab: number): Terminal {
     const t = new Terminal(inTab(this.machine, tab), undefined, tab);
-    if (this.size) t.resize(this.size.columns, this.size.lines);
+    if (this.size) t.resize(this.size.columns, this.size.lines, this.size.light);
     t.subscribe(this.changed);
     this.all = [...this.all, t].sort((a, b) => a.tab - b.tab);
     return t;
@@ -356,9 +371,10 @@ export class Terminals {
     await this.machine.ask({ op: "clear", tab: t.tab, close: true }).finally(() => this.closing.delete(t.tab));
   }
 
-  resize(columns: number, lines: number): void {
-    this.size = { columns, lines };
-    this.all.forEach((t) => t.resize(columns, lines));
+  /** `light`: it is drawn on a light ground, which a program can ask. */
+  resize(columns: number, lines: number, light?: boolean): void {
+    this.size = { columns, lines, light };
+    this.all.forEach((t) => t.resize(columns, lines, light));
   }
   /** Stops looking; what runs goes on. */
   leave(): void {
