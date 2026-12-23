@@ -156,6 +156,14 @@ export class Terminal {
     this.following.delete(b);
   }
 
+  /**
+   * A sign-in in the browser that ended on this computer's own address (http://localhost:…), which only a
+   * program here can hear: the address, pasted, is passed on to it.
+   */
+  async handBack(address: string): Promise<void> {
+    await this.machine.ask({ op: "run", command: `curl -sS -o /dev/null -- '${address.trim().replace(/'/g, "%27")}'`, wait: 10, limit: 30 });
+  }
+
   /** Typed to the program that is being typed to, exactly as given. */
   type(text: string): void {
     if (this.live) this.send(this.live, text);
@@ -270,6 +278,11 @@ export function keyBytes(k: { key: string; ctrlKey?: boolean; altKey?: boolean; 
 
 /** The program asks for something that shouldn't show while it is typed. */
 export const asksSecret = (b: Block | null) => !!b && /(?:pass(?:word|phrase|code)|token|secret|api key|pin)[^\n:?]*[:?]\s*$/i.test(b.screen.text().slice(-300));
+
+/** The address a sign-in in the browser ended on, meant for a program on the machine. */
+export const isHandBack = (text: string) => /^https?:\/\/(?:localhost|127\.0\.0\.1|\[::1\]):\d+\/\S*[?&]\S*$/.test(text.trim());
+/** The program waits for a sign-in that will end on such an address. */
+export const awaitsHandBack = (b: Block | null) => !!b && going(b) && /https:\/\/[^\s]*(?:localhost|127\.0\.0\.1)(?::|%3A)\d+/i.test(b.screen.text().slice(-3_000).replace(/\n/g, ""));
 
 /** A folder as said in few words: the note's own, a folder in it, or its path. */
 export const placeName = (cwd: string) => cwd.replace(/^\/lab\/work\/[^/]+\/?/, "~/").replace(/^\/lab\/env\/[^/]+\/home/, "home").replace(/^~\/$/, "~");

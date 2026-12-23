@@ -113,6 +113,8 @@ export const githubStatus = z.object({
   repos: z.array(z.string()),
   /** Connecting with one tap is set up on this server; without it, a token is pasted. */
   signIn: z.boolean(),
+  /** GitHub's own page where the user picks the repositories Pervestiga may open; null when it may open all of theirs. */
+  choose: z.string().nullable().default(null),
 });
 export type GitHubStatus = z.infer<typeof githubStatus>;
 /** A repository made ready to be saved to. */

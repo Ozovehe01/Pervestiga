@@ -2,7 +2,7 @@
 // Settings → GitHub: the connection, and the repositories Pervestiga may save to.
 import { useEffect, useState } from "react";
 import { github } from "@/lib/github-client";
-import { ConnectGitHub, useGitHub } from "../notes/github";
+import { ChooseRepositories, ConnectGitHub, useGitHub } from "../notes/github";
 import { Arc, TextButton } from "../ui";
 import { ConnectionRow, Steps } from "./connection-row";
 
@@ -36,6 +36,7 @@ export function GitHubRow() {
       details={
         <>
           {status && !status.connected && <ConnectGitHub status={status} did={did} next="/settings" />}
+          {status && <ChooseRepositories page={status.choose} />}
           {!!status?.repos.length && (
             <ul aria-label="Repositories Pervestiga may save to" className="divide-y divide-line">
               {status.repos.map((r) => (

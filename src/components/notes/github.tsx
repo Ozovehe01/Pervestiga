@@ -149,17 +149,33 @@ export function SaveToGitHub({ hub, machine, folder, repo: asked, message, next 
       </div>
       {!known && !doing && <p className="text-xs text-faint">The Assistant can save there from then on.</p>}
       {problem && <Notice onDismiss={() => setProblem(null)}>{problem}</Notice>}
+      {problem?.includes("Choose repositories") && <ChooseRepositories page={status.choose} />}
     </form>
   );
 }
 
+/** GitHub's own page, to add or take away repositories Pervestiga may open. */
+export const ChooseRepositories = ({ page }: { page: string | null }) =>
+  page && (
+    <a href={page} target="_blank" rel="noreferrer noopener" className="inline-flex min-h-11 items-center text-sm text-muted underline underline-offset-4 hover:text-fg">
+      Choose repositories on GitHub
+    </a>
+  );
+
 /** The user's repositories, to work on one here. */
-function OpenRepository({ machine, onOpened }: { machine: Machine; onOpened: (repo: string) => void }) {
+function OpenRepository({ machine, choose, onOpened }: { machine: Machine; choose: string | null; onOpened: (repo: string) => void }) {
   const [repos, setRepos] = useState<string[] | null>(null);
   const [q, setQ] = useState("");
   const [doing, setDoing] = useState<string | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
-  useEffect(() => void github.repos().then(setRepos, () => setRepos([])), []);
+  useEffect(() => {
+    const read = () => void github.repos().then(setRepos, () => setRepos((r) => r ?? []));
+    read();
+    // Back from picking them on GitHub.
+    const back = () => void (choose && document.visibilityState === "visible" && read());
+    document.addEventListener("visibilitychange", back);
+    return () => document.removeEventListener("visibilitychange", back);
+  }, [choose]);
   const typed = repoName(q);
   const shown = (repos ?? []).filter((r) => r.toLowerCase().includes(q.trim().toLowerCase())).slice(0, 6);
   async function open(repo: string) {
@@ -188,6 +204,7 @@ function OpenRepository({ machine, onOpened }: { machine: Machine; onOpened: (re
           </li>
         ))}
       </ul>
+      <ChooseRepositories page={choose} />
       {problem && <Notice className="mt-2" onDismiss={() => setProblem(null)}>{problem}</Notice>}
     </div>
   );
@@ -226,7 +243,7 @@ export function GitHubPart({ machine, title, onOpened, onClose }: { machine: Mac
           {hub.problem && <Notice onDismiss={() => hub.setProblem(null)}>{hub.problem}</Notice>}
         </div>
       ) : !saving ? (
-        <OpenRepository machine={machine} onOpened={onOpened} />
+        <OpenRepository machine={machine} choose={hub.status.choose} onOpened={onOpened} />
       ) : what ? (
         <>
           <p className="mb-3 text-sm text-muted">{what.folder ? `The files in ${what.name}.` : "The files the Assistant made for this note."}</p>

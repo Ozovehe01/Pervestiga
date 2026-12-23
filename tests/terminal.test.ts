@@ -1,7 +1,7 @@
 // The note's terminal (lib/run/terminal.ts) over a machine that is only told here.
 import { describe, expect, it, vi } from "vitest";
 import type { Machine, ShellOutput } from "@/lib/ai/machine";
-import { completed, going, keyBytes, placeName, Terminal } from "@/lib/run/terminal";
+import { awaitsHandBack, completed, going, isHandBack, keyBytes, placeName, Terminal } from "@/lib/run/terminal";
 
 const wait = (ms = 0) => new Promise((r) => setTimeout(r, ms));
 /** Commands end when told to; what was asked is kept. */
@@ -90,6 +90,19 @@ describe("the note's terminal", () => {
     f.say("1", { done: end(0) });
     await wait(5);
     expect([going(a), going(b), f.asked.some((x) => x.includes("rm"))]).toEqual([false, false, false]);
+  });
+  it("a sign-in that ended on the machine's own address is passed on to it", async () => {
+    expect(["http://localhost:8976/oauth/callback?code=a&state=b", " http://127.0.0.1:5000/?code=x\n", "http://localhost:3000/", "https://example.com/?code=1", "curl http://localhost:1/?a"].map(isHandBack)).toEqual([true, true, false, false, false]);
+    const f = fake();
+    const t = new Terminal(f.machine);
+    t.run("wrangler login");
+    await wait(5);
+    expect(awaitsHandBack(t.live)).toBe(false);
+    f.say("1", { text: "Open https://x.com/oauth?redirect_uri=http%3A%2F%2Flocalhost%3A8976%2Fcb\r\n" });
+    await wait(5);
+    expect(awaitsHandBack(t.live)).toBe(true);
+    await t.handBack("http://localhost:8976/cb?code=it's");
+    expect(f.asked.at(-1)).toBe("run curl -sS -o /dev/null -- 'http://localhost:8976/cb?code=it%27s'");
   });
   it("Tab fills in what can only follow", () => {
     expect(completed("cat da", "da", ["data.csv", "data.json"])).toEqual({ line: "cat data.", options: ["data.csv", "data.json"] });

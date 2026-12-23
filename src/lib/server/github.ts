@@ -1,6 +1,6 @@
 // Server-side only: the user's GitHub connection, and the only file that talks to GitHub as them. It is
-// made with one tap (GitHub's own sign-in; GITHUB_CLIENT_ID and GITHUB_CLIENT_SECRET, an OAuth app or a
-// GitHub App) or with a token they paste. It is kept sealed (secret-box.ts) and never goes into a machine: git there
+// made with one tap (GitHub's own sign-in; GITHUB_CLIENT_ID and GITHUB_CLIENT_SECRET, of an OAuth app, or of a
+// GitHub App with its GITHUB_APP_SLUG too: the user then picks the repositories it may open) or with a token they paste. It is kept sealed (secret-box.ts) and never goes into a machine: git there
 // asks /api/git with a short-lived ticket, and that adds it (lib/ai/github.ts).
 import { createHash, randomBytes } from "node:crypto";
 import { gitConfig, repoName, type GitHubRepo, type GitHubStatus } from "../ai/github";
@@ -21,6 +21,20 @@ const oauth = () => {
 };
 /** Whether connecting with one tap is set up on this server. */
 export const canSignIn = () => oauth() !== null;
+/** Where the user picks the repositories a GitHub App may open, the first time and later. */
+const choosePage = () => {
+  const slug = process.env.GITHUB_APP_SLUG?.trim();
+  return slug && oauth() ? `https://github.com/apps/${encodeURIComponent(slug)}/installations/new` : null;
+};
+const isPasted = (token: string) => /^(?:github_pat_|ghp_)/.test(token);
+/** The page to send someone to who has signed in and not picked any repository yet; null when there is nothing left to do. */
+export async function mustChoose(g: GitHubGrant): Promise<string | null> {
+  const page = choosePage();
+  if (!page) return null;
+  const res = await api(g.a, "/user/installations?per_page=1").catch(() => null);
+  const n = res?.ok ? ((await res.json().catch(() => null)) as { total_count?: unknown } | null)?.total_count : null;
+  return n === 0 ? page : null;
+}
 
 /** Words for the person: what GitHub refused, and why. */
 export class GitHubSaid extends Error {}
@@ -121,7 +135,7 @@ export async function githubAccess(session: Session): Promise<(GitHubGrant & { r
 /** What the app shows; never the key. */
 export async function status(session: Session): Promise<GitHubStatus> {
   const g = await githubAccess(session);
-  return { connected: !!g, login: g?.u ?? null, repos: g?.repos ?? [], signIn: canSignIn() };
+  return { connected: !!g, login: g?.u ?? null, repos: g?.repos ?? [], signIn: canSignIn(), choose: g && !isPasted(g.a) ? choosePage() : null };
 }
 
 /** Lets go of the connection here, and of the permission on GitHub (one made by a tap; a pasted token stays the user's to delete). */
@@ -129,7 +143,7 @@ export async function disconnect(session: Session): Promise<void> {
   const g = await githubAccess(session).catch(() => null);
   await call(session, "github_save", { key: "", login: "" });
   const app = oauth();
-  if (g && app && !/^(?:github_pat_|ghp_)/.test(g.a)) {
+  if (g && app && !isPasted(g.a)) {
     await fetch(`${API}/applications/${app.id}/grant`, {
       method: "DELETE",
       headers: { accept: "application/vnd.github+json", "user-agent": "Pervestiga", authorization: `Basic ${Buffer.from(`${app.id}:${app.secret}`).toString("base64")}`, "content-type": "application/json" },
@@ -160,6 +174,7 @@ export async function readyRepo(session: Session, asked: string, isPrivate: bool
     const res = await api(g.a, "/user/repos", { method: "POST", body: JSON.stringify({ name, private: isPrivate, auto_init: false }) }).catch(() => { throw gone(); });
     if (!res.ok) {
       console.error("github repo not made", res.status, (await res.text().catch(() => "")).slice(0, 300));
+      if (res.status === 422 && choosePage() && !isPasted(g.a)) throw new GitHubSaid(`GitHub didn’t make ${name}. If you already have one with that name, let Pervestiga open it: tap Choose repositories.`);
       throw new GitHubSaid(res.status === 403 || res.status === 404 ? "This connection can’t make repositories. Make one on github.com, then save to it here." : `GitHub didn’t make ${name}. Try another name.`);
     }
     r = (await res.json()) as Repo;

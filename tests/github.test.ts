@@ -109,6 +109,36 @@ describe("/api/github", () => {
     expect((await status(session)).connected).toBe(false);
     expect(await machineGitConfig(session, "https://app")).not.toContain("insteadOf");
   });
+  it("a GitHub App: signs in, has the repositories picked, and ends where it began", async () => {
+    vi.stubEnv("GITHUB_CLIENT_ID", "id");
+    vi.stubEnv("GITHUB_CLIENT_SECRET", "secret");
+    vi.stubEnv("GITHUB_APP_SLUG", "pervestiga");
+    const page = "https://github.com/apps/pervestiga/installations/new";
+    const { mustChoose } = await import("@/lib/server/github");
+    const plain = globalThis.fetch;
+    let picked = 0;
+    vi.stubGlobal("fetch", async (url: string, init?: RequestInit) => (url.includes("/user/installations") ? new Response(JSON.stringify({ total_count: picked })) : plain(url, init)));
+    const grant = { a: KEY, u: "Ada", id: 7 };
+    expect(await mustChoose(grant)).toBe(page);
+    picked = 1;
+    expect(await mustChoose(grant)).toBeNull();
+    await saveGrant(session, grant);
+    expect(await status(session)).toMatchObject({ signIn: true, choose: page });
+    await saveGrant(session, { ...grant, a: "ghp_pasted" });
+    vi.stubGlobal("fetch", plain);
+    const { GET } = await import("@/app/api/github/installed/route");
+    const back = (kept?: object) => GET(new Request("https://app/api/github/installed?installation_id=1&setup_action=install", { headers: kept ? { cookie: `pv_github_connect=${encodeURIComponent(JSON.stringify(kept))}` } : {} }));
+    expect(back({ next: "/n/1" }).headers.get("location")).toBe("https://app/n/1?github=connected");
+    expect(back({ next: "https://evil.com" }).headers.get("location")).toBe("https://app/?github=connected");
+    const app = { uid: "u", nonce: "n".repeat(20) };
+    const to = await back({ app, grant: seal(JSON.stringify(grant)) }).text();
+    expect(to).toContain("pervestiga://connected");
+    expect(to).not.toContain(KEY);
+    expect(await back({ app }).text()).toContain("error=expired");
+    expect(await back().text()).toContain("Go back to Pervestiga");
+    vi.unstubAllEnvs();
+    process.env.KEY_ENCRYPTION_SECRET ??= "a".repeat(64);
+  });
   it("gives the key to the app's own sign-in only, never to a page", async () => {
     vi.stubEnv("NEXT_PUBLIC_SUPABASE_URL", "http://localhost:9");
     vi.stubEnv("NEXT_PUBLIC_SUPABASE_ANON_KEY", "x");

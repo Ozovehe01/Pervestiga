@@ -5,7 +5,7 @@ import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useStat
 import { commandShown } from "@/lib/ai/github";
 import { machineHere } from "@/lib/machine-client";
 import type { ScreenLine, TextStyle } from "@/lib/run/screen";
-import { asksSecret, going, keyBytes, placeName, Terminal, unfinished, type Block } from "@/lib/run/terminal";
+import { asksSecret, awaitsHandBack, going, isHandBack, keyBytes, placeName, Terminal, unfinished, type Block } from "@/lib/run/terminal";
 import { cn } from "@/lib/ui/format";
 import { useKeyboardInset } from "@/lib/ui/use-keyboard-inset";
 import { userMessage } from "@/lib/ui/user-message";
@@ -112,7 +112,7 @@ export function TerminalDock({ under, noteId, title, working, onClose }: { /** W
       onFocus={() => setMine(true)}
       onBlur={(e) => !e.currentTarget.contains(e.relatedTarget) && setMine(false)}
       style={{ bottom: lifted, height: `min(${size.height * 100}dvh, calc(100dvh - ${lifted}px - 0.5rem))` }}
-      className={cn("terminal-dock fixed inset-x-0 z-[35] flex flex-col border-t border-line bg-shell font-mono text-[13px] leading-[1.5] lg:left-64", !size.dragging && "transition-[height] duration-200 ease-out motion-reduce:transition-none")}
+      className={cn("terminal-dock fixed inset-x-0 z-[35] flex flex-col border-t border-line bg-shell font-mono text-[13px] leading-[1.5] [font-variant-ligatures:none] lg:left-64", !size.dragging && "transition-[height] duration-200 ease-out motion-reduce:transition-none")}
     >
       <span ref={letter} aria-hidden className="pointer-events-none invisible absolute whitespace-pre">MMMMMMMMMMMMMMMMMMMM</span>
       <button
@@ -254,7 +254,8 @@ function dress(s: TextStyle): React.CSSProperties | undefined {
   const { fg, bg, inverse } = s;
   // Bold in the eight plain colours is the bright one, as terminals have always shown it.
   const front = fg === undefined ? undefined : colour(s.bold && fg < 8 ? fg + 8 : fg);
-  const back = bg === undefined ? undefined : colour(bg);
+  // A program that paints its ground black means the terminal's own.
+  const back = bg ? colour(bg) : undefined;
   const css: React.CSSProperties = {};
   if (inverse) {
     css.color = back ?? "var(--shell)";
@@ -304,6 +305,10 @@ function Typing({ t, live, whole, field, onSend, onExit }: { t: Terminal; live: 
   const toEnd = () => requestAnimationFrame(() => field.current?.setSelectionRange(9e6, 9e6));
 
   function submit() {
+    if (isHandBack(line)) {
+      void t.handBack(line).catch(() => {});
+      return change("");
+    }
     if (live) {
       t.type(`${line.replace(/\n/g, "\r")}\r`);
       change("");
@@ -419,7 +424,9 @@ function Typing({ t, live, whole, field, onSend, onExit }: { t: Terminal; live: 
       onPaste={(e) => {
         if (!live) return;
         e.preventDefault();
-        t.paste(line + e.clipboardData.getData("text"));
+        const text = line + e.clipboardData.getData("text");
+        if (isHandBack(text)) void t.handBack(text).catch(() => {});
+        else t.paste(text);
         change("");
       }}
       aria-label={live ? `Type to ${firstWord(live.command)}` : "Command"}
@@ -433,6 +440,7 @@ function Typing({ t, live, whole, field, onSend, onExit }: { t: Terminal; live: 
   );
   return (
     <div className="relative shrink-0 pb-[env(safe-area-inset-bottom)]">
+      {awaitsHandBack(live) && <p className="px-4 pb-2 font-sans text-xs text-muted sm:px-5">Sign in with the link above. If it ends on a page that doesn’t open, paste that page’s address here.</p>}
       {options.length > 0 && (
         <ul aria-label="It could be" className="flex max-h-24 flex-wrap gap-x-5 overflow-y-auto border-t border-line px-4 py-1.5 text-muted sm:px-5">
           {options.map((o) => (
