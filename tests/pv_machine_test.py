@@ -50,6 +50,29 @@ class Machine(unittest.TestCase):
         self.sh("rm -rf 'a b'; mkdir gone; cd gone; rmdir ../gone")
         self.assertEqual(self.sh("pwd")["done"]["exit"], 0)
 
+    def test_each_tab_is_a_shell_of_its_own(self):
+        self.sh("mkdir one two; cd one; X=1")
+        self.assertEqual(self.sh("cd two; X=2; pwd", tab=2)["cwd"], self.work + "/two")
+        self.assertEqual((self.sh("echo $X; pwd")["text"], self.sh("echo $X; pwd", tab=2)["text"]), (f"1\n{self.work}/one\n", f"2\n{self.work}/two\n"))
+        self.file("two/data.csv", "")
+        self.assertEqual((self.ask("complete", line="cat d", tab=2)["options"], self.ask("complete", line="cat d")["options"]), (["data.csv"], []))
+        both = self.ask("jobs")
+        self.assertEqual(([j["tab"] for j in both["jobs"]], both["cwd"], both["tabs"]), ([1, 2, 1, 2], self.work + "/one", [{"tab": 2, "cwd": self.work + "/two"}]))
+        # Cleared, it stays as it is, without what it showed; closed, its programs end and it starts again.
+        self.ask("clear", tab=1)
+        self.assertEqual(([j["tab"] for j in self.ask("jobs")["jobs"]], self.sh("pwd")["text"]), ([2, 2], self.work + "/one\n"))
+        on = self.ask("run", command="sleep 60", wait=0, tab=2, tty={"columns": 40, "lines": 9})
+        self.ask("clear", tab=2, close=True)
+        self.assertEqual(self.ask("poll", job=on["job"], wait=0)["done"]["why"], "stopped")
+        now = self.ask("jobs")
+        self.assertEqual(([j["tab"] for j in now["jobs"]], now["tabs"], self.sh("echo $X; pwd", tab=2)["text"]), ([1], [], "\n" + self.work + "\n"))
+        # Closing the shared one leaves the Assistant's own command going.
+        on = self.ask("run", command="sleep 60", wait=0)
+        self.ask("clear", tab=1, close=True)
+        self.assertIsNone(self.ask("poll", job=on["job"], wait=0)["done"])
+        self.assertEqual(self.ask("jobs")["cwd"], self.work)
+        self.ask("stop", job=on["job"])
+
     def test_functions_aliases_and_an_environment_carry_over(self):
         self.sh("python3 -m venv --without-pip env && . env/bin/activate; alias hi='echo hi there'; twice() { echo $1 $1; }; plain='a\nb'")
         self.assertEqual(self.sh('command -v python3; hi; twice x; echo "$plain"')["text"], f"{self.work}/env/bin/python3\nhi there\nx x\na\nb\n")

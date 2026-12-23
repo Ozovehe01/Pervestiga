@@ -1,7 +1,7 @@
 // The note's terminal (lib/run/terminal.ts) over a machine that is only told here.
 import { describe, expect, it, vi } from "vitest";
 import type { Machine, ShellOutput } from "@/lib/ai/machine";
-import { awaitsHandBack, completed, going, isHandBack, keyBytes, placeName, Terminal } from "@/lib/run/terminal";
+import { awaitsHandBack, completed, going, isHandBack, keyBytes, placeName, tabName, Terminal, Terminals } from "@/lib/run/terminal";
 
 const wait = (ms = 0) => new Promise((r) => setTimeout(r, ms));
 /** Commands end when told to; what was asked is kept. */
@@ -41,17 +41,40 @@ describe("the note's terminal", () => {
     await wait(5);
     expect([t.live, t.cwd, a.screen.text(), b.done?.exit]).toEqual([null, "/lab/work/n", "name? Ada\nhi", 0]);
   });
-  it("one left running goes on while the next runs, and can be returned to", async () => {
-    const f = fake();
-    const t = new Terminal(f.machine);
-    const a = t.run("serve");
+  it("each tab is a shell of its own: opened, switched to and closed", async () => {
+    const asked: unknown[] = [];
+    let jobs: unknown[] = [];
+    let others: unknown[] = [];
+    const machine = {
+      cellRan: () => {},
+      ask: async (a: { op: string; tab?: number; command?: string }) => {
+        if (a.op === "jobs") return { jobs, cwd: "/lab/work/n", tabs: others };
+        if (a.op === "poll") return new Promise(() => {});
+        asked.push([a.op, a.tab, a.command].filter(Boolean).join(" "));
+        return { job: "7", text: "", at: 0, done: a.command === "serve" ? null : end(0), cwd: `/lab/work/n/${a.command?.split(" ")[1]}`, running: [] };
+      },
+    } as unknown as Machine;
+    const all = new Terminals(machine);
+    await all.look();
+    all.on.run("serve");
     await wait(5);
-    t.leave();
-    const b = t.run("quick");
+    all.open();
+    all.on.run("cd repo");
     await wait(5);
-    expect([b.done?.exit, going(a), t.live]).toEqual([0, true, null]);
-    t.returnTo(a);
-    expect(t.live).toBe(a);
+    expect([all.all.map(tabName), all.on.tab, asked]).toEqual([["serve", "repo"], 2, ["run 1 serve", "run 2 cd repo"]]);
+    all.on.clear();
+    expect([all.on.blocks, all.on.history(), tabName(all.on)]).toEqual([[], ["cd repo"], "repo"]);
+    all.show(all.all[0]!);
+    await all.close(all.on);
+    expect([all.all.length, all.on.tab, asked.at(-1)]).toEqual([1, 2, "clear 1"]);
+    await all.close(all.on);
+    expect(all.all.length).toBe(1);
+    // Opened again: where the last command was, without a first one that has nothing in it.
+    jobs = [{ job: "7", command: "cd repo", text: "", cut: false, done: end(0), columns: 80, lines: 24, tab: 2 }];
+    others = [{ tab: 2, cwd: "/lab/work/n/repo" }, { tab: 3, cwd: "/lab/work/n" }];
+    const again = new Terminals(machine);
+    await again.look();
+    expect([again.all.map((t) => [t.tab, tabName(t), t.blocks.length]), again.on.tab]).toEqual([[[2, "repo", 1], [3, "~", 0]], 2]);
   });
   it("shows what ran before, and follows what is still going", async () => {
     const f = fake();

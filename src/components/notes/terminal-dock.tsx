@@ -1,16 +1,15 @@
 "use client";
 // The note's terminal, under its cells: a dock along the bottom of the page that the note scrolls above.
-// One shell, the Assistant's too. What it knows: lib/run/terminal.ts. The Android app's is ui/Terminal.kt.
+// Each tab is a shell of its own; the first is the Assistant's too. What it knows: lib/run/terminal.ts. The Android app's is ui/Terminal.kt.
 import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { commandShown } from "@/lib/ai/github";
 import { machineHere } from "@/lib/machine-client";
 import type { ScreenLine, TextStyle } from "@/lib/run/screen";
-import { asksSecret, awaitsHandBack, going, isHandBack, keyBytes, placeName, Terminal, unfinished, type Block } from "@/lib/run/terminal";
+import { asksSecret, awaitsHandBack, going, isHandBack, keyBytes, placeName, tabName, Terminals, unfinished, type Block, type Terminal } from "@/lib/run/terminal";
 import { cn } from "@/lib/ui/format";
 import { useKeyboardInset } from "@/lib/ui/use-keyboard-inset";
 import { userMessage } from "@/lib/ui/user-message";
-import { Arc, IconChevron, IconX, Notice } from "../ui";
-import { GitHubPart } from "./github";
+import { Arc, IconChevron, IconPlus, IconX, Notice } from "../ui";
 
 /** Lines of one command shown until all are asked for. */
 const SHOWN = 400;
@@ -22,25 +21,27 @@ const BAR = "min-h-11 shrink-0 rounded-md px-2 text-[13px] text-muted outline-no
 const KEYS = ["esc", "tab", "ctrl", "^C", "↑", "↓", "←", "→", "|", "/", "-", "~", "$", "&", ">", "*", "'", '"', "\\"] as const;
 const NAMED: Record<string, { key: string; ctrlKey?: boolean }> = { esc: { key: "Escape" }, tab: { key: "Tab" }, "^C": { key: "c", ctrlKey: true }, "↑": { key: "ArrowUp" }, "↓": { key: "ArrowDown" }, "←": { key: "ArrowLeft" }, "→": { key: "ArrowRight" } };
 
-export function TerminalDock({ under, noteId, title, working, onClose }: { /** What it opens under: it, and the cells above it, stay in view. */ under: React.RefObject<HTMLElement | null>; noteId: string; /** The note's, to name a repository made from it. */ title: () => Promise<string>; /** The Assistant is at work: its commands show as they come. */ working: boolean; onClose: () => void }) {
+export function TerminalDock({ under, noteId, working, given, onTaken, onClose }: { /** What it opens under: it, and the cells above it, stay in view. */ under: React.RefObject<HTMLElement | null>; noteId: string; /** The Assistant is at work: its commands show as they come. */ working: boolean; /** A command from a cell, to run as soon as the terminal is there. */ given: string | null; onTaken: () => void; onClose: () => void }) {
   const machine = useMemo(() => machineHere(noteId), [noteId]);
-  const t = useMemo(() => new Terminal(machine), [machine]);
-  useSyncExternalStore(t.subscribe, () => t.version, () => 0);
+  const tabs = useMemo(() => new Terminals(machine), [machine]);
+  useSyncExternalStore(tabs.subscribe, () => tabs.version, () => 0);
+  const t = tabs.on;
+  /** The tab asked to close while something runs in it. */
+  const [leaving, setLeaving] = useState<Terminal | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
   const [ready, setReady] = useState(false);
-  const [hub, setHub] = useState(false);
   const field = useRef<HTMLTextAreaElement>(null);
 
-  const look = useCallback(() => t.look().then(() => setProblem(null), (e: unknown) => void ((e as Error)?.name === "AbortError" || setProblem(userMessage(e)))).finally(() => setReady(true)), [t]);
+  const look = useCallback(() => tabs.look().then(() => setProblem(null), (e: unknown) => void ((e as Error)?.name === "AbortError" || setProblem(userMessage(e)))).finally(() => setReady(true)), [tabs]);
   useEffect(() => {
     void look();
     const back = () => void (document.visibilityState === "visible" && look());
     document.addEventListener("visibilitychange", back);
     return () => {
       document.removeEventListener("visibilitychange", back);
-      t.close();
+      tabs.leave();
     };
-  }, [t, look]);
+  }, [tabs, look]);
   useEffect(() => {
     if (!working) return;
     const every = setInterval(() => void look(), 3_000);
@@ -49,6 +50,12 @@ export function TerminalDock({ under, noteId, title, working, onClose }: { /** W
       void look();
     };
   }, [working, look]);
+  useEffect(() => {
+    if (!given || !ready) return;
+    onTaken();
+    if (tabs.on.live) tabs.open();
+    tabs.on.run(given);
+  }, [given, ready, onTaken, tabs]);
 
   const { live } = t;
   const whole = !!live?.screen.whole;
@@ -88,14 +95,14 @@ export function TerminalDock({ under, noteId, title, working, onClose }: { /** W
       const one = letter.current?.getBoundingClientRect();
       if (!one?.width || !el.clientHeight) return;
       const pad = parseFloat(getComputedStyle(el).paddingLeft) * 2;
-      t.resize(clamp(Math.floor((el.clientWidth - pad) / (one.width / 20)), 20, 400), clamp(Math.floor((el.clientHeight - 8) / one.height), 5, 200));
+      tabs.resize(clamp(Math.floor((el.clientWidth - pad) / (one.width / 20)), 20, 400), clamp(Math.floor((el.clientHeight - 8) / one.height), 5, 200));
     };
     const seen = new ResizeObserver(measure);
     seen.observe(el);
     measure();
     void document.fonts?.ready.then(measure);
     return () => seen.disconnect();
-  }, [t]);
+  }, [tabs]);
 
   // It stays at its end, unless the user went up to read.
   const up = useRef(false);
@@ -103,6 +110,14 @@ export function TerminalDock({ under, noteId, title, working, onClose }: { /** W
     const el = log.current;
     if (el && !up.current) el.scrollTop = el.scrollHeight;
   });
+
+  const show = (then: () => void) => {
+    then();
+    up.current = false;
+    setLeaving(null);
+    field.current?.focus({ preventScroll: true });
+  };
+  const close = (o: Terminal) => show(() => void tabs.close(o).catch((e: unknown) => setProblem(userMessage(e))));
 
   const blocks = whole ? [live!] : t.blocks;
   return (
@@ -125,24 +140,17 @@ export function TerminalDock({ under, noteId, title, working, onClose }: { /** W
         <span aria-hidden className="h-0.5 w-full bg-transparent transition-colors group-hover:bg-faint group-focus-visible:bg-fg" />
       </button>
       <header {...size.drag} className="flex min-h-11 shrink-0 touch-none select-none items-center gap-1 pl-4 pr-1 font-sans sm:pl-5">
-        <h2 className="mr-2 flex min-w-0 flex-1 items-center gap-2 text-[13px]">
-          {live ? (
-            <>
-              <Arc className="size-3.5 text-run" />
-              <span role="status" className="truncate font-mono text-fg">{firstWord(live.command)}</span>
-            </>
-          ) : (
-            <span className="text-fg">Terminal</span>
-          )}
-        </h2>
-        {live ? (
-          <>
-            <button type="button" className={BAR} title="It goes on running" onClick={() => (t.leave(), field.current?.focus())}>New command</button>
-            <button type="button" className={cn(BAR, "hover:text-fail")} onClick={() => void t.stop(live)}>Stop</button>
-          </>
-        ) : (
-          <button type="button" className={cn(BAR, hub && "text-fg")} aria-expanded={hub} onClick={() => setHub((h) => !h)}>GitHub</button>
-        )}
+        <div className="flex min-w-0 flex-1 items-center">
+          <div role="tablist" aria-label="Terminals" className="-ml-2 flex min-w-0 touch-pan-x overflow-x-auto [scrollbar-width:none]">
+            {tabs.all.map((o) => (
+              <Tab key={o.tab} t={o} on={o === t} many={tabs.all.length > 1} onShow={() => show(() => tabs.show(o))} onClose={() => (o.blocks.some(going) ? setLeaving(o) : close(o))} />
+            ))}
+          </div>
+          <button type="button" className={cn(BAR, "grid min-w-11 place-items-center")} aria-label="New terminal" title="New terminal" onClick={() => show(() => tabs.open())}>
+            <IconPlus className="size-4" />
+          </button>
+        </div>
+        {live && <button type="button" className={cn(BAR, "hover:text-fail")} onClick={() => void t.stop(live)}>Stop</button>}
         <button type="button" className={cn(BAR, "grid min-w-11 place-items-center")} aria-label={size.tall ? "Make the terminal shorter" : "Make the terminal taller"} onClick={size.toggle}>
           <IconChevron className={cn("size-4 transition-transform", size.tall ? "rotate-90" : "-rotate-90")} />
         </button>
@@ -150,6 +158,13 @@ export function TerminalDock({ under, noteId, title, working, onClose }: { /** W
           <IconX className="size-4" />
         </button>
       </header>
+      {leaving && tabs.all.includes(leaving) && (
+        <p role="alert" className="flex shrink-0 items-center gap-2 border-b border-line px-4 font-sans text-[13px] text-muted sm:px-5">
+          <span className="min-w-0 flex-1">Still running.</span>
+          <button type="button" className={BAR} onClick={() => setLeaving(null)}>Keep</button>
+          <button type="button" className={cn(BAR, "text-fail!")} onClick={() => close(leaving)}>Stop and close</button>
+        </p>
+      )}
       <div
         ref={log}
         onScroll={({ currentTarget: el }) => void (up.current = el.scrollHeight - el.scrollTop - el.clientHeight > 40)}
@@ -159,17 +174,32 @@ export function TerminalDock({ under, noteId, title, working, onClose }: { /** W
         {!whole && ready && !blocks.length && !problem && <p className="py-1 font-sans text-muted">A Linux computer for this note. What you install stays, and the Assistant uses the same one.</p>}
         {!whole && !ready && <Arc className="my-1 size-4" />}
         {blocks.map((b) =>
-          whole ? <Lines key={b.key} lines={b.screen.show(true)} /> : <Ran key={b.key} t={t} block={b} live={b === live} state={`${b.at} ${b.job} ${b.problem} ${b.done?.exit} ${b.done?.why} ${b.screen.columns} ${b === live}`} onAgain={() => (t.run(b.command), void (up.current = false))} />,
+          whole ? <Lines key={`${t.tab} ${b.key}`} lines={b.screen.show(true)} /> : <Ran key={`${t.tab} ${b.key}`} t={t} block={b} live={b === live} state={`${b.at} ${b.job} ${b.problem} ${b.done?.exit} ${b.done?.why} ${b.screen.columns} ${b === live}`} onAgain={() => (t.run(b.command), void (up.current = false))} />,
         )}
         {problem && <Notice className="my-2 font-sans" onDismiss={() => setProblem(null)}>{problem}</Notice>}
       </div>
-      {hub && !live && (
-        <div className="shrink-0 px-4 font-sans sm:px-5">
-          <GitHubPart machine={machine} title={title} onOpened={() => (setHub(false), void look(), field.current?.focus())} onClose={() => (setHub(false), void look())} />
-        </div>
-      )}
-      <Typing t={t} live={live} whole={whole} field={field} onSend={() => void (up.current = false)} onExit={onClose} />
+      <Typing t={t} live={live} whole={whole} field={field} onSend={() => void (up.current = false)} onExit={() => (tabs.all.length > 1 ? close(t) : onClose())} />
     </section>
+  );
+}
+
+/** One terminal's name in the bar: what runs in it, or the folder it is in. */
+function Tab({ t, on, many, onShow, onClose }: { t: Terminal; on: boolean; many: boolean; onShow: () => void; onClose: () => void }) {
+  const at = useRef<HTMLDivElement>(null);
+  useEffect(() => void (on && at.current?.scrollIntoView({ block: "nearest", inline: "nearest" })), [on, t.live]);
+  const name = tabName(t);
+  return (
+    <div ref={at} className={cn("relative flex shrink-0 items-center", on && many && "after:absolute after:inset-x-2 after:bottom-1.5 after:h-px after:bg-fg")}>
+      <button type="button" role="tab" aria-selected={on} title={t.live ? t.live.command : placeName(t.cwd) || "~"} onClick={onShow} className={cn(BAR, "flex min-w-11 max-w-40 items-center justify-center gap-2", on && "text-fg!")}>
+        {t.live && <Arc className="size-3.5 text-run" />}
+        <span role={t.live ? "status" : undefined} className={cn("truncate", (many || t.live || name !== "~") && "font-mono")}>{many || t.live || name !== "~" ? name : "Terminal"}</span>
+      </button>
+      {on && many && (
+        <button type="button" aria-label={`Close ${name}`} onClick={onClose} className="grid min-h-11 min-w-9 place-items-center text-muted outline-none hover:text-fg focus-visible:text-fg">
+          <IconX className="size-3.5" />
+        </button>
+      )}
+    </div>
   );
 }
 
@@ -273,11 +303,20 @@ function dress(s: TextStyle): React.CSSProperties | undefined {
 
 /** Where it is typed: a new command, a line to the program that is on, or each key as pressed when it has the whole screen. */
 function Typing({ t, live, whole, field, onSend, onExit }: { t: Terminal; live: Block | null; whole: boolean; field: React.RefObject<HTMLTextAreaElement | null>; onSend: () => void; onExit: () => void }) {
-  const [line, setLine] = useState("");
+  // What is typed stays with its tab.
+  const [lines, setLines] = useState<Record<number, string>>({});
+  const line = lines[t.tab] ?? "";
+  const setLine = (v: string) => setLines((all) => ({ ...all, [t.tab]: v }));
   const [ctrl, setCtrl] = useState(false);
   const [options, setOptions] = useState<string[]>([]);
   // Going back through what was given before: the place in it, and what had been typed.
   const [past, setPast] = useState<{ at: number; typed: string } | null>(null);
+  const [before, setBefore] = useState(t);
+  if (before !== t) {
+    setBefore(t);
+    setOptions([]);
+    setPast(null);
+  }
   const touch = useTouch();
   const secret = asksSecret(live);
   const app = !!live?.screen.appKeys;

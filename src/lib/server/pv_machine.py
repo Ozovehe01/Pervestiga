@@ -10,14 +10,16 @@ on after the request that started them, and their output is read as it grows.
     type   {job, text}                  keys for a command in a terminal, as a keyboard sends them; ESC[8;lines;columns t: its new size
     poll   {job, at, wait}              more of a job's output, from byte `at`
     jobs   {}                           the last commands and how each stands (doesn't keep it awake)
-    complete {line}                     what Tab offers for a line being typed
+    clear  {tab, close}                 what ended there isn't shown again; closed, its programs end and it is as new
+    complete {line, tab}                what Tab offers for a line being typed
     stop   {job}                        end a job and everything it started
     read   {path, line}                 a text file, as numbered lines
     write  {path, text}  edit {path, find, replace, all}
     mark   {label}       undo {mark, only}  keep every file as it is now; put them back
     diff   {mark}                       what changed since
     settle {}                           save now; whether the storage may be read again
-Each request names its `space`: the note.
+Each request names its `space`: the note. `tab`, with run, complete and clear: which of its terminals, each a shell
+with a folder and variables of its own; 1, when it isn't said, is the Assistant's too.
 """
 import errno
 import fcntl
@@ -26,6 +28,7 @@ import os
 import pty
 import re
 import select
+import shutil
 import signal
 import struct
 import subprocess
@@ -93,6 +96,19 @@ def put(path, text):
     os.replace(path + ".part", path)
 
 
+def shell_of(tab):
+    """Where one terminal of the note keeps its folder and variables."""
+    return HOME if tab == 1 else os.path.join(HOME, "tabs", str(int(tab)))
+
+
+def tab_of(d):
+    return int(text_of(os.path.join(d, "tab"), "1"))
+
+
+def cwd_of(tab):
+    return text_of(os.path.join(shell_of(tab), "cwd"), WORK).strip()
+
+
 def text_of(path, default=""):
     try:
         with open(path) as f:
@@ -155,8 +171,10 @@ def lasting():
             "PATH": ":".join([os.path.join(py, "bin"), os.path.join(at, "npm", "bin"), os.path.join(home, ".local", "bin"), os.environ.get("PATH", os.defpath)])}
 
 
-def surroundings(d, tty):
-    env = {**os.environ, **lasting(), "PV_HOME": HOME, "PV_RUN": d, "PV_WORKDIR": WORK, "TERM": "xterm-256color", "PAGER": "cat", "GIT_PAGER": "cat", "PYTHONUNBUFFERED": "1",
+def surroundings(d, tty, tab=1):
+    env = {**os.environ, **lasting(), "PV_HOME": shell_of(tab), "PV_RUN": d, "PV_WORKDIR": WORK, "TERM": "xterm-256color", "PAGER": "cat", "GIT_PAGER": "cat", "PYTHONUNBUFFERED": "1",
+           # The storage is a disk of its own; without this git says more about that than about there being no repository.
+           "GIT_DISCOVERY_ACROSS_FILESYSTEM": "1",
            # A file changed and run again within a second would run its old compiled copy (same time, same size).
            "PYTHONDONTWRITEBYTECODE": "1", "PIP_DISABLE_PIP_VERSION_CHECK": "1", "PIP_ROOT_USER_ACTION": "ignore", "PIP_BREAK_SYSTEM_PACKAGES": "1", "DEBIAN_FRONTEND": "noninteractive"}
     env.update({"GIT_TERMINAL_PROMPT": "1", "COLORTERM": "truecolor", "BROWSER": "open"} if tty else {"GIT_TERMINAL_PROMPT": "0", "CI": "1"})
@@ -176,10 +194,10 @@ def supervise(d, limit, tty=None):
         fcntl.ioctl(inner, termios.TIOCSWINSZ, struct.pack("HHHH", tty["lines"], tty["columns"], 0, 0))
         keys = os.open(os.path.join(d, "keys"), os.O_RDWR | os.O_NONBLOCK)
         put(os.path.join(d, "tty"), os.ttyname(inner))
-        p = subprocess.Popen(["bash", SHELL], env=surroundings(d, tty), cwd=WORK, preexec_fn=lambda: os.login_tty(inner), pass_fds=(inner,))
+        p = subprocess.Popen(["bash", SHELL], env=surroundings(d, tty, tab_of(d)), cwd=WORK, preexec_fn=lambda: os.login_tty(inner), pass_fds=(inner,))
         os.close(inner)
     else:
-        p = subprocess.Popen(["bash", SHELL], stdin=subprocess.DEVNULL, stdout=out, stderr=out, env=surroundings(d, tty), cwd=WORK, start_new_session=True)
+        p = subprocess.Popen(["bash", SHELL], stdin=subprocess.DEVNULL, stdout=out, stderr=out, env=surroundings(d, tty, tab_of(d)), cwd=WORK, start_new_session=True)
     put(os.path.join(d, "pid"), str(p.pid))
     began, why, typed = time.time(), "", b""
 
@@ -240,7 +258,7 @@ def end_group(p):
             time.sleep(0.05)
 
 
-def run(command, wait=20, limit=0, mark=None, git=None, tty=None, **_):
+def run(command, wait=20, limit=0, mark=None, git=None, tty=None, tab=1, **_):
     if not isinstance(command, str) or not command.strip():
         raise Said("Give a command to run.")
     if GITCONFIG and isinstance(git, str):
@@ -260,6 +278,9 @@ def run(command, wait=20, limit=0, mark=None, git=None, tty=None, **_):
             job = str(int(job) + 1)
     open(os.path.join(d, "out"), "w").close()
     put(os.path.join(d, "command"), command)
+    if tab != 1:
+        put(os.path.join(d, "tab"), str(int(tab)))
+        os.makedirs(shell_of(tab), exist_ok=True)
     if tty:
         put(os.path.join(d, "size"), f"cols {tty['columns']} rows {tty['lines']}")
         os.mkfifo(os.path.join(d, "keys"))
@@ -307,7 +328,7 @@ def poll(job, at=0, wait=20, mark=None, **_):
                 raw = raw[:-back] if need > back else raw
                 break
     done = json.loads(end) if end and at + len(raw) >= size else None
-    answer = {"job": job, "text": raw.decode("utf-8", "replace"), "at": at + len(raw), "done": done, "cwd": text_of(os.path.join(HOME, "cwd"), WORK).strip(), "running": running()}
+    answer = {"job": job, "text": raw.decode("utf-8", "replace"), "at": at + len(raw), "done": done, "cwd": cwd_of(tab_of(d)), "running": running()}
     if done and mark:
         # What has changed since the mark, looked at rather than believed: the command may have done anything.
         try:
@@ -346,12 +367,12 @@ def type_in(job, text="", **_):
     return {}
 
 
-def complete(line="", **_):
+def complete(line="", tab=1, **_):
     """What Tab offers for a line being typed."""
     with tempfile.TemporaryDirectory() as d:
         put(os.path.join(d, "command"), text_of(COMPLETE))
         try:
-            p = subprocess.run(["bash", SHELL], stdin=subprocess.DEVNULL, capture_output=True, timeout=6, cwd=WORK, env={**surroundings(d, None), "PV_LINE": str(line)}, check=False)
+            p = subprocess.run(["bash", SHELL], stdin=subprocess.DEVNULL, capture_output=True, timeout=6, cwd=WORK, env={**surroundings(d, None, tab), "PV_LINE": str(line)}, check=False)
         except subprocess.TimeoutExpired:
             return {"word": "", "options": []}
     word, *options = p.stdout.decode("utf-8", "replace").split("\n")
@@ -369,7 +390,7 @@ def stop(job, **_):
 
 def jobs(**_):
     """The terminal as it stands: the last commands, whoever gave them, each with the end of its output."""
-    have = sorted((int(j) for j in (os.listdir(JOBS) if os.path.isdir(JOBS) else []) if j.isdigit()))[-SHOWN_JOBS:]
+    have = sorted((int(j) for j in (os.listdir(JOBS) if os.path.isdir(JOBS) else []) if j.isdigit() and not os.path.exists(os.path.join(JOBS, j, "gone"))))[-SHOWN_JOBS:]
     out = []
     for j in have:
         d = os.path.join(JOBS, str(j))
@@ -381,8 +402,32 @@ def jobs(**_):
                 raw = f.read().decode("utf-8", "replace").lstrip("\ufffd")
         except OSError:
             continue
-        out.append({"job": str(j), "command": text_of(os.path.join(d, "command"))[:4000], "text": raw, "cut": size > TAIL, "done": json.loads(end) if end else None, "size": size, **columns(d)})
-    return {"jobs": out, "cwd": text_of(os.path.join(HOME, "cwd"), WORK).strip()}
+        out.append({"job": str(j), "command": text_of(os.path.join(d, "command"))[:4000], "text": raw, "cut": size > TAIL, "done": json.loads(end) if end else None, "size": size, "tab": tab_of(d), **columns(d)})
+    tabs = os.path.join(HOME, "tabs")
+    return {"jobs": out, "cwd": cwd_of(1), "tabs": [{"tab": int(n), "cwd": cwd_of(int(n))} for n in sorted(os.listdir(tabs) if os.path.isdir(tabs) else [], key=int)]}
+
+
+def clear(tab=1, close=False, **_):
+    """What ended in a terminal isn't shown again. Closed: what runs in it ends too, and its folder and variables go."""
+    mine = [d for d in (os.path.join(JOBS, j) for j in (os.listdir(JOBS) if os.path.isdir(JOBS) else []) if j.isdigit()) if tab_of(d) == tab]
+    ended = lambda d: os.path.exists(os.path.join(d, "end"))  # noqa: E731
+    # In the one the Assistant shares, its own commands (which have no terminal to type in) go on.
+    going = [d for d in mine if not ended(d) and (tab != 1 or os.path.exists(os.path.join(d, "keys")))] if close else []
+    for d in going:
+        put(os.path.join(d, "stop"), "")
+    until = time.time() + 6
+    while time.time() < until and not all(map(ended, going)):
+        time.sleep(0.05)
+    for d in mine:
+        if ended(d) or d in going:
+            put(os.path.join(d, "gone"), "")
+    if close and tab != 1:
+        shutil.rmtree(shell_of(tab), ignore_errors=True)
+    elif close:
+        for n in ("cwd", "env"):
+            if os.path.exists(os.path.join(HOME, n)):
+                os.remove(os.path.join(HOME, n))
+    return {}
 
 
 def columns(d):
@@ -576,7 +621,7 @@ def settle(**_):
     return {"free": not busy()}
 
 
-ASK = {"settle": settle, "run": run, "poll": poll, "type": type_in, "stop": stop, "complete": complete, "jobs": jobs, "read": read, "write": write, "edit": edit, "mark": mark, "diff": diff, "undo": undo}
+ASK = {"settle": settle, "run": run, "poll": poll, "type": type_in, "stop": stop, "complete": complete, "jobs": jobs, "clear": clear, "read": read, "write": write, "edit": edit, "mark": mark, "diff": diff, "undo": undo}
 
 
 def ask(request):

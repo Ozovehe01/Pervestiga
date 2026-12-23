@@ -38,7 +38,7 @@ export default function AndroidPage() {
           <p>The Assistant edits the files there, runs them and fixes what breaks. Undo puts back what a request changed. To type commands yourself, tap <strong>Terminal</strong> under the note&apos;s cells: it opens in your folder.</p>
         </Topic>
         <Topic title="3. Save it to GitHub">
-          <p>Tap <strong>GitHub</strong> in the terminal&apos;s or the Assistant&apos;s menu. Sign in and choose repositories once, then save the folder to a repository.</p>
+          <p>Tap <strong>GitHub</strong> in the Assistant&apos;s menu. Sign in and choose repositories once, then save the folder to a repository.</p>
         </Topic>
       </Section>
       <Section title="Update it">

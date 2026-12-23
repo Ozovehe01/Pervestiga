@@ -32,6 +32,8 @@ import { placeLabel, readPlace } from "@/lib/run/place";
 import { keepRunCode } from "@/lib/data/run-code";
 import { CellEdge } from "./cell-edge";
 import { edgeOf } from "@/lib/run/edge";
+import { terminalCommand } from "@/lib/run/shell-lines";
+import { useRunInTerminal } from "../notes/terminal-context";
 import { CELL_FRAME } from "../notes/note-parts";
 import { copyText } from "@/lib/ui/copy";
 import { FoldedCode } from "./folded-code";
@@ -177,6 +179,8 @@ export function CellBlock({ cell, index, outcome = null, before, after, onBefore
   const serverable = runsOnServer(language);
   const lastError = result?.outcome === "error" ? result.error?.text ?? "" : "";
   const hash = useMemo(() => codeHash(content), [content]);
+  const inTerminal = useRunInTerminal();
+  const typed = useMemo(() => (lastError && language === "python" ? terminalCommand(content) : null), [lastError, language, content]);
   const stale = !running && output !== null && ranHash !== null && ranHash !== hash;
 
   /** Saves (or clears) the latest run; a failure shows under the output, the run itself still shows. */
@@ -278,6 +282,13 @@ export function CellBlock({ cell, index, outcome = null, before, after, onBefore
     void keepRunCode(cell.id, code);
     setResult(null);
     setFix(null);
+    // A command meant for a terminal isn't run: the cell says so, with the way to the Terminal.
+    const command = lang === "python" ? terminalCommand(code) : null;
+    if (command) {
+      const said: RunResult = { outcome: "error", error: { text: command.message, line: command.line }, ms: 0 };
+      await finish([], said, inBrowser ? "browser" : "server", code);
+      return said.outcome;
+    }
     setRunning(true);
     if (serverLibs.length) onOutput("stderr", `This code uses ${serverLibs.slice(0, 3).join(", ")}, which ${serverLibs.length === 1 && !serverLibs[0]!.includes(" ") ? "runs" : "run"} on the server, so it's running there.\n`);
     // Files the code saved with save_data(): into the Data library before the run counts as done.
@@ -660,10 +671,14 @@ export function CellBlock({ cell, index, outcome = null, before, after, onBefore
 
       {lastError && !running && !fix && !fixError && (
         <div className="flex pb-1">
-          <TextButton onClick={proposeFix} disabled={fixing} aria-busy={fixing || undefined}>
-            {fixing && <Arc className="size-3.5" />}
-            {fixing ? "Suggesting a fix…" : "Suggest a fix"}
-          </TextButton>
+          {typed && inTerminal ? (
+            <TextButton onClick={() => inTerminal(typed.commands)}>Run in Terminal</TextButton>
+          ) : (
+            <TextButton onClick={proposeFix} disabled={fixing} aria-busy={fixing || undefined}>
+              {fixing && <Arc className="size-3.5" />}
+              {fixing ? "Suggesting a fix…" : "Suggest a fix"}
+            </TextButton>
+          )}
         </div>
       )}
     </div>

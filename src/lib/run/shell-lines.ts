@@ -1,8 +1,9 @@
-// Shell lines in a Python cell: `pip install x` or `git clone …` as typed in a terminal, with a ! or % in front
-// as in a notebook, or a whole %%bash cell. pv_capture.py runs them, on the server, where there is a shell;
-// here a cell that has one is found before it runs, so it goes there. Pure; the Android app's ShellLines.kt.
+// Lines of a Python cell that are the shell's. As in Jupyter they are marked: `!git clone …`, `%pip install x`, or a
+// whole %%bash cell. pv_capture.py runs them on the server, where there is a shell, so a cell that has one goes there.
+// A command typed as in a terminal isn't run: the cell says so and hands it to the Terminal (terminalCommand).
+// Pure; the Android app's ShellLines.kt.
 
-/** Programs a line of a cell is known to be for without a ! in front. The server knows every one it has. */
+/** Programs a line is known to be meant for when it has no mark in front. */
 export const SHELL_NAMES = [
   "pip", "pip3", "python", "python3", "uv", "conda", "mamba", "apt", "apt-get", "sudo", "git", "gh", "ls", "cd", "pwd", "cat", "head", "tail", "mkdir", "rm", "cp", "mv", "touch",
   "wget", "curl", "unzip", "zip", "tar", "gunzip", "node", "npm", "npx", "yarn", "pnpm", "bash", "sh", "chmod", "chown", "find", "grep", "sed", "awk", "echo", "export", "source",
@@ -13,7 +14,7 @@ const NAMES = new Set<string>(SHELL_NAMES);
 /** Those a line can be with nothing after: df, say, is more likely a table someone forgot to load. */
 const ALONE = new Set(["ls", "pwd", "whoami", "nvidia-smi", "make", "tree", "ps"]);
 /** Notebook lines that only the shell can do; the others (%matplotlib, %time …) need none. */
-const SHELL_MAGIC = /^%{1,2}(?:pip|conda|mamba|uv|run|system|sx|bash|sh|script)\b/;
+const SHELL_MAGIC = /^%{1,2}(?:pip|conda|mamba|uv|cd|ls|pwd|mkdir|rmdir|rm|cp|mv|cat|run|system|sx|bash|sh|script)\b/;
 const WHOLE = /^%%(?:bash|sh|script|writefile|file)\b/;
 
 /** The code with what is in triple-quoted strings blanked, its lines kept. */
@@ -21,26 +22,45 @@ const outsideStrings = (code: string) => code.replace(/("""|''')[\s\S]*?(?:\1|$)
 
 const bound = (name: string, code: string) => /^\w+$/.test(name) && new RegExp(`(?:^|[^\\w.])${name}[ \\t]*(?:=(?!=)|,.*=|:)|\\b(?:import|as|for|def|class)[ \\t]+(?:[^\\n]*[ \\t,(])?${name}\\b`, "m").test(code);
 
-/** The line numbers (from 0) of a cell's shell and notebook lines; `needs`: those that only a machine with a shell runs. */
-export function shellLines(code: string): { all: number[]; needs: number[]; whole: boolean } {
+/** The line numbers (from 0) of a cell's marked lines, `needs` being those that only a machine with a shell runs; and of the commands `typed` with no mark. */
+export function shellLines(code: string): { all: number[]; needs: number[]; typed: number[]; whole: boolean } {
   const plain = outsideStrings(code);
   const lines = plain.split("\n");
   const first = lines.findIndex((l) => l.trim() && !l.trimStart().startsWith("#"));
   if (first >= 0 && WHOLE.test(lines[first]!)) {
     const all = lines.map((_, i) => i).filter((i) => i >= first);
-    return { all, needs: SHELL_MAGIC.test(lines[first]!) ? all : [], whole: true };
+    return { all, needs: SHELL_MAGIC.test(lines[first]!) ? all : [], typed: [], whole: true };
   }
+  // After `from x import *` any name may be the code's own.
+  const anyName = /^\s*from\s+\S+\s+import\s+\*/m.test(plain);
   const all: number[] = [];
   const needs: number[] = [];
+  const typed: number[] = [];
+  // A line that ends in \ goes on in the next, which is what the first is.
+  let into: number[][] = [];
   lines.forEach((line, i) => {
     const text = line.trim();
-    const marked = /^(?:!|[A-Za-z_]\w*\s*=\s*!(?!=))/.test(text);
-    const name = /^([A-Za-z][\w.+-]*)(?:\s+[^=\s:,)]|$)/.exec(text)?.[1] ?? "";
-    const bare = NAMES.has(name) && (text !== name || ALONE.has(name)) && !/^\s*[\w.+-]+\s+(?:in|is|if|and|or|not)\b/.test(line) && !bound(name, plain);
-    if (marked || bare || text.startsWith("%")) all.push(i);
-    if (marked || bare || SHELL_MAGIC.test(text)) needs.push(i);
+    const goesOn = i > 0 && lines[i - 1]!.endsWith("\\");
+    if (!goesOn) {
+      const marked = /^(?:!|[A-Za-z_]\w*\s*=\s*!(?!=))/.test(text);
+      const name = /^([A-Za-z][\w.+-]*)(?:\s+[^=\s:,)]|$)/.exec(text)?.[1] ?? "";
+      const command = !anyName && NAMES.has(name) && (text !== name || ALONE.has(name)) && !/^\s*[\w.+-]+\s+(?:in|is|if|and|or|not)\b/.test(line) && !bound(name, plain);
+      into = marked || SHELL_MAGIC.test(text) ? [all, needs] : text.startsWith("%") ? [all] : command ? [typed] : [];
+    }
+    into.forEach((of) => of.push(i));
   });
-  return { all, needs, whole: false };
+  return { all, needs, typed, whole: false };
+}
+
+/** What a cell has that was meant for a terminal: the commands, the line (from 1) of the first, and what to say about it. */
+export function terminalCommand(code: string): { commands: string; line: number; message: string } | null {
+  const { typed } = shellLines(code);
+  if (!typed.length) return null;
+  const lines = code.split("\n");
+  const first = lines[typed[0]!]!.trim();
+  const shown = first.length > 60 ? `${first.slice(0, 59)}…` : first;
+  const here = /^pip3?\s/.test(first) ? "write %pip instead of pip" : "start the line with !";
+  return { commands: typed.map((i) => lines[i]!.trim()).join("\n"), line: typed[0]! + 1, message: `“${shown}” is a terminal command, and a cell runs Python. Run it in the Terminal, or ${here} to run it here.` };
 }
 
 /** Whether a cell has a line only a machine with a shell can run. */

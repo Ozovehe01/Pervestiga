@@ -47,7 +47,8 @@ export default function GuidePage() {
           <ul>
             <li><strong>Installs:</strong> what <code>pip</code> and <code>npm</code> install stays with the note, for its cells too. A tool that isn&apos;t there installs itself the first time you use it.</li>
             <li><strong>Same files:</strong> the Assistant works in the same folder, so each sees what the other did.</li>
-            <li><strong>In a cell:</strong> <code>pip install …</code>, <code>git clone …</code> or a whole <code>%%bash</code> cell works among your Python, on the server.</li>
+            <li><strong>Tabs:</strong> tap <strong>+</strong> for another terminal, and its name to go to it. Closing one stops what runs in it.</li>
+            <li><strong>Cells:</strong> a cell runs Python. As in Jupyter, mark a command to run it there: <code>%pip install …</code>, <code>!git clone …</code> or a whole <code>%%bash</code> cell. Without the mark, the cell offers to run it in the Terminal.</li>
           </ul>
         </Topic>
         <Topic title="On your Android phone">
@@ -60,7 +61,7 @@ export default function GuidePage() {
           </ul>
         </Topic>
         <Topic title="GitHub">
-          <p>Tap <strong>GitHub</strong> in the message box or the terminal (on Android, in the menu of either). Sign in on GitHub and choose which repositories Pervestiga may open; you come back to where you were. Then pick one and say what to do in it, or save what was made.</p>
+          <p>Tap <strong>GitHub</strong> in the message box (on Android, in the Assistant&apos;s menu). Sign in on GitHub and choose which repositories Pervestiga may open; you come back to where you were. Then pick one and say what to do in it, or save what was made.</p>
           <ul>
             <li><strong>Saving again</strong> adds to what is there. If the same lines changed on GitHub and here, nothing is sent and you&apos;re told.</li>
             <li><strong>Left out:</strong> password and key files such as <code>.env</code>, and files over 100 MB. From the cloud, one save can send about 4 MB.</li>

@@ -1,8 +1,8 @@
-// The note's terminal: the commands of its lasting shell (the user's and the Assistant's), each with its
-// screen, and what is typed to the ones still going. Pure; what it shows: components/notes/terminal-dock.tsx.
+// The note's terminals: the commands of each one's lasting shell, each with its screen, and what is typed to
+// the ones still going. The first is the Assistant's too. Pure; what it shows: components/notes/terminal-dock.tsx.
 // The Android app's core/Terminal.kt is the same.
-import type { Machine, ShellOutput } from "../ai/machine";
-import { TERMINAL_LIMIT_S } from "../ai/machine";
+import type { Machine, MachineAnswers, ShellOutput } from "../ai/machine";
+import { inTab, TERMINAL_LIMIT_S } from "../ai/machine";
 import { Screen, screenOf } from "./screen";
 
 export interface Block {
@@ -36,12 +36,13 @@ export class Terminal {
   private told = new Set<() => void>();
   /** Commands start one after another, as in any shell. */
   private line: Promise<void> = Promise.resolve();
-  private freed: (() => void) | null = null;
   private keys = new Map<string, string>();
   private sending = new Set<string>();
   private closed = new AbortController();
+  /** Commands put away: the up arrow still finds them. */
+  private past: string[] = [];
 
-  constructor(private readonly machine: Machine, private size: { columns: number; lines: number } = { columns: 80, lines: 24 }) {}
+  constructor(private readonly machine: Machine, private size: { columns: number; lines: number } = { columns: 80, lines: 24 }, readonly tab = 1) {}
 
   subscribe = (f: () => void) => {
     this.told.add(f);
@@ -55,8 +56,12 @@ export class Terminal {
   /** The shell as it stands on the machine: what ran before, or was run by the Assistant, shows too. */
   async look(): Promise<void> {
     if (this.closed.signal.aborted) this.closed = new AbortController();
-    const now = await this.machine.ask({ op: "jobs" }, this.closed.signal);
-    if (now.cwd) this.cwd = now.cwd;
+    this.took(await this.machine.ask({ op: "jobs" }, this.closed.signal));
+  }
+  took(now: MachineAnswers["jobs"]): void {
+    if (this.closed.signal.aborted) this.closed = new AbortController();
+    // A machine that slept starts again in the note's folder.
+    if (now.cwd || now.asleep) this.cwd = now.cwd;
     let after = 0;
     for (const j of now.jobs) {
       const known = this.blocks.findIndex((b) => b.job === j.job && b.command === j.command);
@@ -114,9 +119,7 @@ export class Terminal {
     if (!going(b)) return;
     this.live = b;
     this.changed();
-    const left = new Promise<void>((free) => (this.freed = free));
-    await Promise.race([left, this.follow(b)]);
-    this.freed = null;
+    await this.follow(b);
   }
 
   private take(b: Block, r: ShellOutput) {
@@ -207,13 +210,7 @@ export class Terminal {
   }
   private settling?: ReturnType<typeof setTimeout>;
 
-  /** The program goes on by itself, and the next line is a new command. */
-  leave(): void {
-    this.live = null;
-    this.freed?.();
-    this.changed();
-  }
-  /** Back to a program that was left running. */
+  /** To another of the programs that are going. */
   returnTo(b: Block): void {
     if (going(b) && b.open && b.job) this.live = b;
     this.changed();
@@ -237,21 +234,100 @@ export class Terminal {
 
   /** What ended is put away, as `clear` does. */
   clear(): void {
+    this.past.push(...this.blocks.filter((b) => !going(b) && b.open).map((b) => b.command));
     this.blocks = this.blocks.filter(going);
-    this.cleared = true;
     this.changed();
+    void this.machine.ask({ op: "clear" }).catch(() => {});
   }
-  cleared = false;
 
   /** The commands given here, the latest first, each once. */
   history(): string[] {
-    return [...new Set(this.blocks.filter((b) => b.open).map((b) => b.command).reverse())];
+    return [...new Set([...this.past, ...this.blocks.filter((b) => b.open).map((b) => b.command)].reverse())];
   }
 
   /** Tab: the line with what could only follow filled in, and the choices when there are several. */
   async complete(line: string): Promise<{ line: string; options: string[] }> {
     const { word, options } = await this.machine.ask({ op: "complete", line });
     return completed(line, word, options);
+  }
+}
+
+/** The note's terminals: one tab each. */
+export class Terminals {
+  all: Terminal[] = [];
+  /** The one shown. */
+  on: Terminal;
+  version = 0;
+  private told = new Set<() => void>();
+  private size = { columns: 80, lines: 24 };
+  private closing = new Set<number>();
+  private seen = false;
+
+  constructor(private readonly machine: Machine) {
+    this.on = this.add(1);
+  }
+  subscribe = (f: () => void) => {
+    this.told.add(f);
+    return () => void this.told.delete(f);
+  };
+  private changed = () => {
+    this.version++;
+    this.told.forEach((f) => f());
+  };
+  private add(tab: number): Terminal {
+    const t = new Terminal(inTab(this.machine, tab), { ...this.size }, tab);
+    t.subscribe(this.changed);
+    this.all = [...this.all, t].sort((a, b) => a.tab - b.tab);
+    return t;
+  }
+
+  async look(): Promise<void> {
+    const now = await this.machine.ask({ op: "jobs" });
+    const others = now.tabs ?? [];
+    const of = (tab: number) => now.jobs.filter((j) => (j.tab ?? 1) === tab);
+    for (const { tab } of others) if (!this.closing.has(tab) && !this.all.some((t) => t.tab === tab)) this.add(tab);
+    // The Assistant went to work in the one that was closed.
+    if (!this.closing.has(1) && of(1).length && !this.all.some((t) => t.tab === 1)) this.add(1);
+    for (const t of this.all) t.took({ ...now, jobs: of(t.tab), cwd: t.tab === 1 ? now.cwd : (others.find((o) => o.tab === t.tab)?.cwd ?? "") });
+    if (!this.seen) {
+      this.seen = true;
+      // It opens where the last command was given; a first one with nothing in it isn't shown next to others.
+      const last = now.jobs.at(-1)?.tab ?? others.at(-1)?.tab ?? 1;
+      const first = this.all[0]!;
+      if (others.length && !first.blocks.length && last !== 1 && placeName(first.cwd) === "~") this.all = this.all.slice(1);
+      if (this.on.tab === 1) this.on = this.all.find((t) => t.tab === last) ?? this.all[0]!;
+    }
+    this.changed();
+  }
+
+  /** A new one, in the note's own folder. */
+  open(): void {
+    this.on = this.add(Math.max(1, ...this.closing, ...this.all.map((t) => t.tab)) + 1);
+    this.changed();
+  }
+  show(t: Terminal): void {
+    this.on = t;
+    this.changed();
+  }
+  /** What runs in it ends. There is always one left. */
+  async close(t: Terminal): Promise<void> {
+    if (this.all.length < 2) return;
+    const at = this.all.indexOf(t);
+    this.all = this.all.filter((o) => o !== t);
+    if (this.on === t) this.on = this.all[Math.max(0, at - 1)]!;
+    t.close();
+    this.closing.add(t.tab);
+    this.changed();
+    await this.machine.ask({ op: "clear", tab: t.tab, close: true }).finally(() => this.closing.delete(t.tab));
+  }
+
+  resize(columns: number, lines: number): void {
+    this.size = { columns, lines };
+    this.all.forEach((t) => t.resize(columns, lines));
+  }
+  /** Stops looking; what runs goes on. */
+  leave(): void {
+    this.all.forEach((t) => t.close());
   }
 }
 
@@ -292,6 +368,9 @@ export const awaitsHandBack = (b: Block | null) => !!b && going(b) && /https:\/\
 
 /** A folder as said in few words: the note's own, a folder in it, or its path. */
 export const placeName = (cwd: string) => cwd.replace(/^\/lab\/work\/[^/]+\/?/, "~/").replace(/^\/lab\/env\/[^/]+\/home/, "home").replace(/^~\/$/, "~");
+
+/** What a tab is called: the program running in it, or the folder it is in. */
+export const tabName = (t: Terminal) => (t.live ? t.live.command.trim().split("\n")[0]!.slice(0, 40) : ((placeName(t.cwd) || "~").split("/").filter(Boolean).at(-1) ?? "/"));
 
 /** The command goes on in another line: an open quote, a line that ends in \ or |, a here-document without its end. */
 export function unfinished(command: string): boolean {

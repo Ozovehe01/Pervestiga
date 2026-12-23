@@ -56,6 +56,7 @@ import { CellBlock, type CellControls } from "../code/cell-block";
 import { RunsTable } from "./runs-table";
 import { AttemptTree } from "./attempt-tree";
 import { TerminalDock } from "./terminal-dock";
+import { RunInTerminal } from "./terminal-context";
 import type { AgentNote } from "@/lib/ai/agent";
 import { toSee, withSeen } from "@/lib/run/outputs";
 import { ProposalProvider, type ApplyProposal } from "./proposal-context";
@@ -449,6 +450,9 @@ function Editor({ note, back, onLeaving }: { note: Note; back: React.ReactNode; 
     if (window.matchMedia("(max-width: 639px)").matches) setAssistant(false);
     setTerminal(true);
   }, []);
+  /** A cell's command, on its way to the terminal. */
+  const [given, setGiven] = useState<string | null>(null);
+  const runInTerminal = useCallback((command: string) => (setGiven(command), openTerminal()), [openTerminal]);
   useEffect(() => {
     const key = (e: KeyboardEvent) => {
       if (e.key !== "`" || !e.ctrlKey) return;
@@ -484,6 +488,7 @@ function Editor({ note, back, onLeaving }: { note: Note; back: React.ReactNode; 
 
   return (
     <FormatBarProvider>
+    <RunInTerminal value={runInTerminal}>
     <Column className="pb-24">
       <TopBar
         left={back}
@@ -674,9 +679,10 @@ function Editor({ note, back, onLeaving }: { note: Note; back: React.ReactNode; 
       <ShareSheet ref={shareSheet} noteId={note.id} title={displayTitle(title)} />
       <ProposalProvider value={applyProposal}>
       <AssistantPanel noteId={note.id} open={assistant} onClose={closeAssistant} latest={latestRun(cells ?? [])} agentNote={agentNote} stopCells={stopCells} letGo={letGo} onElsewhere={takeIn} onOpen={() => setAssistant(true)} onGoToCell={goToCell} onWorking={(on) => (setAgentWorking(on), void (on || setAgentAt(null)))} ready={cells !== undefined} memoryHref={memory ? `/n/${memory.id}` : null} />
-      {terminal && <TerminalDock under={terminalButton} noteId={note.id} title={async () => displayTitle(title)} working={agentWorking} onClose={() => setTerminal(false)} />}
+      {terminal && <TerminalDock under={terminalButton} noteId={note.id} working={agentWorking} given={given} onTaken={() => setGiven(null)} onClose={() => setTerminal(false)} />}
       </ProposalProvider>
     </Column>
+    </RunInTerminal>
     </FormatBarProvider>
   );
 }

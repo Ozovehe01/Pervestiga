@@ -3,7 +3,7 @@
 // is served from /vendor (copied at build time) and cached by the service worker.
 import type { Diagnostic as RuffDiagnostic, Workspace } from "@astral-sh/ruff-wasm-web";
 import { applyEdits, type Edit } from "./ruff-fix";
-import { shellLines, withoutMagics } from "./shell-lines";
+import { shellLines, terminalCommand, withoutMagics } from "./shell-lines";
 
 export type { RuffDiagnostic };
 
@@ -82,6 +82,8 @@ export interface GuardProblem {
  * checker can't load (the run itself reports then).
  */
 export async function guardPython(code: string): Promise<GuardProblem[]> {
+  const typed = terminalCommand(code);
+  if (typed) return [{ line: typed.line, message: typed.message }];
   try {
     guardSpace ??= (async () => {
       const ruff = await import("@astral-sh/ruff-wasm-web");

@@ -30,11 +30,14 @@ export function gitAsk(method: string, path: string, service: string | null): { 
 }
 
 /** Said by git to whoever pushed where the user hasn't said yes. */
-export const notAllowed = (repo: string) => `The user hasn't said Pervestiga may save to ${repo}. Ask them with save_to_github.`;
+export const notAllowed = (repo: string) => `Nothing was sent: the user hasn't said yet that Pervestiga may save to ${repo}. Tap GitHub in the Assistant and save there once; then git push works. (The Assistant asks with save_to_github.)`;
 
 export interface GitUser { login: string; id?: number }
 
-/** git's settings on a machine: github.com by way of the gate at `base`, and the user's own name on commits. Without a connection, git is left to itself. */
+/** Said by git where it needs the user's account and has none. */
+export const NOT_CONNECTED = "GitHub is not connected. To connect it, tap GitHub in the Assistant or open Settings, then run this again. To sign in here instead, use a GitHub token as the password.";
+
+/** git's settings on a machine: github.com by way of the gate at `base`, and the user's own name on commits. Without a connection git is left to itself, and says how to connect before it asks who is there. */
 export function gitConfig(to: { base: string; ticket?: string; user: GitUser } | null): string {
   const lines = ["# Kept by Pervestiga.", "[init]", "\tdefaultBranch = main", "[safe]", "\tdirectory = *", "[advice]", "\tdetachedHead = false"];
   if (to) {
@@ -44,7 +47,7 @@ export function gitConfig(to: { base: string; ticket?: string; user: GitUser } |
       ...(to.ticket ? [`[http "${at}"]`, `\textraHeader = "${GIT_TICKET_HEADER}: ${to.ticket}"`] : []),
       "[user]", `\tname = ${to.user.login}`, `\temail = ${to.user.id ? `${to.user.id}+` : ""}${to.user.login}@users.noreply.github.com`,
     );
-  }
+  } else lines.push('[credential "https://github.com"]', `\thelper = "!f() { [ \\"$1\\" != get ] || echo '${NOT_CONNECTED}' >&2; }; f"`);
   return lines.join("\n") + "\n";
 }
 

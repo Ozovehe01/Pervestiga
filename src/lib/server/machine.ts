@@ -89,6 +89,7 @@ export async function askMachine(userId: string, { note, fresh, ...ask }: z.outp
     return seen;
   }
   if (ask.op === "complete" && !(await (deps.find ?? findMachine)(machineName(userId)))) return { word: "", options: [] };
+  if (ask.op === "clear" && !(await (deps.find ?? findMachine)(machineName(userId)))) return {};
   const m = await theMachine(userId, deps);
   // What cells wrote since shows after the storage is read again, which it can't be while a file in it is open.
   if ((fresh || ask.op === "mark") && (await askIn(m, { op: "settle", space: note }, {})).free) await m.readAgain().catch((e: unknown) => console.warn("machine: storage not read again", e));

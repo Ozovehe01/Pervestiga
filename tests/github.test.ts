@@ -229,6 +229,14 @@ describe("saving a folder", () => {
   const there = (path: string) => run(`git -C hub/ada/notes.git show main:${path}`, root).then((r) => (r.code ? null : r.out));
   const put = (name: string, text: string) => writeFileSync(join(root, "work/My folder", name), text);
 
+  it("without a connection, git says how to connect; a public one needs none", async () => {
+    const settings = join(root, "alone");
+    writeFileSync(settings, gitConfig(null));
+    const fill = (host: string) => run(`printf 'protocol=https\\nhost=${host}\\n\\n' | GIT_TERMINAL_PROMPT=0 git credential fill`, root, { GIT_CONFIG_SYSTEM: settings });
+    expect((await fill("github.com")).out).toContain("tap GitHub in the Assistant");
+    expect((await fill("example.com")).out).not.toContain("Assistant");
+  });
+
   it("starts a repository, and saves again only what changed", async () => {
     put("a.txt", "one\n");
     put(".env", "SECRET=1\n");
@@ -285,7 +293,7 @@ describe("saving a folder", () => {
     put("a.txt", "one\n");
     const no = await save(["ada/other"]);
     expect(no.code).toBe(1);
-    expect(no.out).toContain("Ask them with save_to_github");
+    expect(no.out).toContain("Nothing was sent: the user hasn't said yet");
     expect(await there("a.txt")).toBeNull();
     expect((await save(["ada/notes"], Date.now() - 1)).code).toBe(1);
     expect(await there("a.txt")).toBeNull();
