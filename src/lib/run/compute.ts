@@ -89,5 +89,5 @@ export function chooseCompute(language: string, rawCode: string): ComputeChoice 
 /** The line a run shows about where it ran when the choice was automatic. */
 export function computeNote(choice: ComputeChoice): string {
   const why = choice.reasons.join(", ");
-  return choice.gpu ? `[Pervestiga] Ran on a ${choice.gpu} GPU (chosen automatically: ${why}). Add # gpu: none to use the CPU.\n` : "";
+  return choice.gpu ? `[Pervestiga] Ran on a ${choice.gpu} GPU, selected for ${why}. To use the CPU, add # gpu: none.\n` : "";
 }

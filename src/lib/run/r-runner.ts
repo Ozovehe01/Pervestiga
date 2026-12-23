@@ -139,7 +139,7 @@ export function runR(code: string, events: RunEvents, timeoutMs: number | null):
     if (settled) return;
     // Printed lines still on their way arrive before this turn of the loop ends.
     await new Promise((resolve) => setTimeout(resolve, 0));
-    if (images.length) events.onStatus("Drawing figures…");
+    if (images.length) events.onStatus("Rendering figures…");
     const outputs = await figures(images);
     void shelter.purge().catch(() => {});
     settle({ outcome: error ? "error" : "ok", error: error ? cleanRError(error) : null, ms, ...(outputs ? { outputs } : {}) });

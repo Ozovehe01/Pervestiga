@@ -25,7 +25,7 @@ export const CUT_SHORT = "The user ended this early so you would read their mess
 /** What a call cut short gave: as far as it got, and not a failure. */
 export function cutShort<A extends { text: string; tone: string; detail?: unknown }>(made: { result: string; action: A }, doing: string): { result: string; action: A } {
   if (!/^That call failed: /.test(made.result)) return { result: `${made.result}\n${CUT_SHORT}`, action: { ...made.action, tone: "plain" } };
-  return { result: CUT_SHORT, action: { ...made.action, text: `${doing.replace(/…$/, "")} · ended early`, tone: "plain", detail: undefined } };
+  return { result: CUT_SHORT, action: { ...made.action, text: `${doing.replace(/…$/, "")} · interrupted`, tone: "plain", detail: undefined } };
 }
 
 /** The calls worth cutting short: the ones that take time. A change to the note or a file is let finish, so Undo knows of it. */

@@ -19,7 +19,7 @@ const PYODIDE = "https://cdn.jsdelivr.net/pyodide/v0.29.3/full/";
 // Python modules served next to this file and importable from /pv. pv_packages decides what the
 // code's imports need beyond Pyodide's own packages: PyPI (micropip) or the server.
 const MODULES = ["pv_capture.py", "pv_preload.py", "pv_packages.py", "pypi-names.json"];
-const LOADING_PACKAGES = "Loading Python packages…";
+const LOADING_PACKAGES = "Loading packages…";
 const OFFLINE_HINT = "Check your connection and run again.";
 let ready = null;
 
@@ -305,7 +305,7 @@ self.onmessage = async ({ data }) => {
     await prepare(py, id, code);
     // Datasets from the user's Data library that the code names: into the working folder first.
     for (const f of data.files ?? []) {
-      post({ id, type: "status", text: `Getting ${f.name}…` });
+      post({ id, type: "status", text: `Loading ${f.name}…` });
       const res = await fetch(f.url);
       if (!res.ok) throw new SetupError(`Couldn’t get ${f.name} from your Data library. Try again.`);
       py.FS.writeFile(f.name, new Uint8Array(await res.arrayBuffer()));

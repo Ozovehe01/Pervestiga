@@ -243,8 +243,8 @@ describe("history as sent", () => {
 describe("error text", () => {
   it("names the assistant", () => {
     expect(messageFor("rate_limited", "assistant", 120)).toBe("The Assistant has hit its limit for now. Try again in 2 minutes.");
-    expect(messageFor("server", "assistant")).toBe("The Assistant couldn’t finish. Something went wrong on our side. Try again in a moment.");
-    expect(messageFor("offline", "assistant")).toBe("The Assistant couldn’t finish. You seem to be offline. Check your connection and try again.");
+    expect(messageFor("server", "assistant")).toBe("The Assistant couldn’t finish. Server error. Try again in a moment.");
+    expect(messageFor("offline", "assistant")).toBe("The Assistant couldn’t finish. No connection. Check your network and try again.");
   });
 });
 

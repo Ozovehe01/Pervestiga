@@ -44,7 +44,7 @@ export function didLine(actions: readonly AgentAction[]): string {
     [(a) => a.detail?.kind === "terminal", "ran", "command"],
     [(a) => a.text.startsWith("Ran cell "), "ran", "cell"],
     [(a) => /^Read (?!note )/.test(a.text), "read", "file"],
-    [(a) => /^(Created|Rewrote|Changed) (?!cell )/.test(a.text), "changed", "file"],
+    [(a) => /^(Created|Replaced|Rewrote|Edited|Changed) (?!cell |the note|note text)/.test(a.text), "changed", "file"],
   ];
   const counts = kinds.map(() => 0);
   let others = 0;

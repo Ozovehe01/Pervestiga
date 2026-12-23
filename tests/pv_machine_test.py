@@ -83,7 +83,7 @@ class Machine(unittest.TestCase):
         os.makedirs(self.env["PV_MACHINE"], exist_ok=True)
         with open(os.path.join(self.env["PV_MACHINE"], "until"), "w") as f:
             f.write(str(time.time() + 10))
-        self.assertIn("time is over", self.ask("run", command="ls")["said"])
+        self.assertIn("about to reach its time limit", self.ask("run", command="ls")["said"])
 
     def test_each_tab_is_a_shell_of_its_own(self):
         self.sh("mkdir one two; cd one; X=1")

@@ -267,7 +267,7 @@ def ready(patience=100):
     until = time.time() + patience
     while SYSTEM and not os.path.exists(os.path.join(ROOT, "ready")):
         if time.time() > until:
-            raise Said("This machine is still putting back what you installed. Try again in a moment.")
+            raise Said("Restoring installed packages. Try again in a moment.")
         time.sleep(0.05)
 
 
@@ -413,7 +413,7 @@ def run(command, wait=20, limit=0, mark=None, git=None, tty=None, tab=1, cwd=Non
     more = left()
     if more is not None:
         if more < 60:
-            raise Said("This machine's time is over in a moment. Run it again in a minute, on a new one.")
+            raise Said("This machine is about to reach its time limit. Run the command again in a minute.")
         limit = min(limit or more, more - 20)
     if GITCONFIG and isinstance(git, str):
         try:

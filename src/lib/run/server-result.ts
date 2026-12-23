@@ -67,7 +67,7 @@ export interface BackgroundRun {
 export function timingNote(totalMs: number, codeMs: number): string {
   const wait = Math.max(0, totalMs - codeMs);
   const secs = (ms: number) => (ms < 60_000 ? `${Math.max(1, Math.round(ms / 1000))} s` : elapsedText(ms));
-  return wait >= 5_000 ? `[Pervestiga] Server ready in ${secs(wait)}; your code ran for ${secs(codeMs)}.\n` : "";
+  return wait >= 5_000 ? `[Pervestiga] Startup ${secs(wait)} · runtime ${secs(codeMs)}.\n` : "";
 }
 
 /** m:ss or h:mm:ss. */
@@ -88,7 +88,7 @@ export function pollDelay(elapsedMs: number): number {
 export function backgroundResult(run: BackgroundRun, onOutput: (stream: Stream, text: string) => void): RunResult {
   if (run.status === "stopped") return { outcome: "stopped", error: null, ms: Date.now() - Date.parse(run.startedAt), serverRunId: run.id };
   if (run.status === "failed" || !run.result) {
-    return { outcome: "error", error: { text: run.error ?? "The server run ended without sending its result.", line: null }, ms: Date.now() - Date.parse(run.startedAt), serverRunId: run.id };
+    return { outcome: "error", error: { text: run.error ?? "The server run ended without a result. Run it again.", line: null }, ms: Date.now() - Date.parse(run.startedAt), serverRunId: run.id };
   }
   // First: where it ran (when chosen automatically) and how the time was spent.
   const timing = timingNote(Date.now() - Date.parse(run.startedAt), run.result.ms);

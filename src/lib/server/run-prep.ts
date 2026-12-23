@@ -104,7 +104,7 @@ export async function prepareRun(request: Request, waits: boolean): Promise<Prep
   if (directives.gpu) {
     const units = gpuUnits(directives.timeoutSec);
     const said = notice || `[Pervestiga] Ran on a ${directives.gpu} GPU.\n`;
-    notice = `${said.endsWith("\n") ? said : `${said}\n`}[Pervestiga] It counted as ${units} GPU run${units === 1 ? "" : "s"}.\n`;
+    notice = `${said.endsWith("\n") ? said : `${said}\n`}[Pervestiga] Usage: ${units} GPU run${units === 1 ? "" : "s"}.\n`;
   }
   return { session, language: input.language, code: input.code, cellId: input.cellId, directives, notice, spendOk };
 }
@@ -126,7 +126,7 @@ export async function agentRunLimits(session: Session, cellId: string | undefine
     }
   }
   if (d.timeoutSec <= capSec) return { directives: d, notice: "" };
-  return { directives: { ...d, timeoutSec: capSec }, notice: `[Pervestiga] This run is limited to ${Math.round(capSec / 60)} min: the approved plan's limit for a run${d.gpu && b ? " and the GPU budget left" : ""}.` };
+  return { directives: { ...d, timeoutSec: capSec }, notice: `[Pervestiga] Time limit: ${Math.round(capSec / 60)} min, per the approved plan${d.gpu && b ? " and remaining GPU budget" : ""}.` };
 }
 
 /** Less GPU time left than this: no new GPU run (it couldn't do anything useful). */

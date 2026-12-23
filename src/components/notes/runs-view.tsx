@@ -10,7 +10,7 @@ import { IconCode, IconTrash } from "../ui";
 
 type CellRef = { id: string; filename?: string | null; content: string; language: string };
 
-const OUTCOME: Record<ExperimentRun["outcome"], string> = { ok: "", error: "failed", timeout: "ran out of time", stopped: "stopped" };
+const OUTCOME: Record<ExperimentRun["outcome"], string> = { ok: "", error: "failed", timeout: "timed out", stopped: "stopped" };
 const clock = (iso: string) => new Date(iso).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
 /** The run's day: "Today", "Yesterday", or its date (listDate gives a time for today, already shown above it). */
 const day = (iso: string) => (new Date(iso).toDateString() === new Date().toDateString() ? "Today" : listDate(iso));

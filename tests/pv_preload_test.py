@@ -80,7 +80,7 @@ class Preload(unittest.TestCase):
             eval(done),
             ["numpy", "matplotlib.pyplot", "sklearn.datasets", "sklearn.model_selection", "sklearn.ensemble"],
         )
-        self.assertEqual(pending, "[]")  # the warm run shows no "Loading Python packages…"
+        self.assertEqual(pending, "[]")  # the warm run shows no "Loading packages…"
         self.assertEqual(env, "Agg")
         self.assertEqual(backend, "agg")
 

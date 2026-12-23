@@ -112,7 +112,7 @@ describe("the agent at work", () => {
     const read = await makeCall({ tool: "read_file", path: "add.py" }, note, u, signal());
     expect(read.result).toContain("2\t    return a - b");
     const fixed = await makeCall({ tool: "edit_file", path: "add.py", find: "a - b", replace: "a + b" }, note, u, signal());
-    expect(fixed.action.text).toBe("Changed add.py · line 2");
+    expect(fixed.action.text).toBe("Edited add.py · line 2");
     const good = await makeCall({ ...test, command: test.command.replace("cd calc && ", "") }, note, u, signal());
     expect(good.action.tone).toBe("ok");
     const more = await makeCall({ tool: "shell", command: "echo data > ../out.csv; rm ../mine.txt", about: "Saving" }, note, u, signal());
@@ -253,11 +253,11 @@ describe("the server's side", () => {
     const seen = (await askMachine(USER, ask({ op: "jobs" }), d)).jobs as Record<string, unknown>[];
     expect(seen.map((j) => j.job)).toContain(r.job);
     expect(seen.every((j) => !("began" in j))).toBe(true);
-    await expect(askMachine(USER, ask({ op: "run", command: "on test1 off" }), d)).rejects.toThrow("The machine test1 is off.");
+    await expect(askMachine(USER, ask({ op: "run", command: "on test1 off" }), d)).rejects.toThrow("Machine test1 stopped.");
     expect(other.at(-1)).toBe("end");
     await expect(askMachine(USER, ask({ op: "run", command: "on test1" }), d)).rejects.toThrow("Put a command after the name");
     there = false;
-    await expect(askMachine(USER, ask({ op: "poll", job: r.job }), d)).rejects.toThrow("The machine test1 has ended.");
+    await expect(askMachine(USER, ask({ op: "poll", job: r.job }), d)).rejects.toThrow("Machine test1 ended.");
   }, 20_000);
   it("a GPU: its hours are asked for first, given back when it can't start, and one is used again", async () => {
     const log: string[] = [];
@@ -286,7 +286,7 @@ describe("the server's side", () => {
     gpu.mockClear();
     await askMachine(USER, run("gpu echo hi", { gpuOk: true }), deps({ find: card({ free: true, left: 900, gpu: "T4" }), start, gpu }));
     expect(gpu).not.toHaveBeenCalled();
-    await expect(askMachine(USER, run("gpu H100 echo hi", { gpuOk: true }), deps({ find: card({ free: false, left: 900, gpu: "T4" }), start, gpu }))).rejects.toThrow("Your T4 GPU is busy, with 15 min left");
+    await expect(askMachine(USER, run("gpu H100 echo hi", { gpuOk: true }), deps({ find: card({ free: false, left: 900, gpu: "T4" }), start, gpu }))).rejects.toThrow("Your T4 GPU is in use (15 min left)");
     expect(gpu).not.toHaveBeenCalled();
   }, 30_000);
   it("two starting at once share one; any other failure is said", async () => {

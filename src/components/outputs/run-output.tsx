@@ -17,7 +17,7 @@ function summary(result: RunResult | null, running: boolean, status: string): st
     case "error":
       return result.error?.line ? `Error on line ${result.error.line} · ${time}` : `Error · ${time}`;
     case "timeout":
-      return `Stopped after ${Math.round((result.limitMs ?? result.ms) / 1000)} s (time limit)`;
+      return `Time limit reached · ${Math.round((result.limitMs ?? result.ms) / 1000)} s`;
     case "stopped":
       return `Stopped · ${time}`;
   }

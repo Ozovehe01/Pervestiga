@@ -112,7 +112,7 @@ describe("the loop", () => {
     const undo: AgentUndo = { added: [], changed: [], note: [] };
     const end = await runAgent("print two", note, ask, (s) => states.push(s), undo, new AbortController().signal);
     expect(end.status).toBe("done");
-    expect(end.steps.map((s) => s.actions.map((a) => [a.text, a.tone]))).toEqual([[["Added cell 2 · Python", "plain"], ["Ran cell 2 · failed: NameError: boom", "fail"]], [["Changed cell 2", "plain"], ["Ran cell 2 · 1.2 s", "ok"]], []]);
+    expect(end.steps.map((s) => s.actions.map((a) => [a.text, a.tone]))).toEqual([[["Added cell 2 · Python", "plain"], ["Ran cell 2 · failed: NameError: boom", "fail"]], [["Edited cell 2", "plain"], ["Ran cell 2 · 1.2 s", "ok"]], []]);
     expect(cells.map((c) => c.content)).toEqual(["print('mine')", "print(2)"]);
     // The second step saw the first one's results, and the note as it was then.
     const second = bodies[1] as { steps: { results: string[] }[]; note: string };
@@ -121,7 +121,7 @@ describe("the loop", () => {
     expect(second.note).toContain("[Cell 1]\n");
     expect(states.some((s) => s.status === "working" && s.doing === "Running cell 2…")).toBe(true);
     expect(undo).toEqual({ added: ["new1"], changed: [], note: [] }); // its own cell's edits need no separate undo
-    expect(agentSummary(end.steps)).toBe("Done in the note: Added cell 2 · Python; Ran cell 2 · failed: NameError: boom; Changed cell 2; Ran cell 2 · 1.2 s.\n\nIt prints 2.");
+    expect(agentSummary(end.steps)).toBe("Done in the note: Added cell 2 · Python; Ran cell 2 · failed: NameError: boom; Edited cell 2; Ran cell 2 · 1.2 s.\n\nIt prints 2.");
     await undoAgent(note, undo);
     expect(cells.map((c) => c.content)).toEqual(["print('mine')"]);
   });
@@ -139,9 +139,9 @@ describe("the loop", () => {
   it("a call on a cell that isn't there, or one that fails, goes back to the agent as its result", async () => {
     const { note } = fakeNote();
     const undo: AgentUndo = { added: [], changed: [], note: [] };
-    expect(await makeCall({ tool: "run_cell", cell: 4 }, note, undo)).toEqual({ result: "There is no cell 4; the note has 0 code cells.", action: { text: "No cell 4", tone: "fail" } });
+    expect(await makeCall({ tool: "run_cell", cell: 4 }, note, undo)).toEqual({ result: "There is no cell 4; the note has 0 code cells.", action: { text: "Cell 4 not found", tone: "fail" } });
     const broken = { ...note, add: async () => Promise.reject(new Error("the new cell didn't appear")) };
-    expect(await makeCall({ tool: "add_cell", language: "python", code: "x" }, broken, undo)).toEqual({ result: "That call failed: the new cell didn't appear", action: { text: "Writing a Python cell failed: the new cell didn't appear", tone: "fail", detail: { kind: "text", text: "the new cell didn't appear" } } });
+    expect(await makeCall({ tool: "add_cell", language: "python", code: "x" }, broken, undo)).toEqual({ result: "That call failed: the new cell didn't appear", action: { text: "Writing Python cell failed: the new cell didn't appear", tone: "fail", detail: { kind: "text", text: "the new cell didn't appear" } } });
   });
 
   it("Stop ends it before the next call; the step cap ends a request that never finishes", async () => {
@@ -217,7 +217,7 @@ describe("writing in the note's text", () => {
   it("writes under a heading, changes or removes text, and Undo takes it all back", async () => {
     const { note, text } = fakeNote([], "Question\n\n**Result** _(after the runs)_\n\n## Method\nSpirals.");
     const undo: AgentUndo = { added: [], changed: [], note: [] };
-    expect((await makeCall({ tool: "write_note", after: "Result (after the runs)", text: "Depth helps on spirals." }, note, undo)).action.text).toBe("Wrote in the note under “Result (after the runs)”");
+    expect((await makeCall({ tool: "write_note", after: "Result (after the runs)", text: "Depth helps on spirals." }, note, undo)).action.text).toBe("Updated note under “Result (after the runs)”");
     expect(text.body).toBe("Question\n\n**Result** _(after the runs)_\n\nDepth helps on spirals.\n\n## Method\nSpirals.");
     await makeCall({ tool: "replace_note", find: "Spirals.", replace: "Two spirals, 2 vs 4 layers." }, note, undo);
     expect(text.body).toContain("Two spirals, 2 vs 4 layers.");

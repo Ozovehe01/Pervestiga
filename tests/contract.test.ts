@@ -173,7 +173,7 @@ describe("the run server holds the Assistant's runs to the approved plan", () =>
     budget.used = 0;
     const a = (await agentRunLimits({} as never, "c", gpuRun(115 * 60), true)) as { directives: { timeoutSec: number }; notice: string };
     expect(a.directives.timeoutSec).toBe(15 * 60);
-    expect(a.notice).toContain("limited to 15 min");
+    expect(a.notice).toContain("Time limit: 15 min");
     budget.used = 10.8;
     const b = (await agentRunLimits({} as never, "c", gpuRun(50 * 60), true)) as { directives: { timeoutSec: number } };
     expect(b.directives.timeoutSec).toBe(Math.floor(4.2 * 60));

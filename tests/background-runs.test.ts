@@ -243,7 +243,7 @@ describe("GET / DELETE /api/runs/[id]", () => {
     isRunning.mockResolvedValue(true);
     expect((await json(await status(new Request("http://x"), params()))).body!.status).toBe("running");
     isRunning.mockResolvedValue(false);
-    expect((await json(await status(new Request("http://x"), params()))).body).toMatchObject({ status: "failed", error: "The server run ended without sending its result." });
+    expect((await json(await status(new Request("http://x"), params()))).body).toMatchObject({ status: "failed", error: "The server run ended without a result. Run it again." });
   });
 
   it("while running: what the sandbox says it is doing, cleaned; nothing when it can't say", async () => {

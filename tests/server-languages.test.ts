@@ -134,7 +134,7 @@ describe("auto-installed imports", () => {
     expect(parseDirectives("python", many).auto).toHaveLength(LIMITS.maxPackages);
   });
   it("names them when they can't be installed", () => {
-    expect(autoInstallNote(["my_typo_pkg"])).toMatch(/Couldn't install my_typo_pkg from PyPI on the server, so the code ran without it/);
+    expect(autoInstallNote(["my_typo_pkg"])).toMatch(/Could not install my_typo_pkg from PyPI; the code ran without it/);
   });
 });
 

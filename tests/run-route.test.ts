@@ -37,7 +37,7 @@ describe("POST /api/run", () => {
     const r = await json(await post(CNN));
     expect(r.status).toBe(200);
     expect(runAndWait.mock.calls[0]![2].gpu).toBe("T4");
-    expect(r.body.notice).toMatch(/^\[Pervestiga\] Ran on a T4 GPU \(chosen automatically: convolutional layers, an image dataset, trains a model\)/);
+    expect(r.body.notice).toMatch(/^\[Pervestiga\] Ran on a T4 GPU, selected for convolutional layers, an image dataset, trains a model\./);
     expect(rpc).toHaveBeenCalledWith("run_take", { per_day: GPU_RUNS.perDay, units: 1 });
     expect(GPU_RUNS.perDay).toBe(20);
     expect(takes()).toBe(1);

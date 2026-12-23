@@ -111,7 +111,7 @@ describe("the loop keeps where it is, and goes on from there", () => {
     const resume: AgentCheckpoint = {
       step: 3,
       sent: [{ message: "Writing.", calls: [{ tool: "write_note", after: "", text: "Line one." }], results: ["Wrote it at the end of the note."] }],
-      shown: [{ message: "Writing.", actions: [{ text: "Wrote in the note", tone: "plain" }] }],
+      shown: [{ message: "Writing.", actions: [{ text: "Updated note", tone: "plain" }] }],
       checks: 1,
       nudges: 0,
       plan: { steps: ["Write", "Check"], done: 1 },
@@ -121,7 +121,7 @@ describe("the loop keeps where it is, and goes on from there", () => {
     const ask = vi.fn(async (body: AgentRequest): Promise<AgentReply> => (bodies.push(body), { message: "Both lines are in.", calls: [], done: true, finished: true }));
     const final = await runAgent("write two lines", n, ask, (s) => void (s.status === "working" && states.push(s.doing)), undo(), new AbortController().signal, NO_HISTORY, new Set(), { resume });
     expect(final.status).toBe("done");
-    expect(states[0]).toBe("Picking up where it left off…");
+    expect(states[0]).toBe("Resuming…");
     expect(bodies[0]!.steps).toHaveLength(1);
     expect(bodies[0]!.steps[0]!.results[0]).toBe("Wrote it at the end of the note.");
     expect(final.steps.map((s) => s.message)).toEqual(["Writing.", "Both lines are in."]);

@@ -393,8 +393,8 @@ export function buildCommand(language: ServerLanguageId, d: Pick<Directives, "ti
 const NETWORK_FAILURE = /Temporary failure in name resolution|Name or service not known|nodename nor servname|getaddrinfo|Network is unreachable|No route to host|Failed to establish a new network connection|urlopen error|Max retries exceeded with url|Could not resolve host|ConnectionError|ConnectTimeout/i;
 
 /** The line added to stderr when a run failed trying to reach a site its network setting doesn't allow. */
-export const NETWORK_HINT = "\n[Pervestiga] Server code can reach the common dataset sites (Keras, PyTorch, OpenML, Hugging Face, GitHub, UCI, …) but not others. To download from another site, add `# network: on` (or `# network: <domains>`) to the cell.\n";
-export const NETWORK_OFF_HINT = "\n[Pervestiga] This cell turned the network off (`# network: off`). Remove that line to reach the common dataset sites, or use `# network: on`.\n";
+export const NETWORK_HINT = "\n[Pervestiga] Network access is limited to common dataset sites (Hugging Face, PyTorch, Keras, OpenML, GitHub, UCI and others). To reach another site, add `# network: on` or `# network: <domains>` to the cell.\n";
+export const NETWORK_OFF_HINT = "\n[Pervestiga] Network access is off for this cell. Remove `# network: off` to reach common dataset sites, or use `# network: on`.\n";
 
 /** stderr, with a hint added when the run failed reaching a site its network setting blocks. */
 export function withNetworkHint(stderr: string, exitCode: number, network: Network): string {
@@ -421,7 +421,7 @@ export function quietLibraryLogs(stderr: string, gpu: boolean): string {
 
 /** The line on stderr when the cell's imports couldn't be installed from PyPI on the server. */
 export function autoInstallNote(dists: readonly string[]): string {
-  return `[Pervestiga] Couldn't install ${dists.join(", ")} from PyPI on the server, so the code ran without ${dists.length > 1 ? "them" : "it"}. If an import's PyPI name differs from its module name, add it with # pip: <name>.\n`;
+  return `[Pervestiga] Could not install ${dists.join(", ")} from PyPI; the code ran without ${dists.length > 1 ? "them" : "it"}. If the PyPI name differs from the import, add # pip: <name>.\n`;
 }
 
 /**

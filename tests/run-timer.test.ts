@@ -49,7 +49,7 @@ describe("browserTimeoutMs", () => {
 describe("Python run timers", () => {
   it("doesn't count setup: a slow package load is not the time limit", async () => {
     const { run, w, id, status } = await start();
-    w.reply({ id, type: "status", text: "Loading Python packages…" });
+    w.reply({ id, type: "status", text: "Loading packages…" });
     vi.advanceTimersByTime(LIMIT_MS * 4); // two minutes on a phone link
     expect(await settled(run.done)).toBe(false);
     expect(w.terminated).toBe(false);
@@ -57,7 +57,7 @@ describe("Python run timers", () => {
     vi.advanceTimersByTime(LIMIT_MS - 1);
     w.reply({ id, type: "done" });
     await expect(run.done).resolves.toMatchObject({ outcome: "ok" });
-    expect(status).toEqual(["Loading Python packages…", ""]);
+    expect(status).toEqual(["Loading packages…", ""]);
   });
 
   it("the time limit starts at start and stops the run", async () => {
@@ -86,7 +86,7 @@ describe("Python run timers", () => {
     vi.advanceTimersByTime(LIMIT_MS * 3); // a slow phone drawing a 120-frame GIF
     w.reply({ id, type: "done" });
     await expect(run.done).resolves.toMatchObject({ outcome: "ok" });
-    expect(status).toContain("Drawing figures…");
+    expect(status).toContain("Rendering figures…");
   });
 
   it("setup that never finishes fails with its own message after SETUP_TIMEOUT_MS", async () => {
@@ -102,7 +102,7 @@ describe("Python run timers", () => {
 
   it("Stop works while packages load", async () => {
     const { run, w, id } = await start();
-    w.reply({ id, type: "status", text: "Loading Python packages…" });
+    w.reply({ id, type: "status", text: "Loading packages…" });
     run.stop();
     await expect(run.done).resolves.toMatchObject({ outcome: "stopped", ms: 0 });
     expect(w.terminated).toBe(true);

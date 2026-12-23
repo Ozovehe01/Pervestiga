@@ -138,7 +138,7 @@ class Watch:
     def stop(self):
         for name, (seen, since, first, what) in self.bad.items():
             if seen >= self.BAD_IN_A_ROW and self.clock() - since >= self.BAD_SECONDS:
-                return f"{name} has been {what} since value {first}, and training can't recover from that"
+                return f"{name} has been {what} since value {first}"
         return None
 
     def output(self, size):
@@ -157,11 +157,11 @@ class Watch:
         for name, last in self.recent.items():
             low, mean = self.best[name], sum(last) / len(last)
             if self.count[name] >= 20 and low > 0 and min(last) > 3 * low and mean > 3 * low:
-                return f"{name} is climbing: {mean:.4g} now, {low:.4g} at its lowest."
+                return f"{name} is rising: {mean:.4g} now, {low:.4g} at its lowest."
         if has_gpu and now - self.busy >= self.IDLE_SECONDS:
-            return f"The GPU has done nothing for {int((now - self.busy) // 60)} minutes."
+            return f"GPU idle for {int((now - self.busy) // 60)} minutes."
         if now - self.changed >= self.QUIET_SECONDS:
-            return f"No new output for {int((now - self.changed) // 60)} minutes. It may still be working."
+            return f"No output for {int((now - self.changed) // 60)} minutes."
         return None
 
 
@@ -359,7 +359,7 @@ def run(job, workdir=HERE, status_every=2.0, watch=None):
     stderr = tail(err_path, MAX_STDERR)
     if stopped:
         code = code if code > 0 and code != 124 else 1  # it was ended, not out of time and not finished
-        stderr = stderr.rstrip("\n") + f"\n[Pervestiga] Stopped early to save machine time: {stopped[0]}. Try a lower learning rate, clip the gradients, or check the data for missing values. Add # watch: off to the cell to let such a run go on.\n"
+        stderr = stderr.rstrip("\n") + f"\n[Pervestiga] Run stopped early: {stopped[0]}. Lower the learning rate, clip gradients, or check the data for missing values. To disable this check, add # watch: off.\n"
     return {
         "token": job["token"],
         "exitCode": code,

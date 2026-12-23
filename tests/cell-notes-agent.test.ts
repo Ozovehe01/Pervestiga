@@ -50,7 +50,7 @@ describe("the Assistant's cell notes", () => {
     const note = noteOf([]);
     const undo = fresh();
     await makeCall({ tool: "add_cell", language: "python", code: "print('acc 0.9')" }, note, undo);
-    expect((await makeCall(write(1, "before", "Baseline; expect about 0.8."), note, undo)).action.text).toBe("Wrote cell 1’s Note before run");
+    expect((await makeCall(write(1, "before", "Baseline; expect about 0.8."), note, undo)).action.text).toBe("Documented cell 1 · Note before run");
     const run = await makeCall({ tool: "run_cell", cell: 1 }, note, undo);
     expect(run.result).toContain(NOTE_AFTER_DUE);
     await makeCall(write(1, "after", "0.9, better than expected."), note, undo);

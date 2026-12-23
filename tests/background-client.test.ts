@@ -37,11 +37,11 @@ describe("what the cell says while a run is going", () => {
     expect(runStatusText({ ...live, live: { ...live.live, line: "" } }, t0 + 90_000, t0 + 90_000)).toBe("Running · 0:40");
     expect(runStatusText({ ...live, live: { ...live.live, line: "y".repeat(200) } }, t0, t0)).toHaveLength("Running · 0:40 · ".length + 70);
     expect(runStatusText({ ...live, live: { ...live.live, phase: "saving" } }, t0, t0)).toBe("Saving results…");
-    expect(runStatusText(live, t0 + 65_000, t0, true)).toBe("Reconnecting… · 1:05");
+    expect(runStatusText(live, t0 + 65_000, t0, true)).toBe("Reconnecting · 1:05");
   });
   it("the finished run says how the time was spent, when there was a real wait", () => {
-    expect(timingNote(458_000, 21_000)).toBe("[Pervestiga] Server ready in 7:17; your code ran for 21 s.\n");
-    expect(timingNote(40_000, 12_000)).toBe("[Pervestiga] Server ready in 28 s; your code ran for 12 s.\n");
+    expect(timingNote(458_000, 21_000)).toBe("[Pervestiga] Startup 7:17 · runtime 21 s.\n");
+    expect(timingNote(40_000, 12_000)).toBe("[Pervestiga] Startup 28 s · runtime 12 s.\n");
     expect(timingNote(14_000, 12_000)).toBe(""); // no wait worth a line
   });
 });
@@ -86,7 +86,7 @@ describe("followBackgroundRun", () => {
     const h = followBackgroundRun(running, () => {}, (s) => status.push(s));
     await vi.advanceTimersByTimeAsync(20_000);
     await expect(h.done).resolves.toMatchObject({ outcome: "ok" });
-    expect(status.some((s) => s.startsWith("Reconnecting…"))).toBe(true);
+    expect(status.some((s) => s.startsWith("Reconnecting · "))).toBe(true);
   });
 
   it("Stop asks the server to stop the run", async () => {
@@ -98,7 +98,7 @@ describe("followBackgroundRun", () => {
   });
 
   it("a failed run shows why; a finished run already known needs no request", async () => {
-    await expect(followBackgroundRun({ ...running, status: "failed", error: "The server run couldn’t start." }, () => {}, () => {}).done).resolves.toMatchObject({ outcome: "error", error: { text: "The server run couldn’t start." } });
+    await expect(followBackgroundRun({ ...running, status: "failed", error: "The server run couldn’t start. Run it again." }, () => {}, () => {}).done).resolves.toMatchObject({ outcome: "error", error: { text: "The server run couldn’t start. Run it again." } });
     expect(fetchMock).not.toHaveBeenCalled();
   });
 });

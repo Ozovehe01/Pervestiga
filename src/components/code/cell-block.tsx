@@ -290,7 +290,7 @@ export function CellBlock({ cell, index, outcome = null, before, after, onBefore
       return said.outcome;
     }
     setRunning(true);
-    if (serverLibs.length) onOutput("stderr", `This code uses ${serverLibs.slice(0, 3).join(", ")}, which ${serverLibs.length === 1 && !serverLibs[0]!.includes(" ") ? "runs" : "run"} on the server, so it's running there.\n`);
+    if (serverLibs.length) onOutput("stderr", `Running on the server (requires ${serverLibs.slice(0, 3).join(", ")}).\n`);
     // Files the code saved with save_data(): into the Data library before the run counts as done.
     const saving: Promise<void>[] = [];
     const onSaved = (files: { name: string; data: Uint8Array }[]) => saving.push(saveToLibrary(files, onOutput));
@@ -303,7 +303,7 @@ export function CellBlock({ cell, index, outcome = null, before, after, onBefore
     // Code the browser can't run (TensorFlow, PyTorch, an R package with no browser build): Run goes
     // on to the server by itself, with a GPU when the code needs one.
     if (r.needsServer && inBrowser && runsOnServer(lang) && !letGone.current) {
-      onOutput("stderr", "This code needs libraries that don't run in the browser, so it's running on the server.\n");
+      onOutput("stderr", "Running on the server (requires libraries unavailable in the browser).\n");
       const s = await serverRun(lang, code, onOutput, agent);
       handle.current = s;
       r = await s.done;
@@ -314,7 +314,7 @@ export function CellBlock({ cell, index, outcome = null, before, after, onBefore
     // didn't have it, the server does, so it goes on there by itself.
     const lacking = !letGone.current && lang === "python" && inBrowser && r.outcome === "error" && runsOnServer(lang) ? missingOnDevice(r.error?.text) : null;
     if (lacking) {
-      onOutput("stderr", `This code needs ${lacking}, which runs on the server, so it's running there.\n`);
+      onOutput("stderr", `Running on the server (requires ${lacking}).\n`);
       const s = await serverRun(lang, code, onOutput, agent);
       handle.current = s;
       r = await s.done;
@@ -676,7 +676,7 @@ export function CellBlock({ cell, index, outcome = null, before, after, onBefore
           ) : (
             <TextButton onClick={proposeFix} disabled={fixing} aria-busy={fixing || undefined}>
               {fixing && <Arc className="size-3.5" />}
-              {fixing ? "Suggesting a fix…" : "Suggest a fix"}
+              {fixing ? "Preparing fix…" : "Suggest a fix"}
             </TextButton>
           )}
         </div>

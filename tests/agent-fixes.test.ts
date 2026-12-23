@@ -124,7 +124,7 @@ describe("what the user reads", () => {
     );
     const texts = end.steps.flatMap((s) => s.actions.map((a) => a.text));
     expect(texts.join(" ")).not.toMatch(/Checking its work|cut off/);
-    expect(states).toContain("Checking its work…");
+    expect(states).toContain("Verifying results…");
     expect(agentSummary(end.steps)).toBe("Done in the note: Added cell 1 · Python; Ran cell 1 · 10 ms.\n\nIt prints 1.");
   });
   it("each thing done is listed once, and a Done line the model wrote isn't doubled", () => {
@@ -389,7 +389,7 @@ describe("step 1 of the context graph and the guardrails (20 Nov 2026, 2pm sessi
     const end = await runAgent("show the animation", { ...note, run: async (id) => { await note.run(id); } }, async (b) => (bodies.push(structuredClone(b) as never), (await ask()) as AgentReply), () => {}, { added: [], changed: [], note: [] }, new AbortController().signal);
     expect(end.status).toBe("done");
     expect(bodies.some((b) => b.steps.some((s) => s.results.some((r) => r.startsWith("You may be going in circles")))) ).toBe(true);
-    expect(end.steps.at(-1)!.message).toMatch(/^I stopped because I was going in circles: .*What would you like me to do next\?$/s);
+    expect(end.steps.at(-1)!.message).toMatch(/^Stopped: repeated attempts made no progress \(.*How would you like to proceed\?$/s);
     expect(n).toBeLessThan(AGENT_PATIENCE.maxSteps);
   });
   it("work that makes progress is never called a loop", () => {

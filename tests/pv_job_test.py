@@ -202,14 +202,14 @@ class WatchTest(unittest.TestCase):
         self.assertIsNone(self.w.warn(True))
         for i in range(30):
             self.w.see("val_loss", 1.0 if i < 20 else 5.0)
-        self.assertIn("val_loss is climbing: 5 now, 1 at its lowest", self.w.warn())
+        self.assertIn("val_loss is rising: 5 now, 1 at its lowest", self.w.warn())
         idle = pv_job.Watch(clock=lambda: self.now)
         idle.output(10)
         self.now = 400
-        self.assertIn("GPU has done nothing for 6 minutes", idle.warn(True))
+        self.assertIn("GPU idle for 6 minutes", idle.warn(True))
         self.assertIsNone(idle.warn(False))
         self.now = 1000
-        self.assertIn("No new output for 16 minutes", idle.warn(False))
+        self.assertIn("No output for 16 minutes", idle.warn(False))
         idle.output(11)
         self.assertIsNone(idle.warn(False))
 
@@ -240,7 +240,7 @@ class WatchTest(unittest.TestCase):
         self.assertNotIn(r["exitCode"], (0, 124))
         self.assertLess(r["ms"], 20_000)
         self.assertIn('"kept": 7', r["stdout"].replace('":7', '": 7'))
-        self.assertIn("[Pervestiga] Stopped early to save machine time: loss has been not a number (NaN) since value 1", r["stderr"].strip().splitlines()[-1])
+        self.assertIn("[Pervestiga] Run stopped early: loss has been not a number (NaN) since value 1", r["stderr"].strip().splitlines()[-1])
 
     def test_watch_off_lets_it_go_on(self):
         r = self.stopped_run(watch=False)

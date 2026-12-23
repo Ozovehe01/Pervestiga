@@ -45,7 +45,7 @@ export async function POST(request: Request) {
   for (const r of (active ?? []).filter((r) => overdue(r.started_at, r.limit_sec))) {
     if (!(r.sandbox_id?.startsWith("hf:") && (await isRunning(r.sandbox_id, () => hfJobsAccess(run.session, appOrigin(request)))))) lost.push(r.id);
   }
-  if (lost.length) await from("server_runs").update({ status: "failed", error: "The server run ended without sending its result.", finished_at: new Date().toISOString() }).in("id", lost);
+  if (lost.length) await from("server_runs").update({ status: "failed", error: "The server run ended without a result. Run it again.", finished_at: new Date().toISOString() }).in("id", lost);
   const going = (active ?? []).length - lost.length;
   const max = MAX_ACTIVE_RUNS;
   if (going >= max) return jsonError(429, `You have ${going} server run${going === 1 ? "" : "s"} going (at most ${max}). Wait for one to finish, or stop one.`);
@@ -96,7 +96,7 @@ export async function POST(request: Request) {
     console.error("background run start failed", e);
     // It never started: not one of the day's GPU runs.
     await refundGpuRun(run.session, counted);
-    await from("server_runs").update({ status: "failed", error: "The server run couldn’t start.", finished_at: new Date().toISOString() }).eq("id", row.id);
+    await from("server_runs").update({ status: "failed", error: "The server run couldn’t start. Run it again.", finished_at: new Date().toISOString() }).eq("id", row.id);
     const f = upstreamFailure(errorFacts(e));
     return apiError(f.kind, f.status, "run_server", f.retryAfter);
   }

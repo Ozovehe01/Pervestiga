@@ -406,8 +406,8 @@ export function agentRules(language: string): string {
     libraryGuide(language),
     "Writing in the note's text: when asked to write, add or fill in something (a result, a summary, a method), use write_note under the line it belongs to, or replace_note to fill a placeholder or change what's there. Never add a second copy of something the note already has: change it instead. To take back text you wrote, use replace_note with an empty replace. Say in message what you changed and where. You never change the outcome.",
     `You have up to ${AGENT_LIMITS.callsPerStep} calls a step, and as many steps as the work needs. Make the calls that don't depend on each other in the same step (add a cell and run it; write in the note and run a cell); they are made in order, each done before the next starts.`,
-    "The user follows your work through what you write: the commands, code and output are folded away, and most people never open them. Before your first call, say in a line what you're about to do. After that, whenever you've found something, hit a problem or change direction, say it with the calls that follow, in one or two plain sentences: what you found (the number or the name that matters), and what you do next. Write it for someone who doesn't read code; leave out routine calls, and don't repeat yourself. If they need to read something a command printed, put it in your words or your answer. Never say you will do something without making its call in the same reply: an announced action with no call is a failure. The app lists what you did in the note by itself, so don't list it or write \"Done in the note\".",
-    "Only when the request is finished, and every cell you wrote or changed has run cleanly with its current code, call finish with your answer: what you did and what the results show, with the numbers, and plainly what is left undone, if anything. The user can undo everything you changed in one tap.",
+    "The user follows your work through what you write: the commands, code and output are folded away, and most people never open them. Be professional and brief, as a senior researcher reporting to a colleague. Before your first call, state in one short sentence what you will do. After that, write only when you have found something, hit a problem or changed direction, with the calls that follow: one sentence, two at most, giving the number or name that matters and the next step. Write it for someone who doesn't read code; leave out routine calls. No greetings, praise, apologies, filler (\"Let me\", \"Great\", \"Now I'll\"), exclamation marks or emoji, no restating the request, and no repeating yourself. If they need to read something a command printed, put it in your words or your answer. Never say you will do something without making its call in the same reply: an announced action with no call is a failure. The app lists what you did in the note by itself, so don't list it or write \"Done in the note\".",
+    "Only when the request is finished, and every cell you wrote or changed has run cleanly with its current code, call finish with your answer. Lead with the result and its numbers, then what changed, and plainly what is left undone, if anything: a few sentences or a short list, in the same professional tone, with no closing pleasantries. The user can undo everything you changed in one tap.",
     DATA_RULE,
   ]
     .filter(Boolean)
@@ -996,17 +996,17 @@ export function notData(url: string, name = ""): boolean {
 
 /** list_data and save_data. */
 async function dataCall(call: Extract<AgentCall, { tool: "list_data" | "save_data" | "delete_data" | "find_datasets" }>, data: DataLibrary | undefined): Promise<{ result: string; action: AgentAction }> {
-  if (!data) return { result: "The Data library can't be reached here.", action: { text: "Data library not reachable", tone: "fail" } };
+  if (!data) return { result: "The Data library can't be reached here.", action: { text: "Data library unavailable", tone: "fail" } };
   if (call.tool === "list_data") {
     const files = await data.list();
     const lines = files.map((f) => `- ${f.name} (${sizeText(f.size)})`);
     return {
       result: files.length ? `The Data library (a cell that names a file in quotes, like pd.read_csv("${files[0]!.name}"), finds it in its working folder):\n${lines.join("\n")}` : "The Data library is empty.",
-      action: { text: `Looked in Data · ${files.length} file${files.length === 1 ? "" : "s"}`, tone: "plain", ...(lines.length ? { detail: { kind: "text" as const, text: lines.join("\n") } } : {}) },
+      action: { text: `Checked Data library · ${files.length} file${files.length === 1 ? "" : "s"}`, tone: "plain", ...(lines.length ? { detail: { kind: "text" as const, text: lines.join("\n") } } : {}) },
     };
   }
   if (call.tool === "find_datasets") {
-    if (!data.find) return { result: "Dataset search can't be reached here. Use web_search to find a dataset, then save_data with the file's address.", action: { text: "Dataset search not reachable", tone: "fail" } };
+    if (!data.find) return { result: "Dataset search can't be reached here. Use web_search to find a dataset, then save_data with the file's address.", action: { text: "Dataset search unavailable", tone: "fail" } };
     try {
       const found = await data.find(call.query);
       if (found.kind === "datasets") {
@@ -1025,10 +1025,10 @@ async function dataCall(call: Extract<AgentCall, { tool: "list_data" | "save_dat
   }
   if (call.tool === "delete_data") {
     const file = (await data.list()).find((f) => f.name === call.name.trim());
-    if (!file) return { result: `There's no file "${call.name}" in the Data library: call list_data for the exact names.`, action: { text: `No ${call.name} in Data`, tone: "plain" } };
+    if (!file) return { result: `There's no file "${call.name}" in the Data library: call list_data for the exact names.`, action: { text: `${call.name} not found in Data library`, tone: "plain" } };
     return {
       result: `Asked the user to delete ${file.name} (${sizeText(file.size)}) from the Data library. Nothing is deleted until they tap Delete; say in your answer which file and why, and don't count on the space until they do.`,
-      action: { text: `Asked to delete ${file.name} from Data`, tone: "plain", detail: { kind: "delete_data", name: file.name, size: file.size } },
+      action: { text: `Requested deletion of ${file.name}`, tone: "plain", detail: { kind: "delete_data", name: file.name, size: file.size } },
     };
   }
   if (notData(call.url, call.name)) return { result: "That's a page, not a data file: the library is for datasets. Read pages and READMEs with web_fetch, and save the data files they point to.", action: { text: "Not a data file", tone: "plain" } };
@@ -1037,7 +1037,7 @@ async function dataCall(call: Extract<AgentCall, { tool: "list_data" | "save_dat
     return { result: `Saved ${got.name} (${sizeText(got.size)}) in the Data library. Open it by that name in any cell, e.g. "${got.name}".`, action: { text: `Saved ${got.name} to Data · ${sizeText(got.size)}`, tone: "plain" } };
   } catch (e) {
     const why = e instanceof Error ? e.message : "It couldn't be saved.";
-    return { result: `Couldn't save it: ${why} If the file needs a sign-in or a script to reach, download it in a server cell instead (see the web rules).`, action: { text: "Couldn't save the file to Data", tone: "fail", detail: { kind: "text", text: why } } };
+    return { result: `Couldn't save it: ${why} If the file needs a sign-in or a script to reach, download it in a server cell instead (see the web rules).`, action: { text: "Couldn't save to Data library", tone: "fail", detail: { kind: "text", text: why } } };
   }
 }
 
@@ -1046,13 +1046,13 @@ export const GPU_ASK = "Trying a model uses one of the user's daily GPU runs, an
 
 /** find_models, list_models, get_model, try_model, download_model and push_model. */
 async function modelCall(call: Extract<AgentCall, { tool: "find_models" | "list_models" | "get_model" | "try_model" | "download_model" | "push_model" }>, lab: ModelLab | undefined): Promise<{ result: string; action: AgentAction }> {
-  if (!lab) return { result: "The model lab can't be reached here.", action: { text: "Models not reachable", tone: "fail" } };
+  if (!lab) return { result: "The model lab can't be reached here.", action: { text: "Model lab unavailable", tone: "fail" } };
   const failed = (what: string, e: unknown) => {
     const why = e instanceof Error ? e.message : "It didn't work.";
     return { result: `${what}: ${why}`, action: { text: what, tone: "fail" as const, detail: { kind: "text" as const, text: why } } };
   };
   if (call.tool === "find_models") {
-    if (!call.query && !call.task) return { result: "Give words, a task, or both.", action: { text: "Nothing to search for", tone: "plain" } };
+    if (!call.query && !call.task) return { result: "Give words, a task, or both.", action: { text: "Empty search", tone: "plain" } };
     try {
       const found = await lab.find(call.query, call.task || undefined);
       if (!found.length) return { result: `No models on Hugging Face for "${call.query}"${call.task ? ` (${call.task})` : ""}. Try other words or another task.`, action: { text: "No models found", tone: "plain" } };
@@ -1065,7 +1065,7 @@ async function modelCall(call: Extract<AgentCall, { tool: "find_models" | "list_
   if (call.tool === "get_model") {
     try {
       const got = await lab.get(call.repo);
-      return { result: `Copied ${call.repo} into the lab at ${got.path} (${labSize(got.bytes)}). A server cell loads it from f"{os.environ['PV_LAB']}/${got.path}".`, action: { text: `Got ${call.repo} · ${labSize(got.bytes)}`, tone: "plain" } };
+      return { result: `Copied ${call.repo} into the lab at ${got.path} (${labSize(got.bytes)}). A server cell loads it from f"{os.environ['PV_LAB']}/${got.path}".`, action: { text: `Downloaded ${call.repo} · ${labSize(got.bytes)}`, tone: "plain" } };
     } catch (e) {
       return failed(`Couldn't get ${call.repo}`, e);
     }
@@ -1079,16 +1079,16 @@ async function modelCall(call: Extract<AgentCall, { tool: "find_models" | "list_
   if (call.tool === "list_models") {
     const models = entries.filter((e) => e.kind !== "folder");
     const lines = models.map((e) => `- ${e.path} — ${KIND_LABEL[e.kind]}${e.base ? ` (${e.base})` : ""}, ${labSize(e.size)}${canTry(e) ? ", can be tried" : ""}`);
-    return { result: models.length ? `Models in the lab:\n${lines.join("\n")}` : "The lab has no models yet.", action: { text: `Looked in the lab · ${models.length} model${models.length === 1 ? "" : "s"}`, tone: "plain", ...(lines.length ? { detail: { kind: "text" as const, text: lines.join("\n") } } : {}) } };
+    return { result: models.length ? `Models in the lab:\n${lines.join("\n")}` : "The lab has no models yet.", action: { text: `Checked model lab · ${models.length} model${models.length === 1 ? "" : "s"}`, tone: "plain", ...(lines.length ? { detail: { kind: "text" as const, text: lines.join("\n") } } : {}) } };
   }
   const entry = entries.find((e) => e.path === call.model.replace(/^\/?lab\//, "").replace(/^\/+/, ""));
-  if (!entry) return { result: `There's no ${call.model} in the lab. Call list_models for the paths.`, action: { text: "No such model in the lab", tone: "plain" } };
+  if (!entry) return { result: `There's no ${call.model} in the lab. Call list_models for the paths.`, action: { text: "Model not in lab", tone: "plain" } };
   if (call.tool === "try_model") {
-    if (!canTry(entry)) return { result: `${entry.path} isn't a text-generation model, so it can't be tried with a prompt. Load it in a server cell instead.`, action: { text: "Can't be tried with a prompt", tone: "plain" } };
+    if (!canTry(entry)) return { result: `${entry.path} isn't a text-generation model, so it can't be tried with a prompt. Load it in a server cell instead.`, action: { text: "Not a text-generation model", tone: "plain" } };
     try {
       const r = await lab.try(entry, call.prompt);
       return r.reply !== null
-        ? { result: `${entry.path} replied: ${r.reply}`, action: { text: `Tried ${nameOf(entry.path)}`, tone: "plain", detail: { kind: "text", text: r.reply } } }
+        ? { result: `${entry.path} replied: ${r.reply}`, action: { text: `Tested ${nameOf(entry.path)}`, tone: "plain", detail: { kind: "text", text: r.reply } } }
         : { result: `It didn't reply: ${r.error ?? "no reply"}`, action: { text: `${nameOf(entry.path)} didn't reply`, tone: "fail", detail: { kind: "text", text: r.error ?? "" } } };
     } catch (e) {
       return failed("Couldn't try the model", e);
@@ -1103,7 +1103,7 @@ async function modelCall(call: Extract<AgentCall, { tool: "find_models" | "list_
     }
   }
   const repo = call.repo || repoNameFor(entry.path);
-  if (!validRepoName(repo)) return { result: `"${repo}" can't be a repo name: letters, digits, - _ and . only.`, action: { text: "Not a repo name", tone: "plain" } };
+  if (!validRepoName(repo)) return { result: `"${repo}" can't be a repo name: letters, digits, - _ and . only.`, action: { text: "Invalid repository name", tone: "plain" } };
   try {
     const pushed = await lab.push(entry, repo, !call.public);
     return { result: `Pushed ${entry.path} to ${pushed.url} (${call.public ? "public" : "private"}), with a model card.`, action: { text: `Pushed to ${pushed.repo}`, tone: "plain" } };
@@ -1362,7 +1362,7 @@ export async function runAgent(
         pend = { ...pend, notes: [...pend.notes, ...notes] };
       }
       if (!mid) checkpoint(step, shown);
-      report({ status: "working", steps: [...shown], doing: from && step === from.step ? "Picking up where it left off…" : sent.length === 0 ? "Reading the note…" : "Thinking…", step: sent.length + 1 });
+      report({ status: "working", steps: [...shown], doing: from && step === from.step ? "Resuming…" : sent.length === 0 ? "Reading the note…" : "Thinking…", step: sent.length + 1 });
       const now = await note.read();
       if (reach) reach.from = now.title;
       const language = assistantLanguageOf(now.cells);
@@ -1430,7 +1430,7 @@ export async function runAgent(
       else if (plan && reply.planDone !== undefined) plan = { ...plan, done: Math.min(reply.planDone, plan.steps.length) };
       if (!mid) untickedSteps = reply.plan || reply.planDone !== undefined ? 0 : untickedSteps + (reply.calls.length ? 1 : 0);
       if (last) {
-        shown.push({ message: reply.message || "It ran out of steps here; what it did is listed above.", actions: [] });
+        shown.push({ message: reply.message || "Step limit reached. Completed work is listed above.", actions: [] });
         if (plan) plan = { ...plan, done: Math.max(plan.done, Math.min(reply.planDone ?? plan.done, plan.steps.length)) };
         return report({ status: "done", steps: [...shown] });
       }
@@ -1458,7 +1458,7 @@ export async function runAgent(
         if (open && checks < AGENT_CHECKS.checks) {
           checks++;
           // Its "done" isn't shown yet: the work isn't, and the user reads the answer it gives after checking.
-          report({ status: "working", steps: [...shown], doing: "Checking its work…", step: sent.length + 1 });
+          report({ status: "working", steps: [...shown], doing: "Verifying results…", step: sent.length + 1 });
           keep(sentStep({ message: reply.message, calls: [], results: [open] }));
           continue;
         }
@@ -1466,7 +1466,7 @@ export async function runAgent(
         const bare = !open && note.setCellNote && !askedNotes ? cellsWithoutNotes((await note.read()).cells, undo) : null;
         if (bare) {
           askedNotes = true;
-          report({ status: "working", steps: [...shown], doing: "Writing the cells’ notes…", step: sent.length + 1 });
+          report({ status: "working", steps: [...shown], doing: "Documenting cells…", step: sent.length + 1 });
           keep(sentStep({ message: reply.message, calls: [], results: [bare] }));
           continue;
         }
@@ -1548,37 +1548,37 @@ const assistantLanguageOf = (cells: readonly { language: string }[]): LanguageId
 };
 
 function doingText(call: AgentCall): string {
-  if (call.tool === "shell") return call.about || "Running a command…";
-  if (call.tool === "shell_more") return "Waiting for the command…";
+  if (call.tool === "shell") return call.about || "Running command…";
+  if (call.tool === "shell_more") return "Waiting for command…";
   if (call.tool === "shell_type") return "Typing in the terminal…";
-  if (call.tool === "shell_stop") return "Stopping the command…";
+  if (call.tool === "shell_stop") return "Stopping command…";
   if (call.tool === "read_file") return `Reading ${fileName(call.path)}…`;
   if (call.tool === "write_file") return `Writing ${fileName(call.path)}…`;
-  if (call.tool === "edit_file") return `Changing ${fileName(call.path)}…`;
-  if (call.tool === "save_to_github") return "Asking to save to GitHub…";
-  if (call.tool === "find_notes") return "Looking through your notes…";
-  if (call.tool === "read_note") return "Reading another note…";
-  if (call.tool === "ask_note") return "Asking another note…";
-  if (call.tool === "propose_change") return "Proposing a change…";
-  if (call.tool === "list_data") return "Looking in your Data library…";
-  if (call.tool === "save_data") return "Saving the file to Data…";
-  if (call.tool === "delete_data") return "Asking to delete a Data file…";
-  if (call.tool === "find_datasets") return "Searching for datasets…";
-  if (call.tool === "find_papers") return "Searching for papers…";
-  if (call.tool === "find_models") return "Searching Hugging Face for models…";
-  if (call.tool === "list_models") return "Looking in your lab…";
-  if (call.tool === "get_model") return `Getting ${call.repo}…`;
-  if (call.tool === "try_model") return "Trying the model…";
-  if (call.tool === "download_model") return "Preparing a download link…";
+  if (call.tool === "edit_file") return `Editing ${fileName(call.path)}…`;
+  if (call.tool === "save_to_github") return "Preparing GitHub save…";
+  if (call.tool === "find_notes") return "Searching notes…";
+  if (call.tool === "read_note") return "Reading note…";
+  if (call.tool === "ask_note") return "Querying note…";
+  if (call.tool === "propose_change") return "Drafting change…";
+  if (call.tool === "list_data") return "Checking Data library…";
+  if (call.tool === "save_data") return "Saving to Data library…";
+  if (call.tool === "delete_data") return "Requesting file deletion…";
+  if (call.tool === "find_datasets") return "Searching datasets…";
+  if (call.tool === "find_papers") return "Searching papers…";
+  if (call.tool === "find_models") return "Searching models…";
+  if (call.tool === "list_models") return "Checking model lab…";
+  if (call.tool === "get_model") return `Downloading ${call.repo}…`;
+  if (call.tool === "try_model") return "Testing model…";
+  if (call.tool === "download_model") return "Preparing download link…";
   if (call.tool === "push_model") return "Pushing to Hugging Face…";
-  if (call.tool === "add_cell") return `Writing a ${languageConfig(call.language).label} cell…`;
-  if (call.tool === "edit_cell") return `Changing cell ${call.cell}…`;
+  if (call.tool === "add_cell") return `Writing ${languageConfig(call.language).label} cell…`;
+  if (call.tool === "edit_cell") return `Editing cell ${call.cell}…`;
   if (call.tool === "delete_cell") return `Deleting cell ${call.cell}…`;
-  if (call.tool === "try_code") return call.where === "server" ? "Trying code on the server…" : "Trying code…";
-  if (call.tool === "write_note" || call.tool === "replace_note") return "Writing in the note…";
-  if (call.tool === "write_cell_note") return `Writing the note ${call.side} cell ${call.cell}’s run…`;
+  if (call.tool === "try_code") return call.where === "server" ? "Testing code on server…" : "Testing code…";
+  if (call.tool === "write_note" || call.tool === "replace_note") return "Updating note…";
+  if (call.tool === "write_cell_note") return `Documenting cell ${call.cell}…`;
   if (call.tool === "run_cell") return `Running cell ${call.cell}…`;
-  return "Working on the phone’s files…"; // made by the Android app, which has its own words (PHONE_TOOLS)
+  return "Working with phone files…"; // made by the Android app, which has its own words (PHONE_TOOLS)
 }
 
 const secs = (ms: number) => (ms >= 1000 ? `${(ms / 1000).toFixed(1)} s` : `${ms} ms`);
@@ -1612,7 +1612,7 @@ export function unfinishedCells(cells: readonly AgentCell[], undo: AgentUndo): s
     if (!r) return [`cell ${i + 1} hasn't been run`];
     // Its last run was of other code: the cell was changed after it (the reported failure).
     if (r.code_hash && r.code_hash !== codeHash(c.content)) return [`cell ${i + 1} was changed after its last run`];
-    if (r.outcome !== "ok") return [`cell ${i + 1}'s last run ${r.outcome === "error" ? "failed" : r.outcome === "timeout" ? "ran out of time" : "was stopped"}`];
+    if (r.outcome !== "ok") return [`cell ${i + 1}'s last run ${r.outcome === "error" ? "failed" : r.outcome === "timeout" ? "timed out" : "was stopped"}`];
     return [];
   });
   return bad.length ? `Not finished: ${bad.join("; ")}. Run and fix ${bad.length === 1 ? "it" : "them"}, or if it can't work here, say so plainly and why.` : null;
@@ -1713,7 +1713,7 @@ export const loopResult = (why: string) =>
 /** What the user reads when it went in circles twice: it stopped, what it tried, and a question. */
 export function stuckMessage(why: string, steps: readonly AgentDone[]): string {
   const tried = [...new Set(steps.flatMap((s) => s.actions.map((a) => a.text)))].slice(-6);
-  return [`I stopped because I was going in circles: ${why}.`, tried.length ? `What I tried: ${tried.join("; ")}.` : "", "What would you like me to do next?"].filter(Boolean).join("\n\n");
+  return [`Stopped: repeated attempts made no progress (${why}).`, tried.length ? `Tried: ${tried.join("; ")}.` : "", "How would you like to proceed?"].filter(Boolean).join("\n\n");
 }
 
 // ------------------------------------------------------------------ other notes
@@ -1766,7 +1766,7 @@ async function halfMade(call: AgentCall, note: AgentNote, undo: AgentUndo, known
     const wrote = call.text.trim();
     if (!wrote || !(await note.read()).body.includes(wrote)) return null;
     if (!undo.note.some((e) => e.wrote === wrote)) undo.note.push({ before: "\u0000", after: "\u0000", wrote });
-    return { result: "Wrote it into the note's text.", action: { text: "Wrote in the note", tone: "plain", detail: { kind: "text", text: clip(wrote) } } };
+    return { result: "Wrote it into the note's text.", action: { text: "Updated note", tone: "plain", detail: { kind: "text", text: clip(wrote) } } };
   }
   if (call.tool === "write_cell_note") {
     const cell = (await note.read()).cells[call.cell - 1];
@@ -1815,7 +1815,7 @@ export type NoteProposal = { noteId: string; title: string; after: string; text:
 
 /** find_notes, read_note, ask_note and propose_change. */
 async function notesCall(call: Extract<AgentCall, { tool: "find_notes" | "read_note" | "ask_note" | "propose_change" }>, reach: Reach | undefined, signal: AbortSignal): Promise<{ result: string; action: AgentAction }> {
-  if (!reach) return { result: "Other notes can't be reached from here; answer from this note.", action: { text: "Other notes aren't available here", tone: "fail" } };
+  if (!reach) return { result: "Other notes can't be reached from here; answer from this note.", action: { text: "Other notes unavailable", tone: "fail" } };
   if (call.tool === "find_notes") {
     const found = (await reach.others.find(call.query.trim(), reach.self)).filter((n) => !reach.path.includes(n.id)).slice(0, NOTES_REACH.find);
     const lines = found.map((n) => {
@@ -1826,30 +1826,30 @@ async function notesCall(call: Extract<AgentCall, { tool: "find_notes" | "read_n
       return bits.join(" · ");
     });
     const about = call.query.trim() ? ` about "${headCut(call.query.trim(), 60)}"` : "";
-    if (!lines.length) return { result: `No other notes${about}.`, action: { text: `Looked for notes${about} · none`, tone: "plain" } };
-    return { result: `Your other notes${about} (use the N references with read_note, ask_note or propose_change):\n${lines.join("\n")}`, action: { text: `Looked for notes${about} · ${lines.length} found`, tone: "plain", detail: { kind: "text", text: lines.join("\n") } } };
+    if (!lines.length) return { result: `No other notes${about}.`, action: { text: `Searched notes${about} · none found`, tone: "plain" } };
+    return { result: `Your other notes${about} (use the N references with read_note, ask_note or propose_change):\n${lines.join("\n")}`, action: { text: `Searched notes${about} · ${lines.length} found`, tone: "plain", detail: { kind: "text", text: lines.join("\n") } } };
   }
   const target = reach.refs.get(call.note);
-  if (!target) return { result: `There is no note ${call.note}: call find_notes first and use a reference it gives.`, action: { text: `No note ${call.note}`, tone: "fail" } };
+  if (!target) return { result: `There is no note ${call.note}: call find_notes first and use a reference it gives.`, action: { text: `Note ${call.note} not found`, tone: "fail" } };
   const name = `"${headCut(target.title.trim() || "Untitled", 80)}"`;
   const saved = await reach.others.open(target.id);
-  if (!saved) return { result: `Note ${call.note} ${name} is gone.`, action: { text: `Note ${name} is gone`, tone: "fail" } };
+  if (!saved) return { result: `Note ${call.note} ${name} is gone.`, action: { text: `Note ${name} no longer exists`, tone: "fail" } };
   if (call.tool === "read_note") {
     const graph = noteGraph(saved.title, saved.body, saved.outcome, saved.cells) || "It is empty.";
     return { result: headCut(`Note ${call.note} ${name}:\n${graph}`, AGENT_LIMITS.maxResultChars), action: { text: `Read note ${name}`, tone: "plain", detail: { kind: "text", text: clip(graph) } } };
   }
   if (call.tool === "propose_change") {
-    if (reach.depth > 0) return { result: "Only the note the user is working in can propose changes; say what should change in your answer instead.", action: { text: `Didn't propose a change to ${name}`, tone: "plain" } };
+    if (reach.depth > 0) return { result: "Only the note the user is working in can propose changes; say what should change in your answer instead.", action: { text: `No change proposed to ${name}`, tone: "plain" } };
     if (call.after.trim() && !saved.body.split("\n").some((l) => l.trim() === call.after.trim()))
-      return { result: `Note ${call.note} has no line "${headCut(call.after.trim(), 80)}": read_note it and copy a line exactly, or leave after empty for the end.`, action: { text: `Couldn't place a change in ${name}`, tone: "fail" } };
+      return { result: `Note ${call.note} has no line "${headCut(call.after.trim(), 80)}": read_note it and copy a line exactly, or leave after empty for the end.`, action: { text: `Change to ${name} not placed`, tone: "fail" } };
     const proposal: NoteProposal = { noteId: target.id, title: target.title.trim() || "Untitled", after: call.after.trim(), text: call.text.trim() };
     return {
       result: `Proposed adding it to note ${call.note} ${name}. Nothing changes there until the user taps Apply; tell them in your answer what you proposed and why.`,
       action: { text: `Proposed a change to ${name}`, tone: "plain", detail: { kind: "proposal", ...proposal } },
     };
   }
-  if (reach.path.includes(target.id)) return { result: `Note ${call.note} ${name} is already part of this question; answer with what you have.`, action: { text: `Didn't ask note ${name} again`, tone: "plain" } };
-  if (reach.budget.left < 2) return { result: "The AI requests for asking other notes are used up for this request: answer with what you have.", action: { text: `Didn't ask note ${name}`, tone: "plain" } };
+  if (reach.path.includes(target.id)) return { result: `Note ${call.note} ${name} is already part of this question; answer with what you have.`, action: { text: `Note ${name} already queried`, tone: "plain" } };
+  if (reach.budget.left < 2) return { result: "The AI requests for asking other notes are used up for this request: answer with what you have.", action: { text: `Note ${name} not queried`, tone: "plain" } };
   // That note's own agent: the same loop and AI, on that note, read only. It may ask one note further
   // (NOTES_REACH.depth), never one already in this chain; every ask draws on the one budget.
   const counted: AskStep = async (body, sig) => {
@@ -1864,14 +1864,14 @@ async function notesCall(call: Extract<AgentCall, { tool: "find_notes" | "read_n
   }).catch((e: unknown) => ({ status: "failed" as const, steps: [] as AgentDone[], message: e instanceof Error ? e.message : "It couldn't answer." }));
   const said = final.status === "done" ? (final.steps.at(-1)?.message ?? "") : "message" in final ? (final.message ?? "") : "";
   const answer = said.trim() || "It couldn't answer.";
-  return { result: headCut(`Note ${call.note} ${name} answers: ${answer}`, AGENT_LIMITS.maxResultChars), action: { text: `Asked note ${name}`, tone: final.status === "done" ? "plain" : "fail", detail: { kind: "text", text: clip(answer) } } };
+  return { result: headCut(`Note ${call.note} ${name} answers: ${answer}`, AGENT_LIMITS.maxResultChars), action: { text: `Queried note ${name}`, tone: final.status === "done" ? "plain" : "fail", detail: { kind: "text", text: clip(answer) } } };
 }
 
 /** What find_papers read, as /api/papers/search gives it: the text for the agent, and one reference per paper for the user. */
 export type PaperFind = { count: number; result: string; lines: string[] };
 
 async function papersCall(query: string, since: number | undefined, note: AgentNote): Promise<{ result: string; action: AgentAction }> {
-  if (!note.papers) return { result: "Paper search can't be reached here. Use web_search.", action: { text: "Paper search not reachable", tone: "fail" } };
+  if (!note.papers) return { result: "Paper search can't be reached here. Use web_search.", action: { text: "Paper search unavailable", tone: "fail" } };
   try {
     const found = await note.papers(query, since);
     return {
@@ -1895,7 +1895,7 @@ export async function makeCall(call: AgentCall, note: AgentNote, undo: AgentUndo
     if (call.tool === "find_models" || call.tool === "list_models" || call.tool === "get_model" || call.tool === "try_model" || call.tool === "download_model" || call.tool === "push_model") return await modelCall(call, note.models);
     if (call.tool === "add_cell" || call.tool === "edit_cell") {
       const smell = fakeSmell(call.code);
-      if (smell) return { result: `Not put in the note: ${smell}. Write code that does the real work, or say plainly what can't be done.`, action: { text: "Rejected code that would fake a result", tone: "fail" } };
+      if (smell) return { result: `Not put in the note: ${smell}. Write code that does the real work, or say plainly what can't be done.`, action: { text: "Rejected code with placeholder results", tone: "fail" } };
     }
     if (call.tool === "add_cell") {
       const lang = isLanguageId(call.language) ? call.language : DEFAULT_LANGUAGE;
@@ -1911,26 +1911,26 @@ export async function makeCall(call: AgentCall, note: AgentNote, undo: AgentUndo
       return { result: `This copy of the app can't make the ${String((call as { tool?: unknown }).tool)} call: it was opened before an update. Do the step another way (with run_cell); the user can reload the page to get it.`, action: { text: "A call this page can't make yet (reload for it)", tone: "fail" } };
     const cells = (await note.read()).cells;
     const cell = cells[call.cell - 1];
-    if (!cell) return { result: `There is no cell ${call.cell}; the note has ${cells.length} code cell${cells.length === 1 ? "" : "s"}.`, action: { text: `No cell ${call.cell}`, tone: "fail" } };
+    if (!cell) return { result: `There is no cell ${call.cell}; the note has ${cells.length} code cell${cells.length === 1 ? "" : "s"}.`, action: { text: `Cell ${call.cell} not found`, tone: "fail" } };
     if (call.tool === "write_cell_note") {
-      if (!note.setCellNote) return { result: "This cell's notes can't be written here.", action: { text: "Cell notes not reachable", tone: "fail" } };
+      if (!note.setCellNote) return { result: "This cell's notes can't be written here.", action: { text: "Cell notes unavailable", tone: "fail" } };
       const now = cellNoteOf(cell, call.side);
       const own = undo.cellNotes?.find((e) => e.id === cell.id && e.side === call.side)?.wrote;
       // Only its own words from this request are replaced; anything else there is kept, with the new text under it.
       const rest = own && now.trimEnd().endsWith(own) ? now.trimEnd().slice(0, -own.length).trimEnd() : now.trimEnd();
       if (!rest.includes(call.text)) await note.setCellNote(cell.id, call.side, rest ? `${rest}\n\n${call.text}` : call.text);
       else if (rest !== now.trimEnd()) await note.setCellNote(cell.id, call.side, rest);
-      else return { result: `Cell ${call.cell}'s ${CELL_NOTE_LABELS[call.side]} already says that.`, action: { text: `Left cell ${call.cell}’s ${CELL_NOTE_LABELS[call.side]} as it is`, tone: "plain", cellId: cell.id } };
+      else return { result: `Cell ${call.cell}'s ${CELL_NOTE_LABELS[call.side]} already says that.`, action: { text: `Cell ${call.cell} · ${CELL_NOTE_LABELS[call.side]} unchanged`, tone: "plain", cellId: cell.id } };
       keepCellNote(undo, cell.id, call.side, call.text);
       return cellNoteWritten(call, cell.id);
     }
     if (call.tool === "edit_cell") {
       if (!undo.added.includes(cell.id) && !undo.changed.some((c) => c.id === cell.id)) undo.changed.push({ id: cell.id, code: cell.content });
       await note.setCode(cell.id, call.code);
-      return { result: `Changed cell ${call.cell}.`, action: { text: `Changed cell ${call.cell}`, tone: "plain", cellId: cell.id, detail: { kind: "diff", before: clip(cell.content), after: clip(call.code) } } };
+      return { result: `Changed cell ${call.cell}.`, action: { text: `Edited cell ${call.cell}`, tone: "plain", cellId: cell.id, detail: { kind: "diff", before: clip(cell.content), after: clip(call.code) } } };
     }
     if (call.tool === "delete_cell") {
-      if (!undo.added.includes(cell.id)) return { result: `Cell ${call.cell} isn't one you added for this request, so it stays; the user can delete it (Remove on the cell).`, action: { text: `Left cell ${call.cell} in place`, tone: "plain", cellId: cell.id } };
+      if (!undo.added.includes(cell.id)) return { result: `Cell ${call.cell} isn't one you added for this request, so it stays; the user can delete it (Remove on the cell).`, action: { text: `Cell ${call.cell} kept`, tone: "plain", cellId: cell.id } };
       await note.remove(cell.id);
       undo.added.splice(undo.added.indexOf(cell.id), 1);
       return { result: `Deleted cell ${call.cell}. The cells after it are numbered one lower now.`, action: { text: `Deleted cell ${call.cell}`, tone: "plain" } };
@@ -1938,7 +1938,7 @@ export async function makeCall(call: AgentCall, note: AgentNote, undo: AgentUndo
     let where = runPlace(cell, call.where);
     // Checked before it runs: code that would fail at once (a syntax error, a name from another cell) isn't run.
     const stop = await guardRun(note, cell.language, cell.content);
-    if (stop) return { result: `Cell ${call.cell} wasn't run: ${stop.text}`, action: { text: `Checked cell ${call.cell} · not run, ${stop.count} problem${stop.count === 1 ? "" : "s"}`, tone: "fail", cellId: cell.id, detail: { kind: "text", text: stop.text } } };
+    if (stop) return { result: `Cell ${call.cell} wasn't run: ${stop.text}`, action: { text: `Cell ${call.cell} check failed · not run, ${stop.count} issue${stop.count === 1 ? "" : "s"}`, tone: "fail", cellId: cell.id, detail: { kind: "text", text: stop.text } } };
     // The agent's own estimate sets a server run's limit: written into the cell, so the user sees it too.
     const limited = where === "server" && call.minutes ? withTimeoutLine(cell.content, call.minutes, cell.language) : null;
     if (limited) {
@@ -1973,7 +1973,7 @@ export async function makeCall(call: AgentCall, note: AgentNote, undo: AgentUndo
     if (!run) return { result, action: { text: `Ran cell ${call.cell} · no result`, tone: "fail", cellId: cell.id, detail } };
     const onServer = run.where === "server" || where === "server" ? " on the server" : "";
     if (run.outcome === "ok") return { result, action: { text: `Ran cell ${call.cell}${onServer} · ${secs(run.ms)}`, tone: "ok", cellId: cell.id, detail } };
-    const why = run.outcome === "error" ? `failed${run.error_line ? `: ${shortLine(run.error_line)}` : ""}` : run.outcome === "timeout" ? "ran out of time" : "stopped";
+    const why = run.outcome === "error" ? `failed${run.error_line ? `: ${shortLine(run.error_line)}` : ""}` : run.outcome === "timeout" ? "timed out" : "stopped";
     return { result, action: { text: `Ran cell ${call.cell} · ${why}`, tone: "fail", cellId: cell.id, detail } };
   } catch (e) {
     const why = e instanceof Error && e.message ? e.message : "it didn't work";
@@ -1994,7 +1994,7 @@ function keepCellNote(undo: AgentUndo, id: string, side: CellNoteSide, wrote: st
 
 const cellNoteWritten = (call: Extract<AgentCall, { tool: "write_cell_note" }>, cellId: string): { result: string; action: AgentAction } => ({
   result: `Wrote cell ${call.cell}'s ${CELL_NOTE_LABELS[call.side]}.`,
-  action: { text: `Wrote cell ${call.cell}’s ${CELL_NOTE_LABELS[call.side]}`, tone: "plain", cellId, detail: { kind: "text", text: clip(call.text) } },
+  action: { text: `Documented cell ${call.cell} · ${CELL_NOTE_LABELS[call.side]}`, tone: "plain", cellId, detail: { kind: "text", text: clip(call.text) } },
 });
 
 /**
@@ -2022,10 +2022,10 @@ async function guardRun(note: AgentNote, language: string, code: string): Promis
 async function tryCode(call: Extract<AgentCall, { tool: "try_code" }>, note: AgentNote, signal: AbortSignal): Promise<{ result: string; action: AgentAction }> {
   const lang = isLanguageId(call.language) ? call.language : DEFAULT_LANGUAGE;
   const label = languageConfig(lang).label;
-  if (!note.scratch) return { result: "try_code can't run here; put the code in a cell and run it.", action: { text: "Couldn’t try code here", tone: "fail" } };
+  if (!note.scratch) return { result: "try_code can't run here; put the code in a cell and run it.", action: { text: "Code testing unavailable", tone: "fail" } };
   const where: RunWhere = lang === "python" || lang === "r" ? (call.where ?? "device") : "server";
   const stop = await guardRun(note, lang, call.code);
-  if (stop) return { result: `That code wasn't run: ${stop.text}`, action: { text: "Checked the code · not run", tone: "fail", detail: { kind: "text", text: stop.text } } };
+  if (stop) return { result: `That code wasn't run: ${stop.text}`, action: { text: "Code check failed · not run", tone: "fail", detail: { kind: "text", text: stop.text } } };
   const run = await note.scratch(lang, call.code, where, signal);
   const on = run.where === "server" ? " on the server" : "";
   const head = { ok: `The ${label} code ran without error${on} in ${secs(run.ms)}.`, error: `The ${label} code failed${on} after ${secs(run.ms)}.`, timeout: `The ${label} code ran out of time${on} after ${secs(run.ms)}: try_code allows 4 minutes; put longer work in a cell.`, stopped: "The code was stopped." }[run.outcome];
@@ -2038,7 +2038,7 @@ async function tryCode(call: Extract<AgentCall, { tool: "try_code" }>, note: Age
   const result = headCut(parts.join("\n"), AGENT_LIMITS.maxResultChars);
   const shown = `${call.code}\n\n${result.split("\n").slice(1).join("\n").trim() || head}`;
   const errorLine = run.stderr.trim().split("\n").filter(Boolean).pop() ?? "";
-  const text = run.outcome === "ok" ? `Tried ${label} code${on} · ${secs(run.ms)}` : `Tried ${label} code${on} · ${run.outcome === "error" ? `failed${errorLine ? `: ${shortLine(errorLine)}` : ""}` : run.outcome === "timeout" ? "ran out of time" : "stopped"}`;
+  const text = run.outcome === "ok" ? `Tested ${label} code${on} · ${secs(run.ms)}` : `Tested ${label} code${on} · ${run.outcome === "error" ? `failed${errorLine ? `: ${shortLine(errorLine)}` : ""}` : run.outcome === "timeout" ? "timed out" : "stopped"}`;
   return { result, action: { text, tone: run.outcome === "ok" ? "ok" : "fail", detail: { kind: "output", text: clip(shown) } } };
 }
 
@@ -2050,14 +2050,14 @@ async function noteCall(call: Extract<AgentCall, { tool: "write_note" | "replace
     await note.setBody(placed.body);
     undo.note.push({ before, after: placed.body, wrote: call.text.trim() });
     const where = placed.under ? `under “${headCut(placed.under.replace(/[*_#>`]/g, "").trim(), 60)}”` : "at the end";
-    return { result: `Wrote it into the note's text ${where}.`, action: { text: `Wrote in the note ${where}`, tone: "plain", detail: { kind: "text", text: clip(call.text.trim()) } } };
+    return { result: `Wrote it into the note's text ${where}.`, action: { text: `Updated note ${where}`, tone: "plain", detail: { kind: "text", text: clip(call.text.trim()) } } };
   }
   const count = before.split(call.find).length - 1;
-  if (count !== 1) return { result: count === 0 ? "That text isn't in the note's text; copy it exactly as the note has it." : `That text is in the note's text ${count} times; give a longer piece that appears once.`, action: { text: "Couldn’t find that text in the note", tone: "fail" } };
+  if (count !== 1) return { result: count === 0 ? "That text isn't in the note's text; copy it exactly as the note has it." : `That text is in the note's text ${count} times; give a longer piece that appears once.`, action: { text: "Text not found in note", tone: "fail" } };
   const after = before.replace(call.find, () => call.replace);
   await note.setBody(after);
   undo.note.push({ before, after, wrote: call.replace, replaced: call.find });
-  return { result: call.replace ? "Changed that part of the note's text." : "Removed that part of the note's text.", action: { text: call.replace ? "Changed the note’s text" : "Removed text from the note", tone: "plain", detail: { kind: "diff", before: clip(call.find), after: clip(call.replace) } } };
+  return { result: call.replace ? "Changed that part of the note's text." : "Removed that part of the note's text.", action: { text: call.replace ? "Edited note text" : "Removed note text", tone: "plain", detail: { kind: "diff", before: clip(call.find), after: clip(call.replace) } } };
 }
 
 /**

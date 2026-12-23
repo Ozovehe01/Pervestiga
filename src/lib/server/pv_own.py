@@ -37,7 +37,7 @@ def main():
     packages = job.get("packages") or []
     problem = install(packages) if packages else ""
     if problem:
-        said = f"[Pervestiga] The packages this code uses didn't install, so it wasn't run ({', '.join(packages)}):\n{problem}\n"
+        said = f"[Pervestiga] Package installation failed ({', '.join(packages)}). The code was not run.\n{problem}\n"
         sent = pv_job.send(job["callback"], {"token": job["token"], "exitCode": 1, "stdout": "", "stderr": said, "ms": int((time.monotonic() - started) * 1000)})
         sys.exit(0 if sent else 1)
     pv_job.main()

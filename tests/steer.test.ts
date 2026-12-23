@@ -83,7 +83,7 @@ describe("a message written while it works", () => {
     const final = await w.run();
     expect(final.status).toBe("done");
     expect(JSON.stringify(w.asked[1])).toContain(CUT_SHORT);
-    expect(final.steps[0]!.actions[0]).toMatchObject({ tone: "plain", text: expect.stringMatching(/ended early$/) });
+    expect(final.steps[0]!.actions[0]).toMatchObject({ tone: "plain", text: expect.stringMatching(/interrupted$/) });
     expect(cut).toBeNull();
   });
   it("a change to the note isn't offered to be cut: Undo must know of it", async () => {

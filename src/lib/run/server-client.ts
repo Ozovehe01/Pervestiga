@@ -31,7 +31,7 @@ export type AgentRun = { gpuOk: boolean };
 export function runOnServer(language: string, code: string, onOutput: (stream: Stream, text: string) => void, onStatus: (s: string) => void, agent?: AgentRun): RunHandle {
   const abort = new AbortController();
   const started = Date.now();
-  onStatus("Running on server…");
+  onStatus("Running…");
   const done = post<ServerRunResponse>("/api/run", { language, code, ...(agent ? { agent } : {}) }, abort.signal).then(
     (r) => {
       const { chunks, result } = toRunResult(r);
@@ -52,7 +52,7 @@ export function runOnServer(language: string, code: string, onOutput: (stream: S
  *   "Saving results…"                              the code is done; figures and output are coming back
  */
 export function runStatusText(run: Pick<BackgroundRun, "startedAt" | "live">, now: number, liveAt: number | null, reconnecting = false): string {
-  if (reconnecting) return `Reconnecting… · ${elapsedText(now - Date.parse(run.startedAt))}`;
+  if (reconnecting) return `Reconnecting · ${elapsedText(now - Date.parse(run.startedAt))}`;
   const live = run.live;
   if (!live || liveAt === null) return `Starting server · ${elapsedText(now - Date.parse(run.startedAt))}`;
   if (live.phase === "saving") return "Saving results…";
@@ -92,7 +92,7 @@ export function followBackgroundRun(first: BackgroundRun, onOutput: (stream: Str
       if (abort.signal.aborted) break;
       try {
         const res = await fetch(`/api/runs/${run.id}`, { signal: abort.signal, cache: "no-store" });
-        if (res.status === 404) return { outcome: "error", error: { text: "This server run is no longer available.", line: null }, ms: elapsed };
+        if (res.status === 404) return { outcome: "error", error: { text: "This server run is no longer available. Run it again.", line: null }, ms: elapsed };
         if (!res.ok) throw new Error(`status ${res.status}`);
         const next = (await res.json()) as BackgroundRun;
         // A check that couldn't read the sandbox keeps the last known progress (no flicker back to "Starting").
@@ -142,7 +142,7 @@ export function startBackgroundRun(language: string, code: string, cellId: strin
   let inner: RunHandle | null = null;
   let stopped = false;
   let detached = false;
-  onStatus("Preparing server…");
+  onStatus("Starting server…");
   const start = (): Promise<BackgroundRun | null> =>
     post<BackgroundRun>("/api/runs", { language, code, ...(cellId ? { cellId } : {}), ...(agent ? { agent } : {}), ...(spending?.agreed ? { spendOk: spending.agreed } : {}) }).catch(async (e: Error & { offer?: string; amount?: number }) => {
       // It would cost the user money: only on their yes, to exactly what was asked.
@@ -150,7 +150,7 @@ export function startBackgroundRun(language: string, code: string, cellId: strin
       if (stopped || !(await spending.ask(e.message))) return null;
       if (stopped) return null;
       spending.agreed = e.amount;
-      onStatus("Preparing server…");
+      onStatus("Starting server…");
       return start();
     });
   const done = start().then(

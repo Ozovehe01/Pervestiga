@@ -8,15 +8,15 @@ export const ERROR_KINDS = ["offline", "timeout", "rate_limited", "session", "pe
 export type ErrorKind = (typeof ERROR_KINDS)[number];
 
 export const ERROR_TEXT: Record<ErrorKind, string> = {
-  offline: "You seem to be offline. Check your connection and try again.",
-  timeout: "This is taking too long. Try again in a moment.",
-  rate_limited: "Too many requests right now. Try again in {wait}.",
+  offline: "No connection. Check your network and try again.",
+  timeout: "The request timed out. Try again in a moment.",
+  rate_limited: "Rate limit reached. Try again in {wait}.",
   session: "Your session has ended. Sign in again to continue.",
   permission: "You don’t have access to this.",
   too_large: "That’s too large. Try something smaller.",
   conflict: "That’s already taken. Try a different one.",
   not_found: "This couldn’t be found. It may have been deleted.",
-  server: "Something went wrong on our side. Try again in a moment.",
+  server: "Server error. Try again in a moment.",
   unknown: "Something went wrong. Try again.",
 };
 

@@ -69,7 +69,7 @@ describe("chooseCompute", () => {
 describe("computeNote", () => {
   const choice = { gpu: "T4" as const, reasons: ["convolutional layers", "an image dataset"] };
   it("says where it ran and how to change it; CPU choices say nothing", () => {
-    expect(computeNote(choice)).toBe("[Pervestiga] Ran on a T4 GPU (chosen automatically: convolutional layers, an image dataset). Add # gpu: none to use the CPU.\n");
+    expect(computeNote(choice)).toBe("[Pervestiga] Ran on a T4 GPU, selected for convolutional layers, an image dataset. To use the CPU, add # gpu: none.\n");
     expect(computeNote({ gpu: null, reasons: ["x"] })).toBe("");
   });
 });

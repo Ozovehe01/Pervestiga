@@ -61,7 +61,7 @@ describe("find_notes and read_note", () => {
     const { result, action } = await makeCall({ tool: "find_notes", query: "" }, plainNote(o), undo(), undefined, reach);
     expect(result).toContain('N1 · "Annealing at 600 C" · Successful · edited 2026-11-18 · linked from this note');
     expect(result).toContain('N2 · "Old attempt" · Failed · edited 2026-11-10');
-    expect(action.text).toBe("Looked for notes · 2 found");
+    expect(action.text).toBe("Searched notes · 2 found");
     // Found again: the same references.
     await makeCall({ tool: "find_notes", query: "attempt" }, plainNote(o), undo(), undefined, reach);
     expect([...reach.refs.keys()]).toEqual(["N1", "N2"]);
@@ -104,7 +104,7 @@ describe("ask_note: that note's own agent answers", () => {
     expect(JSON.stringify(bodies[1]!.steps)).toContain(READ_ONLY_NOTE.slice(0, 40));
     expect(NOTES[ID(1)]!.cells[0]!.content).toContain("Potts");
     expect(result).toBe('Note N1 "Annealing at 600 C" answers: Mean grain size reached 9.3 nm (cell 1); the note is marked Successful.');
-    expect(action.text).toBe('Asked note "Annealing at 600 C"');
+    expect(action.text).toBe('Queried note "Annealing at 600 C"');
   });
   it("every ask draws on one budget of AI requests for the request; when it's spent, it says so", async () => {
     const o = others();
@@ -177,8 +177,8 @@ describe("in the whole loop", () => {
     const states: string[] = [];
     const final = await runAgent("how does this compare with the annealing note?", plainNote(o), ask, (s) => void (s.status === "working" && states.push(s.doing)), undo(), new AbortController().signal);
     expect(final.status).toBe("done");
-    expect(final.steps.flatMap((s) => s.actions.map((a) => a.text))).toEqual(["Looked for notes · 2 found", 'Read note "Annealing at 600 C"']);
-    expect(states).toContain("Looking through your notes…");
+    expect(final.steps.flatMap((s) => s.actions.map((a) => a.text))).toEqual(["Searched notes · 2 found", 'Read note "Annealing at 600 C"']);
+    expect(states).toContain("Searching notes…");
   });
 });
 

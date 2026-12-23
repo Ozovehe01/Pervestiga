@@ -44,7 +44,7 @@ export function runCode(language: BrowserLanguage, code: string, events: RunEven
   const kill = (outcome: "timeout" | "stopped" | "setup-timeout") => {
     w.terminate();
     pythonWorker = null;
-    for (const fail of [...pendingRenders]) fail(new FriendlyError("Python was stopped while making the file. Try the download again."));
+    for (const fail of [...pendingRenders]) fail(new FriendlyError("Export interrupted. Try the download again."));
     if (outcome === "setup-timeout") end({ outcome: "error", error: { text: SETUP_TIMEOUT_TEXT, line: null }, ms: 0 });
     else end({ outcome, error: null, ms: elapsed(), ...(outcome === "timeout" && timeoutMs !== null ? { limitMs: timeoutMs } : {}) });
   };
@@ -64,7 +64,7 @@ export function runCode(language: BrowserLanguage, code: string, events: RunEven
       case "capturing":
         // The code is done; drawing its figures and GIFs isn't part of its time limit.
         clearTimeout(timer);
-        events.onStatus("Drawing figures…");
+        events.onStatus("Rendering figures…");
         break;
       case "out":
         events.onOutput(data.stream, data.text);

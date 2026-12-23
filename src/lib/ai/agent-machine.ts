@@ -216,7 +216,7 @@ function told(job: string, command: string, about: string, last: ShellOutput, ou
   const others = last.running.filter((j) => j !== job);
   const result = `${how}\nFolder: ${last.cwd}${files}${others.length ? `\nAlso running: job ${others.join(", ")}` : ""}\n${output ? `Output:\n${middleCut(output, RESULT_CHARS - 1_500)}` : "It printed nothing."}`;
   const name = about || oneLine(command);
-  const end = !d ? "running" : ok ? time(d.seconds) : d.why === "stopped" ? "stopped" : d.why === "limit" ? "ran out of time" : `failed${lastLine(output)}`;
+  const end = !d ? "running" : ok ? time(d.seconds) : d.why === "stopped" ? "stopped" : d.why === "limit" ? "timed out" : `failed${lastLine(output)}`;
   const changed = fresh.length ? ` · ${fresh.length} file${fresh.length === 1 ? "" : "s"} changed` : "";
   return { result: headCut(result, RESULT_CHARS), action: { text: headCut(`${name} · ${end}${changed}`, 300), tone: !d ? "plain" : ok ? "ok" : "fail", detail: { kind: "terminal", command: headCut(command, SHOWN_CHARS), output: middleCut(output, SHOWN_CHARS), exit: d ? d.exit : null, cwd: headCut(last.cwd, 1_000) } } };
 }
@@ -230,7 +230,7 @@ export function askToSave(call: Extract<MachineCall, { tool: "save_to_github" }>
   const repo = repoName(call.repo) ?? repoSlug(call.repo);
   return {
     result: `Asked the user to save ${call.folder || "the note's folder"} to GitHub as ${repo}. Nothing is sent until they tap Save to GitHub: finish now, and don't say it was saved.`,
-    action: { text: `Asked to save to GitHub as ${repo}`, tone: "plain", detail: { kind: "github", folder: call.folder, repo, message: call.message || "Saved from Pervestiga", ...(call.where ? { where: call.where } : {}) } },
+    action: { text: `Ready to save to GitHub · ${repo}`, tone: "plain", detail: { kind: "github", folder: call.folder, repo, message: call.message || "Saved from Pervestiga", ...(call.where ? { where: call.where } : {}) } },
   };
 }
 
@@ -285,11 +285,11 @@ export async function machineCall(call: MachineCall, m: Machine, undo: AgentUndo
   if (call.tool === "write_file") {
     const w = await m.ask({ op: "write", path: call.path, text: call.text }, signal);
     noteFile(undo, w.path);
-    return { result: `${w.made ? "Created" : "Replaced"} ${w.path} (${w.lines} lines).`, action: { text: `${w.made ? "Created" : "Rewrote"} ${fileName(w.path)} · ${w.lines} line${w.lines === 1 ? "" : "s"}`, tone: "plain", detail: { kind: "diff", before: headCut(w.before, SHOWN_CHARS), after: headCut(w.after, SHOWN_CHARS) } } };
+    return { result: `${w.made ? "Created" : "Replaced"} ${w.path} (${w.lines} lines).`, action: { text: `${w.made ? "Created" : "Replaced"} ${fileName(w.path)} · ${w.lines} line${w.lines === 1 ? "" : "s"}`, tone: "plain", detail: { kind: "diff", before: headCut(w.before, SHOWN_CHARS), after: headCut(w.after, SHOWN_CHARS) } } };
   }
   const e = await m.ask({ op: "edit", path: call.path, find: call.find, replace: call.replace, ...(call.all ? { all: true } : {}) }, signal);
   noteFile(undo, e.path);
-  return { result: `Changed ${e.path} at line ${e.line}${e.count > 1 ? `, and in ${e.count - 1} more place${e.count === 2 ? "" : "s"}` : ""}.`, action: { text: `Changed ${fileName(e.path)} · line ${e.line}`, tone: "plain", detail: { kind: "diff", before: headCut(e.before, SHOWN_CHARS), after: headCut(e.after, SHOWN_CHARS) } } };
+  return { result: `Changed ${e.path} at line ${e.line}${e.count > 1 ? `, and in ${e.count - 1} more place${e.count === 2 ? "" : "s"}` : ""}.`, action: { text: `Edited ${fileName(e.path)} · line ${e.line}`, tone: "plain", detail: { kind: "diff", before: headCut(e.before, SHOWN_CHARS), after: headCut(e.after, SHOWN_CHARS) } } };
 }
 
 /** A file the agent wrote itself, for Undo: named from the workspace's folder, as the machine lists changes. */

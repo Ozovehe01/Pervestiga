@@ -49,7 +49,7 @@ describe("try_code", () => {
     expect(tried.map((t) => t.where)).toEqual(["device", "server"]);
     expect(ran).toEqual([]);
     expect(a.result).toMatch(/ran without error in 300 ms[\s\S]*Index\(\['a', 'b'\]\)/);
-    expect(a.action).toMatchObject({ text: "Tried Python code · 300 ms", tone: "ok" });
+    expect(a.action).toMatchObject({ text: "Tested Python code · 300 ms", tone: "ok" });
   });
 
   it("reads back a failure, with the API-drift hint when it fits", async () => {
@@ -57,7 +57,7 @@ describe("try_code", () => {
     const a = await makeCall({ tool: "try_code", language: "python", code: "m.fit(X, verbose=1)", where: "server" }, n, undo());
     expect(a.result).toMatch(/failed on the server after 2\.0 s[\s\S]*unexpected keyword[\s\S]*library API that changed/);
     expect(a.action.tone).toBe("fail");
-    expect(a.action.text).toMatch(/^Tried Python code on the server · failed: TypeError/);
+    expect(a.action.text).toMatch(/^Tested Python code on the server · failed: TypeError/);
   });
 });
 
@@ -68,7 +68,7 @@ describe("the check before a Python run", () => {
     const first = await makeCall({ tool: "run_cell", cell: 1 }, n, undo());
     expect(ran).toEqual([]);
     expect(first.result).toMatch(/wasn't run: it would fail at once \(line 1: Undefined name `df`\)\. Each cell is its own program/);
-    expect(first.action).toMatchObject({ text: "Checked cell 1 · not run, 1 problem", tone: "fail" });
+    expect(first.action).toMatchObject({ text: "Cell 1 check failed · not run, 1 issue", tone: "fail" });
     await makeCall({ tool: "run_cell", cell: 1 }, n, undo());
     expect(ran).toEqual(["c1"]);
   });

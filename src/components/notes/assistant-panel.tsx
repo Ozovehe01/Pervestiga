@@ -408,7 +408,7 @@ export function AssistantPanel({ noteId, memoryHref = null, open, onClose, lates
     const { checkpoint } = kept;
     // What it had yet to read when the page was left, then what was written here since.
     if (kept.waiting?.length) setWaiting([...kept.waiting, ...waitingNow.current]);
-    const run: Run = { id: nextId.current++, request: kept.request, said: checkpoint.said, voice: kept.voice, at: kept.at, state: { status: "working", steps: checkpoint.shown, doing: "Picking up where it left off…", step: checkpoint.sent.length + 1, ...(checkpoint.plan ? { plan: checkpoint.plan } : {}) }, undo: kept.undo };
+    const run: Run = { id: nextId.current++, request: kept.request, said: checkpoint.said, voice: kept.voice, at: kept.at, state: { status: "working", steps: checkpoint.shown, doing: "Resuming…", step: checkpoint.sent.length + 1, ...(checkpoint.plan ? { plan: checkpoint.plan } : {}) }, undo: kept.undo };
     setRuns((rs) => [...others(rs), run]);
     if (!stopped) return void drive(run, kept.history, new Set(kept.mine), checkpoint, holder);
     // Stop was tapped and the server never got to it: ended here.
@@ -420,7 +420,7 @@ export function AssistantPanel({ noteId, memoryHref = null, open, onClose, lates
     const asked = await readJobState(noteId).catch(() => null);
     if (!asked || !mounted.current) return;
     const id = nextId.current++;
-    const starting: AgentState = { status: "working", steps: asked.checkpoint.shown, doing: "Picking up where it left off…", step: asked.checkpoint.sent.length + 1 };
+    const starting: AgentState = { status: "working", steps: asked.checkpoint.shown, doing: "Resuming…", step: asked.checkpoint.sent.length + 1 };
     setRuns((rs) => [...others(rs), { id, request: asked.request, said: asked.checkpoint.said, voice: asked.voice, at: asked.at, state: first.shown?.status === "working" ? first.shown : starting, undo: asked.undo, away: true }]);
     let made = "";
     const next = (ms: number) => (watching.current = setTimeout(() => void check(), ms));

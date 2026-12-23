@@ -47,7 +47,7 @@ export async function GET(request: Request, { params }: { params: Promise<{ id: 
     return NextResponse.json(toRunState((data as Row | null) ?? { ...row, status: "failed", error: ended }));
   }
   if (row.status === "running" && overdue(row.started_at, row.limit_sec) && !(row.sandbox_id && (await isRunning(row.sandbox_id, own)))) {
-    const failed = { status: "failed" as const, error: "The server run ended without sending its result.", finished_at: new Date().toISOString() };
+    const failed = { status: "failed" as const, error: "The server run ended without a result. Run it again.", finished_at: new Date().toISOString() };
     await from("server_runs").update(failed).eq("id", row.id).eq("status", "running");
     return NextResponse.json(toRunState({ ...row, ...failed }));
   }

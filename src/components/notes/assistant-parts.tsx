@@ -531,15 +531,15 @@ export function Composer({ field, value, listening, onChange, onSend, working, o
   );
 }
 
-/** "Worked 41 s · ran 2 cells · wrote in the note". */
+/** "Worked 41 s · ran 2 cells · updated the note". */
 export function workedLine(secs: number, actions: readonly AgentAction[]): string {
   const ran = actions.filter((a) => a.text.startsWith("Ran cell")).length;
   const failed = actions.filter((a) => a.tone === "fail").length;
-  const wrote = actions.some((a) => a.text.startsWith("Wrote in the note") || a.text.includes("note’s text") || a.text.startsWith("Removed text"));
+  const wrote = actions.some((a) => /^(Updated note|Edited note text|Removed note text|Wrote in the note)|note’s text|^Removed text/.test(a.text));
   const parts = [`Worked ${duration(secs)}`];
   if (ran) parts.push(`ran ${ran} cell${ran === 1 ? "" : "s"}`);
-  if (wrote) parts.push("wrote in the note");
-  if (failed) parts.push(`${failed} failed on the way`);
+  if (wrote) parts.push("updated the note");
+  if (failed) parts.push(`${failed} failed`);
   return parts.join(" · ");
 }
 

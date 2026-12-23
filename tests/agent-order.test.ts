@@ -38,9 +38,9 @@ describe("the order of a request", () => {
   });
   it("what it did between its words reads as one line, with what failed", () => {
     const ran = (tone: AgentAction["tone"]): AgentAction => ({ text: "Look at the data · 2 s", tone, detail: { kind: "terminal", command: "ls", output: "", exit: tone === "fail" ? 1 : 0 } });
-    expect(didLine([ran("ok"), ran("fail"), did("Changed fit.py · line 3"), did("Changed cell 2"), did("Read note Plan")])).toBe("Ran 2 commands · changed 1 file · 2 other steps · 1 failed");
+    expect(didLine([ran("ok"), ran("fail"), did("Changed fit.py · line 3"), did("Edited cell 2"), did("Read note Plan")])).toBe("Ran 2 commands · changed 1 file · 2 other steps · 1 failed");
     expect(didLine([did("Ran cell 1 · 2 s"), did("Ran cell 2 · 1 s"), did("Read data.csv")])).toBe("Ran 2 cells · read 1 file");
-    expect(didLine([did("Looked in Data · 2 files"), did("Added cell 1 · Python")])).toBe("2 steps");
+    expect(didLine([did("Checked Data library · 2 files"), did("Added cell 1 · Python")])).toBe("2 steps");
   });
   it("a turn kept before this reads as it did: its words, then what it did", () => {
     expect(read(["x", "y"], [did("1"), did("2")])).toEqual(["x", "y", "12"]);

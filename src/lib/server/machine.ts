@@ -112,7 +112,7 @@ async function theGpu(userId: string, note: string, want: Elsewhere, agent: { gp
       // Its hours are taken already; the Assistant still needs the user's yes to use it.
       if (!agent || agent.gpuOk) return now;
     } else if (!is.free) {
-      throw new MachineSaid(`Your ${String(is.gpu)} GPU is busy, with ${spent(left)} left, and one runs at a time. Wait for it to finish, or end it with: gpu off`);
+      throw new MachineSaid(`Your ${String(is.gpu)} GPU is in use (${spent(left)} left). Wait for it to finish, or end it with: gpu off`);
     }
   }
   const card = want.card ?? "T4";
@@ -180,7 +180,7 @@ export async function askMachine(userId: string, { note, fresh, ...request }: z.
     on = name;
     ask = { ...request, job };
     m = await find(machineName(userId, on));
-    if (!m) throw new MachineSaid(on === "gpu" ? "The GPU machine has ended. What it saved in the note's folder is kept." : `The machine ${on} has ended. What it saved in the note's folder is kept.`);
+    if (!m) throw new MachineSaid(on === "gpu" ? "GPU machine ended. Files in the note's folder are kept." : `Machine ${on} ended. Files in the note's folder are kept.`);
   }
   if (request.op === "run") {
     const { gpuOk, ...run } = request;
@@ -192,7 +192,7 @@ export async function askMachine(userId: string, { note, fresh, ...request }: z.
       if (other.command === "off") {
         const there = await find(machineName(userId, on));
         there?.end();
-        throw new MachineSaid(there ? (on === "gpu" ? "The GPU machine is off." : `The machine ${on} is off.`) : on === "gpu" ? "No GPU machine is running." : `There is no machine ${on} running.`);
+        throw new MachineSaid(there ? (on === "gpu" ? "GPU machine stopped." : `Machine ${on} stopped.`) : on === "gpu" ? "No GPU machine is running." : `No machine named ${on} is running.`);
       }
       // An app that doesn't say so yet: only the user's own terminal has a screen.
       const agent = gpuOk === undefined && run.tty ? null : { gpuOk: !!gpuOk };
