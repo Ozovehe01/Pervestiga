@@ -105,6 +105,26 @@ describe("the note's terminal", () => {
     expect(a.screen.columns).toBe(40);
     vi.useRealTimers();
   });
+  it("a whole-screen program comes back as it was, and draws again once", async () => {
+    vi.useFakeTimers();
+    const asked: string[] = [];
+    const machine = {
+      ask: async (a: { op: string; text?: string }) => {
+        if (a.op === "jobs") return { jobs: [{ job: "5", command: "codex", text: "\u001b[?1049hhalf", cut: true, done: null, columns: 57, lines: 20, size: 90_000 }], cwd: "/lab/work/n" };
+        if (a.op === "poll") return new Promise(() => {});
+        return void asked.push(a.text!);
+      },
+    } as unknown as Machine;
+    const all = new Terminals(machine);
+    await all.look();
+    expect([all.on.live?.screen.whole, asked]).toEqual([true, []]);
+    all.resize(48, 30);
+    await vi.advanceTimersByTimeAsync(700);
+    all.resize(48, 30);
+    await vi.advanceTimersByTimeAsync(700);
+    expect([asked, all.on.live?.screen.columns]).toEqual([["\u001b[8;29;48t", "\u001b[8;30;48t"], 48]);
+    vi.useRealTimers();
+  });
   it("one that hasn't started can be taken back", async () => {
     const f = fake();
     const t = new Terminal(f.machine);

@@ -200,6 +200,19 @@ class Machine(unittest.TestCase):
         self.assertEqual([(x["job"], x["text"][-4:], x["cut"], x["done"] and x["done"]["exit"]) for x in j["jobs"]], [("1", "hi\n", False, 4), ("2", "éééé", True, None)])
         self.ask("stop", job=r["job"])
 
+    def test_one_that_never_pauses_is_seen_as_it_goes(self):
+        r = self.sh("while :; do printf .; sleep 0.01; done", wait=1, tty={"columns": 61, "lines": 17})
+        began = time.time()
+        self.assertTrue(self.ask("poll", job=r["job"], at=r["at"], wait=8)["text"])
+        self.assertLess(time.time() - began, 3)
+        self.ask("stop", job=r["job"])
+
+    def test_a_whole_screen_program_is_known_as_one_later(self):
+        r = self.sh("printf '\\033[?1049h\\033[?2004h\\033[?25l\\033[?25h'; for i in $(seq 3000); do printf '\\033[Hé%s' $i; done; sleep 30", wait=2, tty={"columns": 61, "lines": 17})
+        j = self.ask("jobs")["jobs"][-1]
+        self.assertEqual((j["cut"], j["text"][:19], j["text"][-5:]), (True, "\x1b[?1049h\x1b[?2004h\x1b[H", "é3000"))
+        self.ask("stop", job=r["job"])
+
     def test_a_long_job_is_read_as_it_grows(self):
         r = self.sh("echo one; sleep 3; echo two", wait=10)
         self.assertEqual((r["text"], r["done"], r["running"]), ("one\n", None, [r["job"]]))

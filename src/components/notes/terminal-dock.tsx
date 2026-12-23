@@ -4,7 +4,7 @@
 import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { commandShown } from "@/lib/ai/github";
 import { machineHere } from "@/lib/machine-client";
-import type { ScreenLine, TextStyle } from "@/lib/run/screen";
+import { cells, type ScreenLine, type TextStyle } from "@/lib/run/screen";
 import { asksSecret, going, isHandBack, keyBytes, placeName, signInOf, tabName, Terminals, unfinished, type Block, type Terminal } from "@/lib/run/terminal";
 import { cn } from "@/lib/ui/format";
 import { useKeyboardInset } from "@/lib/ui/use-keyboard-inset";
@@ -304,15 +304,23 @@ function Lines({ lines, whole }: { lines: ScreenLine[]; whole?: boolean }) {
         <div key={i} className="min-h-[1.5em]">
           {l.map((r, k) => (
             r.style.link ? (
-              <a key={k} href={r.style.link} target="_blank" rel="noreferrer noopener" style={dress(r.style)} className="underline underline-offset-2">{r.text}</a>
+              <a key={k} href={r.style.link} target="_blank" rel="noreferrer noopener" style={dress(r.style)} className="underline underline-offset-2">{whole ? <Cells text={r.text} /> : r.text}</a>
             ) : (
-              <span key={k} style={dress(r.style)}>{r.text}</span>
+              <span key={k} style={dress(r.style)}>{whole ? <Cells text={r.text} /> : r.text}</span>
             )
           ))}
         </div>
       ))}
     </pre>
   );
+}
+
+/** Signs the terminal's own font may not have, each with what joins to it. */
+const OTHERS = /([^\u0000-\u024f\u2010\u2013\u2014\u2018-\u201a\u201c-\u201e\u2020-\u2022\u2026\u2030\u2032\u2033\u2039\u203a\u2190-\u2193\u2500-\u259f][\u0300-\u036f\u200d\ufe00-\ufe0f]*)/u;
+/** A program lays its screen out in cells: a sign from another font keeps to its own, so nothing after it moves. */
+function Cells({ text }: { text: string }) {
+  if (!OTHERS.test(text)) return text;
+  return text.split(OTHERS).map((s, i) => (i % 2 ? <span key={i} className="inline-block h-[1.5em] overflow-visible text-center align-top" style={{ width: `${cells(s.codePointAt(0)!)}ch` }}>{s}</span> : s));
 }
 
 /** A terminal colour: the sixteen are the app's own (globals.css), the rest as every terminal has them. */

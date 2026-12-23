@@ -30,6 +30,7 @@ import fcntl
 import hashlib
 import io
 import json
+import mmap
 import os
 import pty
 import re
@@ -460,7 +461,7 @@ def poll(job, at=0, wait=20, mark=None, **_):
     until = time.time() + min(max(float(wait or 0), 0), 50)
     at = max(int(at or 0), 0)
     began = grew = time.time()
-    had, typed_to = -1, os.path.exists(os.path.join(d, "keys"))
+    had, typed_to, new = -1, os.path.exists(os.path.join(d, "keys")), None
     while True:
         alive()
         end = text_of(os.path.join(d, "end"))
@@ -468,9 +469,11 @@ def poll(job, at=0, wait=20, mark=None, **_):
         now = time.time()
         if size != had:
             had, grew = size, now
+        if size > at and new is None:
+            new = now
         # A quick command answers whole; a long one as soon as it has said something new, and paused.
-        # In a terminal someone is watching: at once.
-        news = size > at and (now - grew > 0.03 if typed_to else now - began > 1.5 and (now - grew > 0.15 or now - began > 3))
+        # In a terminal someone is watching: at once, and one that never pauses (an animation) isn't waited for.
+        news = size > at and (now - grew > 0.03 or now - new > 0.12 if typed_to else now - began > 1.5 and (now - grew > 0.15 or now - began > 3))
         if end or size - at >= CHUNK or now >= until or news:
             break
         time.sleep(0.02 if typed_to else 0.05)
@@ -545,6 +548,23 @@ def stop(job, **_):
     return poll(job, max(0, os.path.getsize(os.path.join(d, "out")) - CHUNK), 0)
 
 
+MODES = re.compile(rb"\x1b(?:\[\?([\d;]+)([hl])|c)")
+SCREENS = (b"1049", b"1047", b"47")
+
+
+def modes(path, end):
+    """What a program had told its terminal in the first `end` bytes that still holds, told again: that it has the whole screen, whether the cursor shows, how keys and pastes come."""
+    on = {}
+    with open(path, "rb") as f, mmap.mmap(f.fileno(), 0, access=mmap.ACCESS_READ) as m:
+        for x in MODES.finditer(m, 0, end):
+            if x[1] is None:
+                on.clear()
+            for n in (x[1] or b"").split(b";"):
+                if n in (*SCREENS, b"1", b"25", b"2004"):
+                    on[b"1049" if n in SCREENS else n] = x[2]
+    return "".join(f"\x1b[?{n.decode()}{on[n].decode()}" for n in (b"1049", b"1", b"25", b"2004") if on.get(n) == (b"l" if n == b"25" else b"h"))
+
+
 def jobs(**_):
     """The terminal as it stands: the last commands, whoever gave them, each with the end of its output."""
     have = sorted((int(j) for j in (os.listdir(JOBS) if os.path.isdir(JOBS) else []) if j.isdigit() and not os.path.exists(os.path.join(JOBS, j, "gone"))))[-SHOWN_JOBS:]
@@ -557,6 +577,11 @@ def jobs(**_):
                 size = f.seek(0, 2)
                 f.seek(max(0, size - TAIL))
                 raw = f.read().decode("utf-8", "replace").lstrip("\ufffd")
+            if size > TAIL and not end and os.path.exists(os.path.join(d, "keys")):
+                # From where a code or a line begins, never within one.
+                begin = re.search(r"\x1b|\n", raw)
+                raw = raw[begin.start():] if begin else raw
+                raw = modes(os.path.join(d, "out"), size - len(raw.encode())) + raw
         except OSError:
             continue
         out.append({"job": str(j), "command": text_of(os.path.join(d, "command"))[:4000], "text": raw, "cut": size > TAIL, "done": json.loads(end) if end else None, "size": size, "tab": tab_of(d), "began": os.path.getmtime(os.path.join(d, "command")), **columns(d)})

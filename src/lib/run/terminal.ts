@@ -22,6 +22,8 @@ export interface Block {
   problem?: string;
   /** The sign-in page whose return was passed on to it, so it isn't asked for again. */
   signedIn?: string;
+  /** Only the end of what it drew is here: it is asked to draw its screen again. */
+  stale?: boolean;
 }
 
 /** Whether a block is still going (or about to). */
@@ -79,6 +81,8 @@ export class Terminal {
       b.screen.replies = "";
       this.blocks.splice(after++, 0, b);
       if (going(b)) {
+        b.stale = j.cut && b.screen.whole;
+        void this.fit(b);
         if (b.open && !this.live) this.live = b;
         void this.follow(b);
       }
@@ -120,6 +124,7 @@ export class Terminal {
     }
     this.changed();
     if (!going(b)) return;
+    void this.fit(b); // it may have changed while this started
     this.live = b;
     this.changed();
     await this.follow(b);
@@ -211,18 +216,30 @@ export class Terminal {
 
   /** The window is another size now: what runs in it is told, once it settles. */
   resize(columns: number, lines: number): void {
-    if (columns === this.size.columns && lines === this.size.lines) return;
+    if (this.sized && columns === this.size.columns && lines === this.size.lines) return;
+    this.sized = true;
     this.size = { columns, lines };
     clearTimeout(this.settling);
     this.settling = setTimeout(() => {
-      for (const b of this.blocks) {
-        if (!b.open || !going(b) || !b.job) continue;
-        b.screen.resize(columns, lines);
-        const { job } = b;
-        void this.machine.ask({ op: "type", job, text: `\u001b[8;${lines};${columns}t` }).catch(() => {});
-      }
+      for (const b of this.blocks) void this.fit(b);
       this.changed();
     }, 250);
+  }
+  /** Whether the window's size is known yet. */
+  private sized = false;
+  /** Tells a program the window's size when it has another; one that must draw again is told two, as only a change makes it. */
+  private async fit(b: Block): Promise<void> {
+    const { job } = b;
+    if (!this.sized || !job || !b.open || !going(b)) return;
+    const tell = (lines: number) => this.machine.ask({ op: "type", job, text: `\u001b[8;${lines};${this.size.columns}t` }).catch(() => {});
+    if (b.stale) {
+      b.stale = false;
+      await tell(this.size.lines - 1);
+      await new Promise((r) => setTimeout(r, 300));
+    } else if (b.screen.columns === this.size.columns && b.screen.lines === this.size.lines) return;
+    b.screen.resize(this.size.columns, this.size.lines);
+    this.changed();
+    await tell(this.size.lines);
   }
   private settling?: ReturnType<typeof setTimeout>;
 
@@ -275,7 +292,7 @@ export class Terminals {
   on: Terminal;
   version = 0;
   private told = new Set<() => void>();
-  private size = { columns: 80, lines: 24 };
+  private size: { columns: number; lines: number } | null = null;
   private closing = new Set<number>();
   private seen = false;
 
@@ -291,7 +308,8 @@ export class Terminals {
     this.told.forEach((f) => f());
   };
   private add(tab: number): Terminal {
-    const t = new Terminal(inTab(this.machine, tab), { ...this.size }, tab);
+    const t = new Terminal(inTab(this.machine, tab), undefined, tab);
+    if (this.size) t.resize(this.size.columns, this.size.lines);
     t.subscribe(this.changed);
     this.all = [...this.all, t].sort((a, b) => a.tab - b.tab);
     return t;
