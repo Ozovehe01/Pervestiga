@@ -351,6 +351,9 @@ open("said", "w").write(repr([ask(q) for q in [[E+"[c"], [E+"[>c"], [E+"[?2026$p
         text = lambda: open(at).read()  # noqa: E731, SIM115
         self.sh("true", tty=tty)
         kept = text()
+        # Claude Code is told the same, where it reads what holds for the whole machine.
+        with open(os.path.join(etc, "claude-code", "CLAUDE.md")) as f:
+            self.assertIn("`gh repo clone`", f.read())
         self.assertIn("\n[sandbox_workspace_write]\nnetwork_access = true\n", kept)
         with open(at, "w") as f:
             f.write("# Kept by Pervestiga. An older one\n")

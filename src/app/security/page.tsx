@@ -43,7 +43,7 @@ export default function SecurityPage() {
           <p>It can&apos;t start runs on your own Hugging Face account. The server refuses them.</p>
         </Topic>
         <Topic title="Files on your phone">
-          <p>The Android app doesn&apos;t ask for access to all your files. It can open only the folders you choose, and you can disconnect one at any time. When the assistant works in a folder&apos;s terminal, its commands can change and delete files in that folder, as yours can. The app keeps the originals of what a request changed, so Undo puts them back.</p>
+          <p>The Android app opens the folders you choose, and you can disconnect one at any time. Its terminal can also see all your phone&apos;s files, in <code>/sdcard</code>, but only if you allow it when Android asks. The Assistant and every program you run there can then read, change and delete them, and Undo doesn&apos;t cover them. To take it back, turn off access to all files for Pervestiga in the phone&apos;s Settings. When the assistant works in a folder&apos;s terminal, its commands can change and delete files in that folder, as yours can. The app keeps the originals of what a request changed, so Undo puts them back.</p>
         </Topic>
         <Topic title="What we count">
           <p>We count each account&apos;s AI requests, runs and credits. Numbers and times only. Only you see yours, in Settings → Usage.</p>

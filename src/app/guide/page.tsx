@@ -61,6 +61,7 @@ export default function GuidePage() {
           <p>The Android app has a second computer, inside the phone. Tap <strong>Phone files</strong> and choose a folder: the Assistant edits your own files there and runs them.</p>
           <p><strong>Terminal</strong> opens in that folder, on the phone. Switch it to <strong>Cloud</strong> for the note&apos;s cloud computer.</p>
           <ul>
+            <li><strong>All your files:</strong> they are in <code>/sdcard</code>. Android asks you to allow it the first time you use the terminal. After that your commands, the Assistant, and programs such as Claude Code can open and change them. Changes there can&apos;t be undone.</li>
             <li><strong>Choose:</strong> Settings → <strong>Where the Assistant works</strong>: this phone and the cloud, or the cloud only.</li>
             <li><strong>A server</strong> you start on the phone, such as <code>python -m http.server</code>, gets a line with its address. <strong>Open page</strong> shows it over the app; close it and you&apos;re back in the terminal.</li>
             <li><strong>Heavy work</strong> belongs in the cloud. Android ends a command that uses too much memory or starts too many programs, and the terminal says so.</li>
@@ -135,7 +136,7 @@ export default function GuidePage() {
           <p>The Android app has the same notes and works offline. <a href="/android" className="underline underline-offset-4">Download it here</a> (Android 8 or later). <strong>Export</strong> gives a Jupyter notebook, web page or Markdown.</p>
         </Topic>
         <Topic title="Files on your phone">
-          <p>In the Android app, tap <strong>Phone files</strong> under the chat box and choose a folder. The assistant can then read, create and change files in it, and cells can open them. It can&apos;t see any other folder, and Undo puts back what it changed.</p>
+          <p>In the Android app, tap <strong>Phone files</strong> under the chat box and choose a folder. The assistant can then read, create and change files in it, and cells can open them. Undo puts back what it changed there. Your other files are in <code>/sdcard</code> in the phone&apos;s Terminal, if you allow it.</p>
           <p>You can also share a file to Pervestiga from any app.</p>
         </Topic>
       </Section>
