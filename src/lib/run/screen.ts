@@ -70,6 +70,10 @@ function marked(line: ScreenLine, from: number, to: number, url: string): Screen
   });
 }
 
+/** Where a drawing begins and ends, and what a program asks and waits to be answered. */
+const [DRAWS, DRAWN] = ["\u001b[?2026h", "\u001b[?2026l"];
+const ASKS = /\u001b\[[?>=]?[\d;]*(?:n|c|\$p)/;
+
 export class Screen {
   private styles: TextStyle[] = [PLAIN];
   private known = new Map<string, number>([["{}", 0]]);
@@ -126,9 +130,24 @@ export class Screen {
     return i;
   }
 
-  feed(text: string): void {
+  /** How often a drawing has been waited for that hasn't ended. */
+  private waits = 0;
+  /**
+   * What the program printed next. One that says where a drawing begins and ends (mode 2026) is shown it
+   * whole, never half: the start of one waits here for its end, unless the end doesn't come or the program
+   * asks something in it. `last`: nothing more comes.
+   */
+  feed(text: string, last = false): void {
     const s = this.left + text;
     this.left = "";
+    if (text.includes(DRAWN)) this.waits = 0;
+    const from = s.lastIndexOf(DRAWS);
+    const waits = !last && from >= 0 && !s.includes(DRAWN, from) && s.length - from < 400_000 && !ASKS.test(s.slice(from)) && ++this.waits < 4;
+    this.eat(waits ? s.slice(0, from) : s);
+    if (waits) this.left += s.slice(from);
+  }
+
+  private eat(s: string): void {
     let i = 0;
     while (i < s.length) {
       const c = s[i]!;
@@ -562,6 +581,13 @@ export class Screen {
     return linked(out, this.columns);
   }
 
+  /** For a view with less room than a whole-screen program: the row being typed in (-1: none is shown), and the last with anything on it. */
+  get places(): { caret: number; last: number } {
+    let last = this.rows.length - 1;
+    while (last > 0 && this.rows[last]!.ch.every((c, x) => c === " " && this.rows[last]!.st[x] === 0)) last--;
+    return { caret: this.cursorShown ? this.y : -1, last };
+  }
+
   /** The same as plain words. */
   text(): string { return this.show().map((l) => l.map((r) => r.text).join("")).join("\n"); }
 }
@@ -570,6 +596,6 @@ export class Screen {
 export function screenOf(raw: string, columns?: number, lines?: number): Screen {
   // Without a terminal nothing moves the cursor up past what it wrote, and \n alone begins a new line.
   const s = new Screen(columns ?? 400, lines ?? 50);
-  s.feed(columns ? raw : raw.replace(/\r?\n/g, "\r\n"));
+  s.feed(columns ? raw : raw.replace(/\r?\n/g, "\r\n"), true);
   return s;
 }

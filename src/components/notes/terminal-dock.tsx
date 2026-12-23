@@ -11,6 +11,8 @@ import { useKeyboardInset } from "@/lib/ui/use-keyboard-inset";
 import { userMessage } from "@/lib/ui/user-message";
 import { Arc, IconChevron, IconPlus, IconX, Notice } from "../ui";
 
+/** The bar to pull, the tabs, and the space under the text. */
+const BARS = 20 + 44 + 8;
 /** Lines of one command shown until all are asked for. */
 const SHOWN = 400;
 const HEIGHT_KEY = "pervestiga-terminal-height";
@@ -62,7 +64,8 @@ export function TerminalDock({ under, noteId, working, given, onTaken, onClose }
   const whole = !!live?.screen.whole;
   const inset = useKeyboardInset();
   const [mine, setMine] = useState(false);
-  const size = useHeight(onClose, whole);
+  const touch = useTouch();
+  const size = useHeight(onClose, whole && touch);
   const lifted = mine ? inset : 0;
 
   // The page keeps room for it, so all of the note can scroll above it.
@@ -86,31 +89,65 @@ export function TerminalDock({ under, noteId, working, given, onTaken, onClose }
     };
   }, [under]);
 
-  // The terminal is as wide and tall as what it is shown in.
+  // Programs draw again from nothing whenever they are told of another size, which shows. So on a phone the
+  // terminal keeps the size it has at full height: the keyboard, or a drawer at half height, only covers a part
+  // of it. Elsewhere it is as tall as the drawer is made.
   const log = useRef<HTMLDivElement>(null);
   const letter = useRef<HTMLSpanElement>(null);
+  const least = useRef<HTMLSpanElement>(null);
+  const screen = useRef({ width: 0, height: 0 });
   useEffect(() => {
-    const el = log.current;
-    if (!el) return;
+    const [el, around] = [log.current, dock.current];
+    if (!el || !around) return;
     const measure = () => {
       const one = letter.current?.getBoundingClientRect();
-      if (!one?.width || !el.clientHeight) return;
+      if (!one?.width || !el.clientWidth) return;
       const pad = parseFloat(getComputedStyle(el).paddingLeft) * 2;
-      tabs.resize(clamp(Math.floor((el.clientWidth - pad) / (one.width / 20)), 20, 400), clamp(Math.floor((el.clientHeight - 8) / one.height), 5, 200));
+      const width = window.innerWidth;
+      const height = least.current?.offsetHeight ?? 0;
+      screen.current = { width, height: screen.current.width === width ? Math.max(screen.current.height, height) : height };
+      const room = touch ? screen.current.height * MOST - BARS - 45 : around.clientHeight - BARS;
+      tabs.resize(clamp(Math.floor((el.clientWidth - pad) / (one.width / 20)), 20, 400), clamp(Math.floor(room / one.height), 5, 200));
     };
     const seen = new ResizeObserver(measure);
     seen.observe(el);
+    seen.observe(around);
     measure();
     void document.fonts?.ready.then(measure);
     return () => seen.disconnect();
-  }, [tabs]);
+  }, [tabs, touch]);
 
-  // It stays at its end, unless the user went up to read.
+  // It stays at its end (a whole-screen program: where it is typed in), unless the user went up to read.
   const up = useRef(false);
-  useLayoutEffect(() => {
+  const put = useRef(0);
+  const follow = useCallback(() => {
     const el = log.current;
-    if (el && !up.current) el.scrollTop = el.scrollHeight;
-  });
+    if (!el || up.current) return;
+    let to = el.scrollHeight - el.clientHeight;
+    if (whole && live) {
+      const { caret, last } = live.screen.places;
+      const row = el.querySelector("pre")?.children[caret < 0 ? last : Math.min(last, caret + 4)];
+      if (row) to = row.getBoundingClientRect().bottom - el.getBoundingClientRect().top + el.scrollTop - el.clientHeight + 4;
+    }
+    el.scrollTop = Math.max(0, to);
+    put.current = el.scrollTop;
+  }, [whole, live]);
+  useLayoutEffect(follow);
+  useEffect(() => {
+    const el = log.current;
+    if (!el) return;
+    const seen = new ResizeObserver(follow);
+    seen.observe(el);
+    return () => seen.disconnect();
+  }, [follow]);
+
+  // At full height the note is behind it: a swipe in the terminal doesn't move the note, or the browser's bars.
+  const covers = touch && size.tall;
+  useEffect(() => {
+    if (!covers) return;
+    document.documentElement.classList.add("terminal-tall");
+    return () => document.documentElement.classList.remove("terminal-tall");
+  }, [covers]);
 
   const show = (then: () => void) => {
     then();
@@ -130,6 +167,7 @@ export function TerminalDock({ under, noteId, working, given, onTaken, onClose }
       style={{ bottom: lifted, height: `min(${size.height * 100}dvh, calc(100dvh - ${lifted}px - 0.5rem))` }}
       className={cn("terminal-dock fixed inset-x-0 z-[35] flex flex-col border-t border-line bg-shell font-mono text-[13px] leading-[1.5] [font-variant-ligatures:none] lg:left-64", !size.dragging && "transition-[height] duration-200 ease-out motion-reduce:transition-none")}
     >
+      <span ref={least} aria-hidden className="pointer-events-none invisible absolute h-svh w-px" />
       <span ref={letter} aria-hidden className="pointer-events-none invisible absolute whitespace-pre">MMMMMMMMMMMMMMMMMMMM</span>
       {/* Drag it up or down; a tap goes to full height and back. */}
       <button
@@ -171,14 +209,14 @@ export function TerminalDock({ under, noteId, working, given, onTaken, onClose }
       )}
       <div
         ref={log}
-        onScroll={({ currentTarget: el }) => void (up.current = el.scrollHeight - el.scrollTop - el.clientHeight > 40)}
+        onScroll={({ currentTarget: el }) => void (up.current = whole ? Math.abs(el.scrollTop - put.current) > 24 : el.scrollHeight - el.scrollTop - el.clientHeight > 40)}
         onClick={(e) => !(e.target as HTMLElement).closest("a,button") && !window.getSelection()?.toString() && field.current?.focus({ preventScroll: true })}
-        className={cn("min-h-0 flex-1 cursor-text overflow-x-hidden px-4 sm:px-5", whole ? "overflow-y-hidden" : "overflow-y-auto pb-2 [overscroll-behavior:contain]")}
+        className={cn("min-h-0 flex-1 cursor-text overflow-y-auto overflow-x-hidden px-4 [overscroll-behavior:contain] [scrollbar-gutter:stable] sm:px-5", !whole && "pb-2")}
       >
         {!whole && ready && !blocks.length && !problem && <p className="py-1 font-sans text-muted">A Linux computer for this note. What you install stays, and the Assistant uses the same one. For more room, drag or tap the bar at the top.</p>}
         {!whole && !ready && <Arc className="my-1 size-4" />}
         {blocks.map((b) =>
-          whole ? <Lines key={`${t.tab} ${b.key}`} lines={b.screen.show(true)} /> : <Ran key={`${t.tab} ${b.key}`} t={t} block={b} live={b === live} state={`${b.at} ${b.job} ${b.problem} ${b.done?.exit} ${b.done?.why} ${b.screen.columns} ${b === live}`} onAgain={() => (t.run(b.command), void (up.current = false))} />,
+          whole ? <Lines key={`${t.tab} ${b.key}`} lines={b.screen.show(true)} whole /> : <Ran key={`${t.tab} ${b.key}`} t={t} block={b} live={b === live} state={`${b.at} ${b.job} ${b.problem} ${b.done?.exit} ${b.done?.why} ${b.screen.columns} ${b === live}`} onAgain={() => (t.run(b.command), void (up.current = false))} />,
         )}
         {problem && <Notice className="my-2 font-sans" onDismiss={() => setProblem(null)}>{problem}</Notice>}
       </div>
@@ -257,10 +295,11 @@ function ending(b: Block): string {
 const firstWord = (command: string) => commandShown(command).trim().split("\n")[0]!.slice(0, 60);
 const clamp = (v: number, least: number, most: number) => Math.max(least, Math.min(most, v));
 
-function Lines({ lines }: { lines: ScreenLine[] }) {
+/** `whole`: a program drew them to the terminal's own width, so none is broken again. */
+function Lines({ lines, whole }: { lines: ScreenLine[]; whole?: boolean }) {
   if (!lines.length) return null;
   return (
-    <pre className="whitespace-pre-wrap text-fg/85 [overflow-wrap:anywhere]">
+    <pre className={cn("text-fg/85", whole ? "whitespace-pre" : "whitespace-pre-wrap [overflow-wrap:anywhere]")}>
       {lines.map((l, i) => (
         <div key={i} className="min-h-[1.5em]">
           {l.map((r, k) => (
@@ -456,6 +495,7 @@ function Typing({ t, live, whole, field, onSend, onExit }: { t: Terminal; live: 
       onChange={(e) => {
         const v = e.target.value;
         if (whole) {
+          onSend();
           // Kept with one mark in it, so a phone's backspace has something to take away.
           const text = v.replace(HELD, "").replace(/\n/g, "\r");
           if (isHandBack(text)) return passOn(text);
@@ -514,7 +554,7 @@ function Typing({ t, live, whole, field, onSend, onExit }: { t: Terminal; live: 
         </ul>
       )}
       {/* The field is the same one throughout, so a phone's keyboard stays up as programs open and end. */}
-      <div className={cn("flex items-start gap-2", whole ? "absolute bottom-0 left-0 size-px overflow-hidden opacity-0" : "border-t border-line px-4 py-2.5 sm:px-5", live && "border-run/50")} onClick={() => field.current?.focus()}>
+      <div className={cn("flex items-start gap-2", whole ? "fixed left-0 top-0 size-px overflow-hidden opacity-0" : "border-t border-line px-4 py-2.5 sm:px-5", live && "border-run/50")} onClick={() => field.current?.focus()}>
           <span className="flex max-w-[45%] shrink-0 select-none gap-2 max-sm:leading-6">
             {!live && placeName(t.cwd) && placeName(t.cwd) !== "~" && <span className="truncate text-muted" title={t.cwd}>{placeName(t.cwd)}</span>}
             <span aria-hidden className={live ? "text-run" : "text-fg"}>{live ? "›" : "❯"}</span>
@@ -601,17 +641,17 @@ function useTouch() {
   );
 }
 
-/** Its height, as a share of the window: dragged by its top edge or its bar, and the same next time. Let go near the bottom it closes. A program that takes the `whole` screen has all of it, until it ends or the user makes it shorter. */
+/** Its height, as a share of the window: dragged by its top edge or its bar, and the same next time. Let go near the bottom it closes. A program that takes the `whole` screen has all of it, and it stays so until the user makes it shorter. */
 function useHeight(onClose: () => void, whole: boolean) {
   const [chosen, setChosen] = useState(() => {
     const kept = Number(typeof window === "undefined" ? 0 : safely(() => localStorage.getItem(HEIGHT_KEY)));
     return kept >= LEAST && kept <= MOST ? kept : 0.45;
   });
   const [filled, setFilled] = useState(false);
-  const [was, setWas] = useState(false);
-  if (was !== whole) {
-    setWas(whole);
-    setFilled(whole && window.innerHeight < 900);
+  const [grown, setGrown] = useState(false);
+  if (whole && !grown) {
+    setGrown(true);
+    setFilled(true);
   }
   const height = filled ? MOST : chosen;
   const setHeight = (h: number) => {

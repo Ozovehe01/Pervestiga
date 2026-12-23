@@ -52,6 +52,25 @@ describe("the terminal's screen", () => {
       expect(bits.show(), c.name).toEqual(whole.show());
     }
   });
+  it("a drawing is shown whole, never half", () => {
+    const s = new Screen(20, 4);
+    s.feed("\u001b[?2026hone\u001b[?2026l");
+    s.feed("\u001b[?2026h\u001b[2J\u001b[Htw");
+    expect(s.text()).toBe("one");
+    s.feed("o\u001b[?20");
+    expect(s.text()).toBe("one");
+    s.feed("26l");
+    expect(s.text()).toBe("two");
+    // One that never ends isn't waited for long, nor one that asks something, nor past the program's end.
+    s.feed("\u001b[?2026h\u001b[2J\u001b[Hx");
+    for (let n = 0; n < 3; n++) s.feed("");
+    expect(s.text()).toBe("x");
+    s.feed("\u001b[?2026h\u001b[6n");
+    expect(s.replies).toBe("\u001b[1;2R");
+    s.feed("\u001b[?2026l\u001b[?2026hy", true);
+    expect(s.text()).toBe("xy");
+    expect(s.places).toEqual({ caret: 0, last: 0 });
+  });
   it("answers what programs ask of a terminal", () => {
     const s = new Screen(20, 5);
     s.feed(`ab${E}[6n${E}[c${E}[?1h${E}[?2004h`);

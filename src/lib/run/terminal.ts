@@ -126,7 +126,7 @@ export class Terminal {
   }
 
   private take(b: Block, r: ShellOutput) {
-    b.screen.feed(r.text);
+    b.screen.feed(r.text, !!r.done);
     b.at = r.at;
     b.done = r.done;
     if (b.screen.replies) {

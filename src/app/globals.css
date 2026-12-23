@@ -283,6 +283,7 @@
 
 /* The terminal under the cells (terminal-dock.tsx): the note scrolls above it, and it stops where the Assistant's panel starts. */
 .terminal-open { scroll-padding-bottom: var(--dock, 0px); }
+.terminal-tall { overflow: hidden; }
 .terminal-open [data-shell] { padding-bottom: var(--dock, 0px); }
 @media (min-width: 640px) {
   .assistant-open .terminal-dock { right: clamp(340px, 32vw, 440px); }
