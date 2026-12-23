@@ -70,7 +70,7 @@ export default function SecurityPage() {
           <ul>
             <li><strong>Never inside the computer.</strong> Programs there ask our gate for GitHub, and the gate adds the key outside. Nothing you or the Assistant run can read it. On Android the gate is in the app, and the key is held in memory only.</li>
             <li><strong>The Assistant saves only where you said yes.</strong> The gate refuses to send its work to any other repository. Commands you type in the terminal are yours: they may save wherever your GitHub account may.</li>
-            <li><strong>Sign-ins you make in the terminal,</strong> such as <code>gh auth login</code>, are different: theythey&apos;re kept with that note&apos;s files, and any commandapos;re kept on that computer (in the cloud, for that note only), and any command there can use them, the Assistant&apos;s too. <code>gh auth logout</code> removes one.</li>
+            <li><strong>Sign-ins you make in the terminal,</strong> such as <code>gh auth login</code>, are different: they&apos;re kept in that note&apos;s own home folder, and any command in that note can use them, the Assistant&apos;s too. <code>gh auth logout</code> removes one.</li>
             <li><strong>Encrypted</strong> on our server (AES-256-GCM) and never shown again.</li>
             <li><strong>Yours to revoke:</strong> disconnect in Settings, or on GitHub under Applications.</li>
           </ul>

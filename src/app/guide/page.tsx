@@ -47,7 +47,7 @@ export default function GuidePage() {
           <ul>
             <li><strong>Installs:</strong> what <code>pip</code> and <code>npm</code> install stays with the note, for its cells too. A tool that isn&apos;t there installs itself the first time you use it.</li>
             <li><strong>Same files:</strong> the Assistant works in the same folder, so each sees what the other did.</li>
-            <li><strong>Signing in:</strong> when a program needs your browser, its page opens by itself, or a line offers it to tap. In the cloud a sign-in is kept for this note only; on the phone, for every note.</li>
+            <li><strong>Signing in:</strong> when a program needs your browser, its page opens by itself, or a line offers it to tap. Each note keeps its own sign-ins, so another note asks you again.</li>
             <li><strong>GitHub:</strong> a note&apos;s folder starts empty, so git says there is no repository or remote. Copy one in with <code>git clone</code>, or tap <strong>GitHub</strong> in the message box and pick it.</li>
             <li><strong>Tabs:</strong> tap <strong>+</strong> for another terminal, and its name to go to it. Closing one stops what runs in it.</li>
             <li><strong>Cells:</strong> a cell runs Python. As in Jupyter, mark a command to run it there: <code>%pip install …</code>, <code>!git clone …</code> or a whole <code>%%bash</code> cell. Without the mark, the cell offers to run it in the Terminal.</li>
