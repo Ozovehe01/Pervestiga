@@ -8,9 +8,9 @@ A research notebook for your code: https://pervestiga.vercel.app
 
 Each note holds what you meant to try, the code you ran, what it printed and drew, and whether it worked. Notes link to each other, so a line of work (attempt 1, attempt 2, the fix that finally worked) stays in one place instead of being spread across scripts and chat logs. Each note has an Assistant that does the work in it and can draw on your other notes.
 
-The notebook is an app: [Android](https://pervestiga.vercel.app/android) today ([code](https://github.com/Ozovehe01/pervestiga-android)), with Windows, Mac and Linux next. What the app does is described there. This repository is the other two parts:
+The notebook is an app, for [Android](https://pervestiga.vercel.app/android) ([code](https://github.com/Ozovehe01/pervestiga-android)) and [Windows](https://pervestiga.vercel.app/windows) ([code](https://github.com/Ozovehe01/pervestiga-desktop)). What each one does is described there. This repository is the other two parts:
 
-- **The website**: what Pervestiga is, the download, the guide and the policies. It also opens notes people share by link, and has an account page where anyone can download everything they have stored, or delete their account.
+- **The website**: what Pervestiga is, the downloads, the guide and the policies. It also opens notes people share by link, and has an account page where anyone can download everything they have stored, or delete their account.
 - **The server the app uses**, under `/api`: heavy runs and GPUs, the Assistant and Fix, the cloud computer behind the app's Terminal, the user's GitHub and Hugging Face connections, and the Models lab.
 
 The notebook used to run in the browser too. Its last version is commit `867dd56`; its old addresses lead to the account page.

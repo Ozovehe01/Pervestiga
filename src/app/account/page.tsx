@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { redirect } from "next/navigation";
 import { DeleteAccount } from "@/components/account/delete-account";
 import { SignOut } from "@/components/account/sign-out";
@@ -22,7 +23,7 @@ export default async function AccountPage() {
           <IconDownload className="size-[18px]" />
           Download for Android
         </ButtonLink>
-        <p className="mt-3 text-[13px] leading-relaxed text-muted">Notes you made on this site are there too. The desktop app is next.</p>
+        <p className="mt-3 text-[13px] leading-relaxed text-muted">Notes you made on this site are there too. <Link href="/windows" className="underline underline-offset-4">Pervestiga for Windows</Link> doesn’t open them yet.</p>
       </section>
       <Section title="Your account">
         <Topic title="Your notes">

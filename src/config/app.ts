@@ -59,3 +59,5 @@ export const ANDROID_APK_URL = "https://github.com/Ozovehe01/pervestiga-android/
 export const ANDROID_APK_32_URL = "https://github.com/Ozovehe01/pervestiga-android/releases/latest/download/pervestiga-32bit.apk";
 /** Its release notes and every earlier build. */
 export const ANDROID_RELEASES_URL = "https://github.com/Ozovehe01/pervestiga-android/releases";
+/** The Windows app: always the newest installer (its repository puts each one at this address). */
+export const WINDOWS_URL = "https://github.com/Ozovehe01/pervestiga-desktop/releases/download/windows/Pervestiga-Setup.exe";

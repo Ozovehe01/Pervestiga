@@ -6,7 +6,7 @@ import { Strike } from "@/components/ui/strike";
 import { Tour } from "@/components/app/tour";
 import { StaticCode } from "@/components/code/static-code";
 import { ButtonLink, IconDownload, Logo, TextLink } from "@/components/ui";
-import { ANDROID_APK_URL } from "@/config/app";
+import { ANDROID_APK_URL, WINDOWS_URL } from "@/config/app";
 
 /** What else is in the app, after the tour's one experiment. */
 const REST: readonly { name: string; text: string }[] = [
@@ -23,6 +23,22 @@ const REST: readonly { name: string; text: string }[] = [
 const TRAIN = readFileSync(join(process.cwd(), "scripts/tour/train.py"), "utf8").trimEnd().split("\n");
 /** The file from where the attempt is set: what each one changes, and what it prints. */
 const FIRST = TRAIN.findIndex((l) => l.startsWith("sizes, lr"));
+
+/** The app for each system: always its newest build. */
+function Downloads({ className }: { className: string }) {
+  return (
+    <div data-insulator className={`flex flex-col gap-3 sm:flex-row ${className}`}>
+      <ButtonLink href={ANDROID_APK_URL} download className="w-full sm:w-auto">
+        <IconDownload className="size-[18px]" />
+        Download for Android
+      </ButtonLink>
+      <ButtonLink href={WINDOWS_URL} download variant="soft" className="w-full sm:w-auto">
+        <IconDownload className="size-[18px]" />
+        Download for Windows
+      </ButtonLink>
+    </div>
+  );
+}
 
 // The front page: the product, and the app to download. A promise, one experiment followed through the
 // app's own parts (components/app/tour.tsx), and what else there is. The notebook itself is the app.
@@ -56,14 +72,10 @@ export default function Home() {
             <p data-insulator className="mt-10 max-w-[33rem] text-[17px] leading-relaxed text-muted lg:text-[19px]">
               Write what you expect, run your code on your phone or on a GPU, and keep every run, figure and result in one note. Ask the Assistant to do the work, and the Referee reviews it.
             </p>
-            <div data-insulator className="mt-9 sm:w-fit">
-              {/* Always the newest build (ANDROID_APK_URL). */}
-              <ButtonLink href={ANDROID_APK_URL} download className="w-full sm:w-auto">
-                <IconDownload className="size-[18px]" />
-                Download for Android
-              </ButtonLink>
-            </div>
-            <p data-insulator className="mt-5 text-[13px] text-faint sm:w-fit">Free, no card. <Link href="/android" className="underline underline-offset-4 hover:text-muted">How to install it</Link>. Windows, Mac and Linux are next.</p>
+            <Downloads className="mt-9 sm:w-fit" />
+            <p data-insulator className="mt-5 text-[13px] text-faint sm:w-fit">
+              Free, no card. How to install it: <Link href="/android" className="underline underline-offset-4 hover:text-muted">Android</Link>, <Link href="/windows" className="underline underline-offset-4 hover:text-muted">Windows</Link>. Mac and Linux come later.
+            </p>
           </section>
         </div>
       </div>
@@ -90,10 +102,7 @@ export default function Home() {
 
           <section aria-labelledby="start" className="mt-28 border-t border-line pb-24 pt-16 lg:mt-40 lg:pb-32 lg:pt-24">
             <h2 id="start" className="mighty max-w-[12ch] text-[clamp(2.75rem,8vw,7rem)] leading-[0.92] tracking-[-0.045em]">What will you find out?</h2>
-            <ButtonLink href={ANDROID_APK_URL} download className="mt-10 w-full sm:w-auto">
-              <IconDownload className="size-[18px]" />
-              Download for Android
-            </ButtonLink>
+            <Downloads className="mt-10" />
           </section>
         </main>
 

@@ -10,7 +10,7 @@ export default function GuidePage() {
     <LegalPage path="/guide" title="Guide" lead="One note per experiment: what you expect, the code, and what happened. This is how the Android app works.">
       <Section title="Basics">
         <Topic title="Get the app">
-          <p><Link href="/android">Download it for Android</Link> (Android 8 or later) and make an account in it. Windows, Mac and Linux are next.</p>
+          <p><Link href="/android">Download it for Android</Link> (Android 8 or later) and make an account in it. There is an <Link href="/windows">app for Windows</Link> too, with cells and a terminal.</p>
           <p>If you used Pervestiga in a browser: the notebook is the app now. Sign in there with the same account and your notes are in it. To download a copy of everything, open <Link href="/account">your account</Link>.</p>
         </Topic>
         <Topic title="Write a note">

@@ -21,7 +21,7 @@ export function LegalPage({ title, updated, lead, path, children }: { title: str
         {/* The same way around as the front page: the guide, the app. */}
         <nav aria-label="Site" className="flex items-center gap-5">
           {path !== "/guide" && <TextLink href="/guide">Guide</TextLink>}
-          {path !== "/android" && <TextLink href="/android" strong>Get the app</TextLink>}
+          {path !== "/android" && path !== "/windows" && <TextLink href="/android" strong>Get the app</TextLink>}
         </nav>
       </header>
       <OpenFromHash />

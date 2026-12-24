@@ -4,6 +4,7 @@ import { Logo, TextLink } from "../ui";
 export const SITE_PAGES = [
   { href: "/guide", label: "Guide" },
   { href: "/android", label: "Android app" },
+  { href: "/windows", label: "Windows app" },
   { href: "/free", label: "Free plan" },
   { href: "/security", label: "Security" },
   { href: "/privacy", label: "Privacy" },
