@@ -2,10 +2,10 @@ import { Glance, LegalPage, Section, Topic } from "@/components/app/legal-page";
 
 export const metadata = { title: "Privacy policy" };
 
-// What Pervestiga stores and why: the answer up front, each topic in full in its folder.
+// What Pervestiga stores and why: the answer up front, then each topic in full.
 export default function PrivacyPage() {
   return (
-    <LegalPage path="/privacy" title="Privacy policy" updated="24 December 2026" lead="We keep what runs your account, and nothing to sell.">
+    <LegalPage path="/privacy" title="Privacy policy" updated="24 December 2026" lead="The Windows app sends us nothing. The Android app keeps a copy of your notes in your account, so that is what we hold, and we sell none of it.">
       <Glance
         items={[
           { value: "No ads", label: "and no tracking or analytics" },
@@ -15,27 +15,31 @@ export default function PrivacyPage() {
         ]}
       />
       <Section title="Your data">
+        <Topic title="The Windows app">
+          <p>No account, and nothing about you or your notes reaches us. When it starts, it asks GitHub whether there is a newer version. Python and the packages you install come from their own sites. Like any site, those see your internet address.</p>
+        </Topic>
         <Topic title="What we store">
+          <p>If you have an account, which the Android app uses:</p>
           <ul>
             <li><strong>Account:</strong> your email and username. With Google sign-in, also your Google name.</li>
             <li><strong>Your work:</strong> notes, code (with the exact code of each run), run output, projects, the Runs table and your Data library files. Only you can read them.</li>
             <li><strong>Hugging Face key</strong>, if you connect it: encrypted, never shown again, used only for your requests.</li>
             <li><strong>Permission to run on your Hugging Face account</strong>, if you allow it: kept apart from that key, encrypted the same way, used only to start, follow and stop your runs.</li>
             <li><strong>GitHub key</strong>, if you connect it: encrypted, with your GitHub username and the repositories you said yes to. Used only to open and save repositories when you or the Assistant ask.</li>
-            <li><strong>The Assistant&apos;s files:</strong> what it makes on a note&apos;s cloud computer is kept with your lab files, so it&apos;s there next time.</li>
+            <li><strong>The Assistant’s files:</strong> what it makes on a note’s cloud computer is kept with your lab files, so it’s there next time.</li>
             <li><strong>Usage counts:</strong> how many AI requests and server runs, and their credit cost. Never what was in them. See them in Settings → Usage.</li>
             <li><strong>Search index</strong> of your notes, so the assistant can find related ones. Only you can search it.</li>
-            <li><strong>Assistant records</strong> for a note: its plans and whether you approved them, what you asked for and whether it was delivered, short descriptions of figures it looked at, and the note&apos;s Assistant memory.</li>
+            <li><strong>Assistant records</strong> for a note: its plans and whether you approved them, what you asked for and whether it was delivered, short descriptions of figures it looked at, and the note’s Assistant memory.</li>
           </ul>
           <p>Nothing else.</p>
         </Topic>
-        <Topic title="How it's used">
+        <Topic title="How it’s used">
           <p>To sign you in, send account emails and save your work. No ads, no selling. It reaches only the services that run Pervestiga:</p>
           <ul>
             <li><strong>Supabase:</strong> database and sign-in</li>
             <li><strong>Vercel:</strong> hosting</li>
             <li><strong>Google:</strong> sends account emails</li>
-            <li><strong>Modal:</strong> runs your server code and the Assistant&apos;s cloud computer</li>
+            <li><strong>Modal:</strong> runs your server code and the Assistant’s cloud computer</li>
             <li><strong>GitHub</strong>, if you connect it: the folders you save and the repositories you open</li>
             <li><strong>Anthropic:</strong> our AI provider (see AI below)</li>
             <li><strong>Hugging Face</strong>, if you connect it: downloads, and models you get or push. If you run a cell on your own account there, its code, links to the data files it opens and your Hugging Face key go to that run, and Hugging Face keeps its own record of it</li>
@@ -45,17 +49,17 @@ export default function PrivacyPage() {
         </Topic>
         <Topic title="AI">
           <ul>
-            <li><strong>What&apos;s sent:</strong> only what a request needs: the note, its figures, or another of your notes when the request calls for it.</li>
+            <li><strong>What’s sent:</strong> only what a request needs: the note, its figures, or another of your notes when the request calls for it.</li>
             <li><strong>Files on your phone:</strong> from a folder you chose, or from anywhere on the phone if you allowed the terminal all your files. Only the files a request reads are sent. Programs you run in the terminal follow their own privacy terms: an AI coding tool, for example, sends what it reads to its provider under your account. Pervestiga keeps no copy unless you add one to your Data library; what the assistant read stays in the chat like the rest of it.</li>
-            <li><strong>Its computers:</strong> what the Assistant&apos;s own commands print, and the files it reads there. Commands on the phone run on the phone.</li>
+            <li><strong>Its computers:</strong> what the Assistant’s own commands print, and the files it reads there. Commands on the phone run on the phone.</li>
             <li><strong>When:</strong> only for a request you made: a message to the Assistant, or Suggest a fix.</li>
-            <li><strong>Training:</strong> Anthropic doesn&apos;t train its models on it.</li>
+            <li><strong>Training:</strong> Anthropic doesn’t train its models on it.</li>
             <li><strong>Web searches:</strong> the Referee searches the public web with words written from your task.</li>
           </ul>
         </Topic>
         <Topic title="Who can see your work">
           <p>Everything is private to your account. When you share a note, the people you add can read it, or anyone with the link if you choose that. No one can change it.</p>
-          <p>Shared pages show your username and aren&apos;t in search engines unless you allow it. Stop sharing ends access at once. We count a link&apos;s views, nothing about who.</p>
+          <p>Shared pages show your username and aren’t in search engines unless you allow it. Stop sharing ends access at once. We count a link’s views, nothing about who.</p>
         </Topic>
         <Topic title="Where your data is">
           <p>Your notes and account are stored in Ireland. Vercel, Modal, Anthropic and Google may process data in the US and elsewhere, only to do what you asked.</p>
@@ -66,7 +70,7 @@ export default function PrivacyPage() {
           <p>Change anything you wrote in the app at any time. Export, at the end of a note, gives you a copy of it. <a href="/account">Your account</a> here gives you a copy of everything: notes, code, results and data files.</p>
           <p>For a correction, or to object to a use, email abdulcosman01@gmail.com. We answer within 30 days. You can also complain to your data protection authority.</p>
         </Topic>
-        <Topic title="How long it's kept">
+        <Topic title="How long it’s kept">
           <ul>
             <li><strong>Account and notes:</strong> until you delete them.</li>
             <li><strong>Assistant chat on a note:</strong> 30 days, then a short summary until you clear it.</li>
@@ -78,7 +82,7 @@ export default function PrivacyPage() {
         <Topic title="Deleting your data">
           <p>A deleted note waits 30 days in Recently deleted, then goes for good. Delete now removes it at once.</p>
           <p>To delete your account, open <strong>Settings → Delete account</strong> in the app, or <a href="/account">your account</a> here. Everything in it goes, right away and for good.</p>
-          <p>Can&apos;t sign in? Email abdulcosman01@gmail.com from the account&apos;s address and we&apos;ll delete it.</p>
+          <p>Can’t sign in? Email abdulcosman01@gmail.com from the account’s address and we’ll delete it.</p>
         </Topic>
         <Topic title="Cookies">
           <p>Reading this site sets none. Signing in here sets only the cookies that keep you signed in. No advertising, tracking or analytics.</p>
@@ -86,10 +90,10 @@ export default function PrivacyPage() {
       </Section>
       <Section title="More">
         <Topic title="Children">
-          <p>Pervestiga isn&apos;t for anyone under 13 (or your country&apos;s minimum age). If a child has an account, email us and we&apos;ll delete it.</p>
+          <p>Pervestiga isn’t for anyone under 13 (or your country’s minimum age). If a child has an account, email us and we’ll delete it.</p>
         </Topic>
         <Topic title="Changes and contact">
-          <p>Pervestiga Labs runs Pervestiga and is responsible for your data. The date at the top shows the latest version. We&apos;ll email you before a change to what we do with your data.</p>
+          <p>Pervestiga Labs runs Pervestiga and is responsible for your data. The date at the top shows the latest version. We’ll email you before a change to what we do with your data.</p>
           <p>Contact: abdulcosman01@gmail.com</p>
         </Topic>
       </Section>

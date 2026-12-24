@@ -6,7 +6,8 @@ import { z } from "zod";
 import { emailForUsername, resendConfirmation, signInWithGoogleRedirect, signInWithPassword } from "@/lib/account/auth";
 import { afterSignIn, safeNext } from "@/lib/web/safe-next";
 import { looksLikeEmail, normalizeUsername } from "@/lib/account/username";
-import { Button, Logo, Notice, TextButton, FIELD } from "@/components/ui";
+import { Page } from "@/components/app/page-frame";
+import { Button, Notice, TextButton, FIELD } from "@/components/ui";
 import { GoogleButton } from "@/components/account/google-button";
 import { userMessage, type ErrorAction } from "@/lib/ui/user-message";
 
@@ -16,7 +17,7 @@ const password = z.string().min(8, "Password needs at least 8 characters.");
 const UNCONFIRMED = "Confirm your email first. Open the link we sent you.";
 const LANDING_ERRORS: Record<string, string> = {
   link: "That link has expired or was already used. Sign in, or resend it.",
-  google: "Google sign-in didn't finish. Try again.",
+  google: "Google sign-in didn’t finish. Try again.",
 };
 const WRONG = "Wrong email, username or password.";
 
@@ -92,14 +93,12 @@ function LoginForm() {
   const canResend = !!sent || error === UNCONFIRMED || params.get("error") === "link";
 
   return (
-    <form onSubmit={submit} noValidate className="mt-8">
+    <form onSubmit={submit} noValidate className="max-w-[400px]">
       {params.get("deleted") === "1" && (
         <div className="mb-6">
           <Notice tone="info">Your account and everything in it were deleted.</Notice>
         </div>
       )}
-      <h1 className="mb-7 mighty text-[38px] leading-none">Sign in</h1>
-      <p className="-mt-3 mb-7 text-[15px] leading-relaxed text-muted">For the notes you made on this site, or one shared with you. To write notes, <Link href="/android" className="text-fg underline underline-offset-4">get the app</Link>.</p>
       <GoogleButton
         disabled={loading}
         onFallback={google}
@@ -109,7 +108,7 @@ function LoginForm() {
           router.refresh();
         }}
       />
-      <p className="mt-6 mb-2 text-center text-xs text-faint">or</p>
+      <p className="mt-5 mb-1 text-center text-[13px] text-muted">or</p>
       <input
         aria-label="Email or username"
         placeholder="Email or username"
@@ -139,7 +138,7 @@ function LoginForm() {
       )}
       {sent && (
         <p role="status" className="mt-4 text-sm">
-          We sent a link to {sent}. {"Open it to confirm, then sign in to the app. Check spam if it's not there."}
+          We sent a link to {sent}. Open it to confirm, then sign in to the app. Check spam if it’s not there.
         </p>
       )}
       <Button type="submit" disabled={loading} className="mt-8 w-full">
@@ -157,12 +156,17 @@ function LoginForm() {
 /** The page around the form. */
 function Front({ children }: { children?: React.ReactNode }) {
   return (
-    <div className="min-h-dvh px-5">
-      <header className="mx-auto flex h-16 w-full max-w-[1240px] items-center lg:px-5">
-        <Logo />
-      </header>
-      <main className="mx-auto w-full max-w-[400px] pt-[8vh]">{children}</main>
-    </div>
+    <Page
+      title="Sign in"
+      path="/login"
+      lead={
+        <>
+          For notes you made on this site, or one shared with you. To write, <Link href="/#download" className="link">get the app</Link>.
+        </>
+      }
+    >
+      {children}
+    </Page>
   );
 }
 

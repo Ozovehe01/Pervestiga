@@ -69,7 +69,7 @@ export function DeleteAccount({ name }: { /** What must be typed: the username, 
         >
           <h2 id="delete-title" className="mighty text-2xl">Delete your account?</h2>
           <p className="mt-2 text-[14px] leading-relaxed text-muted">
-            This deletes, for good and right away: every note and project, their code and outputs, your Data library, your lab models and files, Assistant history and memory, shared links, and your sign-in. It can&apos;t be undone. To keep a copy, download your notes first.
+            This deletes, for good and right away: every note and project, their code and outputs, your Data library, your lab models and files, Assistant history and memory, shared links, and your sign-in. It can’t be undone. To keep a copy, download your notes first.
           </p>
           <label htmlFor="delete-confirm" className="mt-5 block text-sm">
             Type <span className="font-mono text-fg">{name}</span> to confirm

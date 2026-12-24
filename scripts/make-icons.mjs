@@ -11,8 +11,8 @@ const root = new URL("../", import.meta.url).pathname;
 const png = (svg, size, file) => sharp(Buffer.from(svg), { density: 72 * (size / 64) }).resize(size, size).png().toFile(root + file);
 
 const plain = logoSvg();
-const maskable = logoSvg({ padding: 0.12 }); // glyphs stay inside the 80% safe zone
-const full = logoSvg({ padding: 0.08 }); // apple crops its own rounded corners; no transparent edge
+const maskable = logoSvg({ padding: 0.12 }); // the mark stays inside the 80% every launcher shows
+const full = logoSvg({ padding: 0.08 }); // apple rounds the corners itself
 
 await writeFile(root + "src/app/icon.svg", plain + "\n");
 await Promise.all([

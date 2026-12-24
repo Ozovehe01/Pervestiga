@@ -1,5 +1,4 @@
-// The few shared pieces of UI: a centred column, the logo, a top bar, and buttons.
-// Every tap target is at least 48px tall.
+// The few shared pieces of UI: the logo, a top bar, and buttons. Every tap target is at least 44px tall.
 import * as React from "react";
 import Link from "next/link";
 import { APP_NAME } from "@/config/app";
@@ -7,20 +6,16 @@ import { MARK, NAME } from "@/lib/ui/brand";
 import { cn } from "@/lib/ui/format";
 import { Arc } from "./charge";
 
-export function Column({ children, className }: { children: React.ReactNode; className?: string }) {
-  return <div className={cn("mx-auto w-full max-w-[720px] px-5 sm:px-8 xl:max-w-[840px]", className)}>{children}</div>;
-}
-
 /** The name (or, `compact`, just its hammer P), linking home. The same drawing the icons are made from, in the text colour. */
-export function Logo({ compact = false, tall = 15 }: { compact?: boolean; /** The capitals' height in px. */ tall?: number }) {
+export function Logo({ compact = false, tall = 16 }: { compact?: boolean; /** The capitals' height in px. */ tall?: number }) {
   return (
     <Link href="/" aria-label={`${APP_NAME} home`} className="-ml-1 inline-flex min-h-12 min-w-12 items-center px-1 text-fg">
       {compact ? (
-        <svg viewBox="9 9 46 46" width={tall * 1.7} height={tall * 1.7} aria-hidden>
+        <svg viewBox="8 12 48 40" width={tall * 1.32} height={tall * 1.1} aria-hidden>
           <path d={MARK.path} fill="currentColor" />
         </svg>
       ) : (
-        // The grip and the g hang below, so the capitals sit on the middle of the row.
+        // The g hangs below, so the capitals sit on the middle of the row.
         <svg viewBox={`0 0 ${NAME.width} ${NAME.height}`} width={(tall * NAME.width) / 100} height={(tall * NAME.height) / 100} aria-hidden style={{ marginTop: (tall * (NAME.height - 100)) / 100 }}>
           <path d={NAME.path} fill="currentColor" />
         </svg>
@@ -32,7 +27,7 @@ export function Logo({ compact = false, tall = 15 }: { compact?: boolean; /** Th
 /** Header: logo (optionally followed by a breadcrumb) on the left, actions on the right. */
 export function TopBar({ left, right, compact }: { left?: React.ReactNode; right?: React.ReactNode; compact?: boolean }) {
   return (
-    <header className="flex h-16 items-center justify-between gap-2 text-sm sm:gap-3">
+    <header className="wrap flex h-16 items-center justify-between gap-2 text-sm sm:gap-3 lg:h-[72px]">
       <div className="flex min-w-0 items-center gap-2">
         {/* With a back link, a phone shows only the back chevron there (as phone apps do); the logo returns from sm up. */}
         <span className={left ? "hidden sm:block" : undefined}>
@@ -45,23 +40,23 @@ export function TopBar({ left, right, compact }: { left?: React.ReactNode; right
   );
 }
 
-const focusRing = "outline-none focus-visible:ring-2 focus-visible:ring-fg/40 focus-visible:ring-offset-2 focus-visible:ring-offset-bg";
+const focusRing = "outline-offset-3 focus-visible:outline-2 focus-visible:outline-fg/60";
 // Text actions keep their text where it was (the padding is given back by the margin) and show a soft pill on hover.
 const textBase = `-mx-2 inline-flex min-h-12 items-center gap-2 rounded-md px-2 text-sm transition-colors duration-150 hover:bg-tint/70 hover:text-fg active:bg-tint disabled:pointer-events-none disabled:opacity-45 ${focusRing}`;
 const textTone = (strong?: boolean) => (strong ? "font-medium text-fg" : "text-muted");
-const filledBase = `relative inline-flex select-none items-center justify-center gap-2 rounded-lg font-medium transition-colors duration-150 disabled:pointer-events-none disabled:opacity-45 aria-busy:cursor-progress ${focusRing}`;
+const filledBase = `struck inline-flex select-none whitespace-nowrap items-center justify-center gap-2.5 font-medium transition-colors duration-150 disabled:pointer-events-none disabled:opacity-45 aria-busy:cursor-progress ${focusRing}`;
 /** md: a screen's main action; sm: an action at the end of a row (still a 44 px touch target). */
 const filledSize = { md: "h-12 px-5 text-[15px]", sm: "h-11 px-4 text-sm" } as const;
 const filledTone = {
-  // A flat fill in the text colour; a step lighter under the pointer.
-  primary: "bg-fg text-bg hover:bg-fg/90",
+  // A flat fill in the text colour; a step quieter under the pointer.
+  primary: "text-bg [--face:var(--fg)] hover:[--face:color-mix(in_srgb,var(--fg)_88%,var(--bg))]",
   // A second action beside the primary one: a quiet filled surface.
-  soft: "border border-line bg-tint text-fg hover:border-faint hover:bg-line/60",
+  soft: "text-fg [--edge:var(--line)] [--face:var(--tint)] hover:[--edge:var(--faint)]",
   // Stop-style toggles: outlined.
-  neutral: "border border-faint/70 bg-bg text-fg hover:border-muted hover:bg-tint",
+  neutral: "text-fg [--edge:var(--faint)] [--face:var(--bg)] hover:[--face:var(--tint)]",
 } as const;
 
-/** A text field: a rounded, lightly filled box that clears to the page colour while typing. */
+/** A text field: a lightly filled box that clears to the page colour while typing. */
 export const FIELD =
   "block h-12 w-full rounded-lg border border-line bg-tint/40 px-3.5 outline-none transition-colors placeholder:text-faint focus:border-faint focus:bg-transparent";
 
@@ -165,7 +160,7 @@ export function MoreMenu({ items, label = "More" }: { items: MenuItem[]; label?:
         <span aria-hidden>⋮</span>
       </button>
       {open && (
-        <div role="menu" className="absolute right-0 top-full z-20 min-w-48 overflow-hidden rounded-lg border border-line bg-bg p-1 shadow-[0_8px_30px_rgb(0_0_0/0.35)]">
+        <div role="menu" className="absolute right-0 top-full z-20 min-w-48 overflow-hidden rounded-lg border border-line bg-bg p-1 shadow-float">
           {items.map((it) =>
             it.href ? (
               <Link key={it.label} role="menuitem" href={it.href} className={row} onClick={() => setOpen(false)}>{it.label}</Link>

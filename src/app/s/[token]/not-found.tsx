@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
-import { ButtonLink, Column, TopBar } from "@/components/ui";
+import { Page } from "@/components/app/page-frame";
+import { ButtonLink } from "@/components/ui";
 
 export const metadata: Metadata = { title: "Link not active", robots: { index: false, follow: false } };
 
@@ -7,15 +8,8 @@ export const metadata: Metadata = { title: "Link not active", robots: { index: f
 // so without telling which (that is the owner's business), and what to do.
 export default function SharedLinkNotFound() {
   return (
-    <Column>
-      <TopBar />
-      <main className="py-16">
-        <h1 className="mighty text-[38px] leading-[0.95] text-fg lg:text-[56px]">This link isn’t active</h1>
-        <p className="mt-3 max-w-prose text-muted">The note’s owner may have stopped sharing it, made a new link, or set this one to end. Ask them for a new link.</p>
-        <div className="mt-8">
-          <ButtonLink href="/">Go to Pervestiga</ButtonLink>
-        </div>
-      </main>
-    </Column>
+    <Page title="This link isn’t active" lead="The note’s owner may have stopped sharing it, made a new link, or set this one to end. Ask them for a new link.">
+      <ButtonLink href="/">Go to Pervestiga</ButtonLink>
+    </Page>
   );
 }

@@ -1,6 +1,7 @@
 // The full-page screens for a crash and a missing page (app/error.tsx, global-error.tsx,
 // not-found.tsx). Never shows the error itself: the raw error goes to the console only.
-import { Button, ButtonLink, Column, TopBar } from "../ui";
+import { Button, ButtonLink } from "../ui";
+import { Page } from "./page-frame";
 
 export const SCREEN_TEXT = {
   crash: { title: "Something went wrong", body: "This page hit a problem. Try again, or go back home." },
@@ -10,18 +11,13 @@ export const SCREEN_TEXT = {
 export function ErrorScreen({ kind, onRetry }: { kind: keyof typeof SCREEN_TEXT; onRetry?: () => void }) {
   const t = SCREEN_TEXT[kind];
   return (
-    <Column>
-      <TopBar />
-      <main className="py-16">
-        <h1 className="mighty text-[38px] leading-[0.95] text-fg lg:text-[56px]">{t.title}</h1>
-        <p className="mt-4 text-muted">{t.body}</p>
-        <div className="mt-8 flex flex-wrap gap-3">
-          {onRetry && <Button onClick={onRetry}>Try again</Button>}
-          <ButtonLink href="/" variant={onRetry ? "neutral" : "primary"}>
-            Go home
-          </ButtonLink>
-        </div>
-      </main>
-    </Column>
+    <Page title={t.title} lead={t.body}>
+      <div className="flex flex-wrap gap-3">
+        {onRetry && <Button onClick={onRetry}>Try again</Button>}
+        <ButtonLink href="/" variant={onRetry ? "soft" : "primary"}>
+          Go home
+        </ButtonLink>
+      </div>
+    </Page>
   );
 }

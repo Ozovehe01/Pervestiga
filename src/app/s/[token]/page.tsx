@@ -1,9 +1,11 @@
 import type { Metadata } from "next";
-import Link from "next/link";
 import { notFound } from "next/navigation";
 import { NotePreview } from "@/components/notes/note-preview";
 import { SharedActions, SharedViewCount } from "@/components/share/shared-actions";
-import { ButtonLink, Column, TopBar } from "@/components/ui";
+import { Page } from "@/components/app/page-frame";
+import { SiteFooter } from "@/components/app/site-footer";
+import { SiteHeader } from "@/components/app/site-header";
+import { ButtonLink } from "@/components/ui";
 import { APP_NAME } from "@/config/app";
 import { isSignedIn } from "@/lib/server/account";
 import { loadShared } from "@/lib/server/shared-note";
@@ -36,20 +38,16 @@ const day = new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short", y
 /** A note shared with invited people, opened by someone who isn't one (or isn't signed in yet). */
 function Restricted({ token, signedIn }: { token: string; signedIn: boolean }) {
   return (
-    <Column>
-      <TopBar />
-      <main className="py-16">
-        <h1 className="mighty text-[38px] leading-[0.95] text-fg lg:text-[56px]">{signedIn ? "You don’t have access to this note" : "Sign in to open this note"}</h1>
-        <p className="mt-3 max-w-prose text-muted">
-          {signedIn
-            ? "It’s shared with specific people. Ask its owner to add your Pervestiga username; it then opens here and in the app, under Shared with me."
-            : "It’s shared with specific people. Sign in with the account its owner added, and it opens here."}
-        </p>
-        <div className="mt-8">
-          {signedIn ? <ButtonLink href="/android">Get the app</ButtonLink> : <ButtonLink href={`/login?next=${encodeURIComponent(sharePath(token))}`}>Sign in</ButtonLink>}
-        </div>
-      </main>
-    </Column>
+    <Page
+      title={signedIn ? "You don’t have access to this note" : "Sign in to open this note"}
+      lead={
+        signedIn
+          ? "It’s shared with specific people. Ask its owner to add your Pervestiga username; it then opens here and in the app, under Shared with me."
+          : "It’s shared with specific people. Sign in with the account its owner added, and it opens here."
+      }
+    >
+      {signedIn ? <ButtonLink href="/#download">Get the app</ButtonLink> : <ButtonLink href={`/login?next=${encodeURIComponent(sharePath(token))}`}>Sign in</ButtonLink>}
+    </Page>
   );
 }
 
@@ -72,11 +70,14 @@ export default async function SharedNotePage({ params }: Props) {
     urls: urls[i] ?? {},
     hrefs: c.last_run?.outputs ? c.last_run.outputs.items.map((_item, n) => sharedOutputPath(token, i, n)) : null,
   }));
-  const link = "text-fg underline decoration-line underline-offset-4 hover:decoration-fg";
+  const facts = [
+    { what: "Shared by", is: note.mine ? "You" : note.author ? `@${note.author}` : "" },
+    { what: "Updated", is: day.format(new Date(note.note.updated_at)) },
+  ].filter((f) => f.is);
 
   return (
-    <Column className="pb-24">
-      <TopBar
+    <>
+      <SiteHeader
         right={
           <SharedActions
             token={token}
@@ -92,42 +93,24 @@ export default async function SharedNotePage({ params }: Props) {
           />
         }
       />
-      <main>
-        <p className="mt-2 text-xs text-muted">
-          {note.mine ? (
-            "Your note, as the people you shared it with see it. Change it in the app"
-          ) : (
-            <>
-              {note.access === "people" ? "Shared with you" : "Shared note"}
-              {note.author && <> · by @{note.author}</>}
-            </>
-          )}{" "}
-          · updated {day.format(new Date(note.note.updated_at))}
-        </p>
-        <NotePreview note={{ title, notes: body, outcome: note.note.outcome }} cells={note.cells} outputs={outputs} showCode={note.show_code} />
-        {signedIn ? (
-          <footer className="mt-16 border-t border-line pt-6 text-sm text-muted">
-            <p>
-              Shared with{" "}
-              <Link href="/" className={link}>
-                {APP_NAME}
-              </Link>
-              .
-            </p>
-          </footer>
-        ) : (
-          <aside aria-label={`About ${APP_NAME}`} className="card mt-16 flex flex-col gap-4 py-5 sm:flex-row sm:items-center sm:justify-between">
-            <div>
-              <p className="mighty text-[19px] leading-snug text-fg">Your experiments, kept like this.</p>
-              <p className="mt-1 text-[14px] leading-relaxed text-muted">The question, the code, the results and what worked, in one note. A free app for Android.</p>
-            </div>
-            <ButtonLink href="/android" size="sm" className="shrink-0">
-              Get the app
-            </ButtonLink>
-          </aside>
-        )}
+      <main id="main" className="wrap pb-24 lg:pb-36">
+        <NotePreview note={{ title, notes: body, outcome: note.note.outcome }} cells={note.cells} outputs={outputs} showCode={note.show_code} facts={facts}>
+          {note.mine && <p className="mt-16 border-t border-line pt-5 text-[14px] text-muted">This is how the people you shared it with see it. Change it in the app.</p>}
+          {!signedIn && (
+            <aside aria-label={`About ${APP_NAME}`} className="card mt-20 flex flex-col gap-5 py-7 sm:flex-row sm:items-center sm:justify-between">
+              <div>
+                <p className="mighty text-[24px] leading-tight">Keep your own experiments like this.</p>
+                <p className="mt-1.5 text-[15px] leading-relaxed text-muted">The question, the code, the results and what worked, in one note.</p>
+              </div>
+              <ButtonLink href="/#download" className="shrink-0">
+                Get the app
+              </ButtonLink>
+            </aside>
+          )}
+        </NotePreview>
       </main>
+      <SiteFooter />
       {!note.mine && <SharedViewCount token={token} />}
-    </Column>
+    </>
   );
 }

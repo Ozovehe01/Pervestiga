@@ -19,11 +19,11 @@ export default async function AccountPage() {
   return (
     <LegalPage path="/account" title="You’re signed in" lead="Pervestiga is an app. Open it on your phone and sign in with this account.">
       <section aria-label="Get the app">
-        <ButtonLink href={ANDROID_APK_URL} download className="w-full sm:w-auto">
-          <IconDownload className="size-[18px]" />
+        <ButtonLink href={ANDROID_APK_URL} download className="max-sm:w-full">
+          <IconDownload />
           Download for Android
         </ButtonLink>
-        <p className="mt-3 text-[13px] leading-relaxed text-muted">Notes you made on this site are there too. <Link href="/windows" className="underline underline-offset-4">Pervestiga for Windows</Link> doesn’t open them yet.</p>
+        <p className="mt-4 max-w-[40rem] text-[15px] leading-relaxed text-muted">Notes you made on this site are there too. <Link href="/windows" className="link">Pervestiga for Windows</Link> doesn’t open them yet.</p>
       </section>
       <Section title="Your account">
         <Topic title="Your notes">

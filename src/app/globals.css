@@ -18,11 +18,13 @@
   --ok: #5cc48c;
   --run: #8fc1ff;
   --fail: #ea7466;
-  --hl-keyword: #dfe5e8;
-  --hl-string: #9fb4c4;
-  --hl-number: #c3ccd1;
+  /* Code: the language's own words are the page's text, set heavier; what is written out is a metal
+     (words brass, numbers copper); the names of types and functions are steel. */
+  --hl-keyword: #eef2f4;
+  --hl-string: #d6bd87;
+  --hl-number: #e3a97c;
   --hl-comment: #828d94;
-  --hl-type: #b2bdc3;
+  --hl-type: #a3c0d0;
   /* Depth: a raised surface; only menus and dialogs cast a shadow. */
   --raise: #12161a;
   /* A terminal's sixteen colours, from the same palette. */
@@ -67,10 +69,10 @@
   --run: #1757b0;
   --fail: #a5372a;
   --hl-keyword: #0b0d0f;
-  --hl-string: #3a5468;
-  --hl-number: #333c42;
+  --hl-string: #6b5212;
+  --hl-number: #8b4513;
   --hl-comment: #545f66;
-  --hl-type: #2c353a;
+  --hl-type: #2f566b;
   --raise: #f7f9fa;
   --t0: #2b3338; --t1: #a5372a; --t2: #176a40; --t3: #76540a; --t4: #1757b0; --t5: #7a3f96; --t6: #17626d; --t7: #545f66;
   --t8: #545f66; --t9: #a5372a; --t10: #176a40; --t11: #76540a; --t12: #1757b0; --t13: #7a3f96; --t14: #17626d; --t15: #0b0d0f;
@@ -179,7 +181,16 @@
 .prose-notes a.note-link { text-decoration-style: solid; text-decoration-color: var(--muted); }
 .prose-notes .note-link-missing { color: var(--faint); text-decoration: underline dotted; text-underline-offset: 3px; cursor: default; }
 
-/* ------------------------------------------------------------ surfaces and labels */
+/* ------------------------------------------------------------ the page */
+/* One measure for every page: the header, the text and the footer keep the same edges. */
+@utility wrap {
+  margin-inline: auto;
+  width: 100%;
+  max-width: 1320px;
+  padding-inline: 20px;
+  @media (width >= 40rem) { padding-inline: 32px; }
+  @media (width >= 64rem) { padding-inline: 48px; }
+}
 /* A title: the interface's own letters at their widest and heaviest, set tight. */
 @utility mighty {
   font-family: var(--font-sans);
@@ -197,6 +208,63 @@
   font-size: 13px;
   font-weight: 500;
   color: var(--muted);
+}
+/* A link in running text: one line under it, which darkens when it is pointed at. */
+@utility link {
+  color: var(--fg);
+  text-decoration: underline 1px var(--faint);
+  text-underline-offset: 0.24em;
+  &:hover { text-decoration-color: currentColor; }
+}
+/* A filled shape with its corners cut straight, as the mark's are, in every browser: --face is its fill and --edge its outline. */
+@utility struck {
+  --cut: 7px;
+  position: relative;
+  isolation: isolate;
+  &::before,
+  &::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    background: var(--edge, var(--face));
+    clip-path: polygon(var(--cut) 0, calc(100% - var(--cut)) 0, 100% var(--cut), 100% calc(100% - var(--cut)), calc(100% - var(--cut)) 100%, var(--cut) 100%, 0 calc(100% - var(--cut)), 0 var(--cut));
+    transition: inherit;
+  }
+  &::after {
+    inset: 1px;
+    background: var(--face);
+  }
+}
+
+/* A slider: a hairline, the part behind the handle in full, and a handle cut like the mark. */
+.slide {
+  appearance: none;
+  height: 44px;
+  background: none;
+  cursor: grab;
+}
+.slide:active { cursor: grabbing; }
+.slide:disabled { opacity: 0; }
+.slide::-webkit-slider-runnable-track { height: 2px; background: linear-gradient(to right, var(--fg) var(--at), var(--line) var(--at)); }
+.slide::-moz-range-track { height: 2px; background: linear-gradient(to right, var(--fg) var(--at), var(--line) var(--at)); }
+.slide::-webkit-slider-thumb {
+  appearance: none;
+  width: 12px;
+  height: 22px;
+  margin-top: -10px;
+  border: 0;
+  border-radius: 0;
+  background: var(--fg);
+  clip-path: polygon(3px 0, 9px 0, 100% 3px, 100% 19px, 9px 100%, 3px 100%, 0 19px, 0 3px);
+}
+.slide::-moz-range-thumb {
+  width: 12px;
+  height: 22px;
+  border: 0;
+  border-radius: 0;
+  background: var(--fg);
+  clip-path: polygon(3px 0, 9px 0, 100% 3px, 100% 19px, 9px 100%, 3px 100%, 0 19px, 0 3px);
 }
 
 /* ------------------------------------------------------------ motion */

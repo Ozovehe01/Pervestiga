@@ -1,6 +1,6 @@
 // The product name lives here and only here. Renaming the app = editing this file.
 export const APP_NAME = "Pervestiga";
-export const APP_DESCRIPTION = "A research notebook for your code.";
+export const APP_DESCRIPTION = "A lab notebook on your own device";
 
 // AI (user-decided 2026-11-25): one AI for everyone, Pervestiga's own Claude account (lib/server/llm.ts,
 // ANTHROPIC_API_KEY on the server). Each person picks Sonnet (the default) or Haiku. Two limits per

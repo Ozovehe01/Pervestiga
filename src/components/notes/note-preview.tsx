@@ -1,5 +1,5 @@
-// A note shown read-only, built from the note screen's own pieces: the title
-// type, the outcome row, the rendered body, the code block header, highlighted code,
+// A note shown read-only, on the site's own columns: its title as a page's, what is known of it at the
+// left, and from the fifth column on the note itself: the rendered body, the code block header, highlighted code,
 // the saved output panel and its figures, tables and charts, and each cell's notes
 // ("Note before run" above, "Note after run" below its output; empty ones show nothing). No inputs, no Run, no
 // data access; it renders on the server, so it ships no editor or runtime code.
@@ -10,7 +10,8 @@ import { fromLastRun } from "@/lib/run/last-run";
 import type { Note, Cell } from "@/lib/notes/schemas";
 import { cn } from "@/lib/ui/format";
 import { FoldedCode } from "../code/folded-code";
-import { CellNoteText, NOTE_META_ROW_CLASS, NOTE_TITLE_CLASS, RenderedBody, CELL_FRAME } from "./note-parts";
+import { PAGE_COLUMNS } from "../app/page-frame";
+import { CellNoteText, RenderedBody, CELL_FRAME } from "./note-parts";
 import { RunOutput } from "../outputs/run-output";
 import { RunOutputs } from "../outputs/run-outputs";
 import { edgeOf } from "@/lib/run/edge";
@@ -28,30 +29,48 @@ export function NotePreview({
   cells,
   outputs = [],
   showCode = true,
+  facts = [],
+  children,
 }: {
   note: Pick<Note, "title" | "notes" | "outcome">;
   cells: readonly PreviewCell[];
   outputs?: readonly Outputs[];
   /** False for a note shared with its results only: each cell shows its notes and what it made, not its code. */
   showCode?: boolean;
+  /** What else is known of the note, above its outcome: who shared it, when it changed. */
+  facts?: readonly { what: string; is: string }[];
+  /** What follows the note, in its column. */
+  children?: React.ReactNode;
 }) {
+  const known = [...facts, ...(note.outcome ? [{ what: "Outcome", is: OUTCOME_LABEL[note.outcome] }] : [])];
   return (
     <>
-      <div data-part="question">
-        <h2 className={cn(NOTE_TITLE_CLASS, "break-words")}>{note.title}</h2>
-        {note.outcome && (
-          <div className={NOTE_META_ROW_CLASS} data-part="outcome">
-            <span>Outcome</span>
-            <span className="inline-flex min-h-12 items-center text-fg">{OUTCOME_LABEL[note.outcome]}</span>
+      <h1 className="mighty max-w-[24ch] break-words pt-8 text-[min(9.5vw,38px)] leading-none lg:pt-14 lg:text-[clamp(44px,3.9vw,56px)]">{note.title}</h1>
+      <div className={PAGE_COLUMNS}>
+        <div className="lg:col-span-4">
+          {known.length > 0 && (
+            <dl data-part={note.outcome ? "outcome" : undefined} className="grid grid-cols-[auto_1fr] gap-x-5 gap-y-1.5 text-[14px] leading-relaxed lg:sticky lg:top-8">
+              {known.map((k) => (
+                <div key={k.what} className="contents">
+                  <dt className="text-muted">{k.what}</dt>
+                  <dd>{k.is}</dd>
+                </div>
+              ))}
+            </dl>
+          )}
+        </div>
+        <div className="min-w-0 max-w-[50rem] lg:col-span-8">
+          <div data-part="question">
+            <RenderedBody value={note.notes} />
           </div>
-        )}
-        <RenderedBody value={note.notes} reserve={false} />
+          <section aria-label="Code" className="mt-14">
+            {cells.map((s, i) => (
+              <CellView key={s.id} cell={s} index={i} outputs={outputs[i] ?? NO_OUTPUTS} showCode={showCode} />
+            ))}
+          </section>
+          {children}
+        </div>
       </div>
-      <section aria-label="Code" className="mt-10">
-        {cells.map((s, i) => (
-          <CellView key={s.id} cell={s} index={i} outputs={outputs[i] ?? NO_OUTPUTS} showCode={showCode} />
-        ))}
-      </section>
     </>
   );
 }
@@ -75,7 +94,7 @@ function CellView({ cell, index, outputs, showCode }: { cell: PreviewCell; index
             <StaticCode code={cell.content} language={cell.language} label={`Code ${index + 1}`} />
           </FoldedCode>
         ) : (
-          <p className="pb-2 text-xs text-faint">The author shared the results, not the code.</p>
+          <p className="pb-2 text-[13px] text-muted">The author shared the results, not the code.</p>
         )}
       </div>
       {run && (

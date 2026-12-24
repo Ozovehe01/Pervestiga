@@ -55,8 +55,8 @@ export function TakeNotes() {
     <>
       <p>{kept === null ? (error ? "Your notes couldn’t be listed." : "Looking…") : empty ? "No notes are kept here." : `${what} in one zip, a folder for each note: its text, code, results and a Jupyter notebook.`}</p>
       {!empty && (
-        <Button onClick={() => void take()} loading={at !== null} disabled={kept === null && !error} className="w-full sm:w-auto">
-          {!at && <IconDownload className="size-[18px]" />}
+        <Button onClick={() => void take()} loading={at !== null} disabled={kept === null && !error} className="max-sm:w-full">
+          {!at && <IconDownload />}
           {at ? `Preparing ${at.done} of ${at.of}` : "Download all my notes"}
         </Button>
       )}

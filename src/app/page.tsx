@@ -1,113 +1,169 @@
 import Link from "next/link";
+import { ReliefPlace, ReliefRun, ReliefStage } from "@/components/app/relief";
 import { SiteFooter } from "@/components/app/site-footer";
-import { ButtonLink, IconDownload, Logo, TextLink } from "@/components/ui";
+import { SiteHeader } from "@/components/app/site-header";
+import { ButtonLink, IconDownload } from "@/components/ui";
 import { ANDROID_APK_URL, APP_SIZE, WINDOWS_URL } from "@/config/app";
 
-/** What it does, each in a sentence or two. `only` names the one app that has it, while the other doesn't. */
-const PARTS: readonly { name: string; text: string; only?: string }[] = [
-  { name: "Notes", text: "Write what you expect above a cell and what happened below it. The code, the output and the figures stay between them." },
-  { name: "Your own device", text: "Python runs on your phone or computer, offline too. On Windows, each note is a folder of plain files, and none of it is sent to us." },
-  { name: "Terminal", text: "Install packages, use git and run any other command without leaving the note." },
-  { name: "Servers and GPUs", only: "Android", text: "PyTorch, R, Julia, MATLAB, C, C++ and Fortran run on a server, with a GPU when the code needs one." },
-  { name: "Assistant", only: "Android", text: "Ask for an experiment. It proposes a plan, then writes the code and runs it. A second AI, the Referee, reviews the result." },
-  { name: "Sharing", only: "Android", text: "Send a note by username or link. Export as a Jupyter notebook, a web page or Markdown." },
+/** What is in it, a sentence each, and which of the two apps has it today. */
+const PARTS: readonly { name: string; text: string; on: "Android and Windows" | "Android" }[] = [
+  { name: "On your device", text: "Your notes, code and results are on your phone or computer, and open without a connection.", on: "Android and Windows" },
+  { name: "Cells and a terminal", text: "Run Python in cells, and anything else in a real terminal beside them.", on: "Android and Windows" },
+  { name: "Open files", text: "On Windows a note is a folder of plain files. Android saves each one as Markdown too.", on: "Android and Windows" },
+  { name: "Assistant", text: "Ask for an experiment. It plans, writes and runs the code, and a second AI reviews the result.", on: "Android" },
+  { name: "Heavy work", text: "GPU code, R, Julia, C++ and other languages run on a server, only when a cell needs it.", on: "Android" },
+  { name: "Backup and sharing", text: "Save to your own GitHub, or share a link. Export as a Jupyter notebook, a web page or Markdown.", on: "Android" },
 ];
 
-const LINK = "underline underline-offset-4 hover:text-fg";
+/** What is sent from each app, and where. */
+const LEAVES = [
+  { what: "Your notes", windows: "Stay on your computer", android: "On your phone, with a copy in your account" },
+  { what: "Python cells", windows: "Run on your computer", android: "Run on your phone" },
+  { what: "GPU and other languages", windows: "Not on Windows yet", android: "Run on our server, on a machine deleted afterwards" },
+  { what: "The Assistant", windows: "Not on Windows yet", android: "Sends what an answer needs to Anthropic" },
+  { what: "Account", windows: "None", android: "Needed" },
+] as const;
+
+const APPS = [
+  { name: "Android", href: ANDROID_APK_URL, needs: "Android 8 or later", size: APP_SIZE.android, page: "/android" },
+  { name: "Windows", href: WINDOWS_URL, needs: "Windows 10 or 11, 64-bit", size: APP_SIZE.windows, page: "/windows" },
+] as const;
+
+const TITLE = "mighty text-[30px] leading-[1.02] lg:text-[44px]";
+/** A row of the lists: a name, what is said of it, and a fact or an action at the end, on the page's own columns. */
+const ROW = "grid gap-x-6 gap-y-2 border-t border-line py-6 lg:grid-cols-12 lg:py-7";
 
 /** The app as it looks, in the page's own theme: the whole window, and on a phone its note alone, large enough to read. */
 function Screen({ theme, className }: { theme: "light" | "dark"; className: string }) {
   return (
     <picture className={className}>
-      <source media="(max-width: 639px)" srcSet={`/app/note-${theme}-phone.webp`} width={1194} height={1990} />
+      <source media="(max-width: 639px)" srcSet={`/app/note-${theme}-phone.webp`} width={1178} height={1800} />
       <img
         src={`/app/note-${theme}.webp`}
-        width={2400}
-        height={1712}
+        width={2480}
+        height={1892}
         loading="lazy"
-        alt="A note in Pervestiga: the question, what was expected, the code, its scores and figure, and what was found, with a terminal beside it."
+        alt="A note in Pervestiga: the question, what was expected, the code, its scores and figures, and what was found, with a terminal beside it in the same folder."
         className="h-auto w-full"
       />
     </picture>
   );
 }
 
-// The front page: what Pervestiga is, how it looks, what it does, and the downloads. The notebook itself is the app.
+// The front page: what Pervestiga is, how it looks, what is in it, what leaves the device, and the downloads.
 export default function Home() {
   return (
-    <div className="mx-auto w-full max-w-[1240px] px-5 lg:px-10">
-      <header className="flex h-16 items-center justify-between">
-        <Logo />
-        <nav aria-label="Site" className="flex items-center gap-5">
-          <TextLink href="/guide">Guide</TextLink>
-          <TextLink href="#download" strong>Get the app</TextLink>
-        </nav>
-      </header>
-
-      <main>
-        <section className="grid gap-x-16 gap-y-7 pb-12 pt-10 lg:grid-cols-[minmax(0,7fr)_minmax(0,5fr)] lg:items-end lg:pb-14 lg:pt-20">
-          <h1 className="mighty text-[38px] leading-[1.02] lg:text-[60px]">A research notebook that runs your code.</h1>
-          <div>
-            <p className="max-w-[34rem] text-[17px] leading-relaxed text-muted">Write what you expect, run the experiment, and keep the code, the figures and the result in one note.</p>
-            <div className="mt-6 flex flex-col gap-3 sm:flex-row">
-              <ButtonLink href={ANDROID_APK_URL} download>
-                <IconDownload className="size-[18px]" />
+    <>
+      <ReliefStage>
+        <SiteHeader />
+        <main id="main" className="wrap grid lg:grid-cols-12 lg:gap-x-6">
+          <h1 className="mighty pt-8 text-[min(12.2vw,72px)] leading-[0.95] lg:col-span-12 lg:pb-11 lg:pt-14 lg:text-[clamp(56px,5.7vw,88px)]">
+            A lab <br className="lg:hidden" />
+            notebook <br />
+            on your own <br />
+            device.
+          </h1>
+          <div className="pt-6 lg:order-3 lg:col-span-5 lg:pt-11">
+            <p className="max-w-[31rem] text-[17px] leading-relaxed text-muted lg:text-[19px] lg:leading-[1.55]">Write the question, run the code and keep the result, on your phone or computer. It works offline.</p>
+            <div className="mt-7 flex flex-col gap-3 sm:flex-row">
+              {/* The one for the device in hand leads. */}
+              <ButtonLink href={ANDROID_APK_URL} download className="pointer-fine:order-2 pointer-fine:text-fg pointer-fine:[--edge:var(--line)] pointer-fine:[--face:var(--tint)] pointer-fine:hover:[--edge:var(--faint)]">
+                <IconDownload />
                 Download for Android
               </ButtonLink>
-              <ButtonLink href={WINDOWS_URL} download variant="soft">
-                <IconDownload className="size-[18px]" />
+              <ButtonLink href={WINDOWS_URL} download className="pointer-coarse:text-fg pointer-coarse:[--edge:var(--line)] pointer-coarse:[--face:var(--tint)]">
+                <IconDownload />
                 Download for Windows
               </ButtonLink>
             </div>
           </div>
-        </section>
+          {/* The coil's place. On a wide screen its edge runs out between the title and the text. */}
+          <div className="relative h-[calc(var(--r)*2.1)] [--r:min(32vw,190px)] lg:order-2 lg:col-span-12 lg:h-0 lg:[--r:clamp(210px,21.5vw,340px)]">
+            <ReliefPlace className="left-1/2 top-[calc(var(--r)*1.05)] h-(--r) lg:left-auto lg:right-[calc(var(--r)*0.95)] lg:top-0" />
+            <noscript>
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img src="/relief.svg" alt="" className="absolute left-[calc(50%-var(--r)*1.333)] top-[calc(var(--r)*-0.2)] w-[calc(var(--r)*2.667)] max-w-none lg:left-auto lg:right-[calc(var(--r)*-0.383)] lg:top-[calc(var(--r)*-1.253)]" />
+            </noscript>
+          </div>
+          <ReliefRun className="pb-14 lg:order-4 lg:col-span-4 lg:col-start-9 lg:pb-24 lg:pt-[calc(clamp(210px,21.5vw,340px)*1.06)]" />
+        </main>
+      </ReliefStage>
 
+      <div className="wrap">
         {/* On a phone the picture has the screen's full width. */}
         <figure>
           <div className="border-y border-line max-sm:-mx-5 sm:border">
             <Screen theme="dark" className="hidden dark:block" />
             <Screen theme="light" className="block dark:hidden" />
           </div>
-          <figcaption className="mt-3 text-[13px] text-faint">An example note. The code, the scores and the figure are from a real run.</figcaption>
+          <figcaption className="mt-3 text-[13px] text-muted">An example note. The code, the scores and the figure are from a real run.</figcaption>
         </figure>
 
-        <section aria-labelledby="what" className="pt-20 lg:pt-28">
-          <h2 id="what" className="mighty text-[26px] leading-tight lg:text-[32px]">What it does</h2>
-          <dl className="mt-8 grid gap-x-12 gap-y-9 sm:grid-cols-2 lg:mt-10 lg:grid-cols-3 lg:gap-y-12">
+        <section aria-labelledby="what" className="pt-24 lg:pt-36">
+          <h2 id="what" className={TITLE}>In the app</h2>
+          <dl className="mt-10 border-b border-line lg:mt-14">
             {PARTS.map((p) => (
-              <div key={p.name}>
-                <dt className="text-[17px] font-semibold leading-snug">
-                  {p.name}
-                  {p.only && <span className="ml-2 text-[13px] font-normal text-faint">{p.only}</span>}
-                </dt>
-                <dd className="mt-2 text-[15px] leading-relaxed text-muted">{p.text}</dd>
+              <div key={p.name} className={ROW}>
+                <dt className="text-[19px] font-semibold leading-snug tracking-[-0.01em] lg:col-span-4">{p.name}</dt>
+                <dd className="max-w-[36rem] text-[16px] leading-relaxed text-muted lg:col-span-5">{p.text}</dd>
+                <dd className="text-[14px] leading-relaxed text-faint lg:col-span-3 lg:text-right">{p.on}</dd>
               </div>
             ))}
           </dl>
         </section>
 
-        <section id="download" aria-labelledby="get" className="scroll-mt-6 pb-20 pt-20 lg:pb-28 lg:pt-28">
-          <h2 id="get" className="mighty text-[26px] leading-tight lg:text-[32px]">Download</h2>
-          <p className="mt-3 text-[15px] leading-relaxed text-muted">Free, no card. Mac and Linux come later.</p>
-          <div className="mt-8 grid gap-x-12 gap-y-8 border-t border-line pt-8 sm:grid-cols-2">
-            {[
-              { name: "Android", href: ANDROID_APK_URL, needs: `Android 8 or later, about ${APP_SIZE.android}.`, page: "/android" },
-              { name: "Windows", href: WINDOWS_URL, needs: `Windows 10 or 11 (64-bit), about ${APP_SIZE.windows}. No account.`, page: "/windows" },
-            ].map((a) => (
-              <div key={a.name}>
-                <h3 className="text-[17px] font-semibold leading-snug">{a.name}</h3>
-                <p className="mt-2 text-[15px] leading-relaxed text-muted">{a.needs}</p>
-                <p className="mt-3 flex gap-6 text-[15px]">
-                  <Link href={a.href} download aria-label={`Download for ${a.name}`} className={LINK}>Download</Link>
-                  <Link href={a.page} className={`${LINK} text-muted`}>How to install it</Link>
-                </p>
-              </div>
-            ))}
-          </div>
+        <section aria-labelledby="leaves" className="pt-24 lg:pt-36">
+          <h2 id="leaves" className={TITLE}>What leaves your device</h2>
+          <table className="mt-10 w-full table-fixed border-collapse border-b border-line text-left text-[16px] leading-relaxed lg:mt-14">
+            <thead className="max-lg:sr-only">
+              <tr className="text-[13px] text-muted">
+                <th scope="col" className="w-[calc((100%+24px)/3)] pb-3 font-medium"><span className="sr-only">What</span></th>
+                <th scope="col" className="w-[calc((100%+24px)/3)] pb-3 font-medium">Windows</th>
+                <th scope="col" className="pb-3 font-medium">Android</th>
+              </tr>
+            </thead>
+            <tbody>
+              {LEAVES.map((l) => (
+                <tr key={l.what} className="border-t border-line align-top max-lg:block max-lg:py-5">
+                  <th scope="row" className="font-semibold max-lg:block max-lg:pb-1.5 max-lg:text-[19px] lg:py-5 lg:pr-6">{l.what}</th>
+                  {(["windows", "android"] as const).map((on) => (
+                    <td key={on} className="text-muted max-lg:grid max-lg:grid-cols-[5.5rem_1fr] lg:py-5 lg:pr-6">
+                      <span aria-hidden className="text-faint lg:hidden">{on === "windows" ? "Windows" : "Android"}</span>
+                      {l[on]}
+                    </td>
+                  ))}
+                </tr>
+              ))}
+            </tbody>
+          </table>
+          <p className="mt-5 max-w-[42rem] text-[15px] leading-relaxed text-muted">
+            Next on Android: notes that need no account. More in <Link href="/security" className="link">Security</Link> and <Link href="/privacy" className="link">Privacy</Link>.
+          </p>
         </section>
-      </main>
+
+        <section id="download" aria-labelledby="get" className="scroll-mt-6 pb-24 pt-24 lg:pb-36 lg:pt-36">
+          <h2 id="get" className={TITLE}>Download</h2>
+          <p className="mt-4 text-[16px] leading-relaxed text-muted">Free, with no card. Mac and Linux come later.</p>
+          <ul className="mt-10 border-b border-line lg:mt-14">
+            {APPS.map((a) => (
+              <li key={a.name} className={`${ROW} items-center`}>
+                <h3 className="text-[19px] font-semibold leading-snug tracking-[-0.01em] lg:col-span-4">{a.name}</h3>
+                <p className="text-[16px] leading-relaxed text-muted lg:col-span-5">
+                  {a.needs}. About {a.size}. <Link href={a.page} className="link">How to install it</Link>
+                </p>
+                <p className="mt-3 lg:col-span-3 lg:mt-0 lg:text-right">
+                  <ButtonLink href={a.href} download aria-label={`Download for ${a.name}`} className="max-sm:w-full">
+                    <IconDownload />
+                    Download
+                  </ButtonLink>
+                </p>
+              </li>
+            ))}
+          </ul>
+        </section>
+      </div>
 
       <SiteFooter />
-    </div>
+    </>
   );
 }

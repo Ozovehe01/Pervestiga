@@ -1,13 +1,15 @@
+import { readFile } from "node:fs/promises";
+import { join } from "node:path";
 import { ImageResponse } from "next/og";
 import { APP_NAME } from "@/config/app";
 import { OUTCOME_LABEL } from "@/lib/notes/outcome";
 import { loadShared } from "@/lib/server/shared-note";
 import { shareDescription } from "@/lib/share/share";
-import { BRAND, logoSvg } from "@/lib/ui/brand";
+import { BRAND, NAME } from "@/lib/ui/brand";
 import { displayTitle } from "@/lib/ui/format";
 
-// The card a shared link shows in chats and feeds: the note's title, its first line, its outcome,
-// who shared it, and the mark. From the same cached read as the page; an inactive link gets a plain card.
+// The card a shared link shows in chats and feeds: the note's title, its first line, its outcome and
+// who shared it, set as the page sets them. From the same cached read as the page; an inactive link gets a plain card.
 export const size = { width: 1200, height: 630 };
 export const contentType = "image/png";
 export const alt = "A note shared on Pervestiga";
@@ -21,25 +23,24 @@ export default async function Image({ params }: { params: Promise<{ token: strin
   const line = page ? shareDescription(page.note.note.notes, 140) : "";
   const outcome = page?.note.note.outcome ? OUTCOME_LABEL[page.note.note.outcome] : null;
   const by = page?.note.author ? `@${page.note.author}` : null;
-  const logo = `data:image/svg+xml;base64,${Buffer.from(logoSvg({ padding: 0.18 })).toString("base64")}`;
+  const name = `data:image/svg+xml;base64,${Buffer.from(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${NAME.width} ${NAME.height}"><path d="${NAME.path}" fill="${BRAND.frost}"/></svg>`).toString("base64")}`;
+  const [wide, text] = await Promise.all([
+    // next.config.ts takes them along (outputFileTracingIncludes).
+    readFile(join(process.cwd(), "src/app/fonts/archivo-wide.ttf")),
+    readFile(join(process.cwd(), "src/app/fonts/archivo-text.ttf")),
+  ]);
+  const facts = [by && `Shared by ${by}`, outcome].filter(Boolean).join("  ·  ");
   return new ImageResponse(
     (
-      <div style={{ width: "100%", height: "100%", display: "flex", flexDirection: "column", justifyContent: "space-between", background: BRAND.iron, color: BRAND.frost, padding: 72, fontFamily: "sans-serif" }}>
-        <div style={{ display: "flex", alignItems: "center", gap: 18, fontSize: 30, opacity: 0.85 }}>
-          <img src={logo} width={56} height={56} alt="" style={{ borderRadius: 12 }} />
-          <span>{APP_NAME}</span>
-          <span style={{ opacity: 0.5 }}>· shared note</span>
+      <div style={{ width: "100%", height: "100%", display: "flex", flexDirection: "column", justifyContent: "space-between", background: BRAND.iron, color: BRAND.frost, padding: 72, fontFamily: "text" }}>
+        <img src={name} width={(34 * NAME.width) / 100} height={(34 * NAME.height) / 100} alt="" />
+        <div style={{ display: "flex", flexDirection: "column", gap: 26 }}>
+          <div style={{ fontFamily: "wide", fontSize: title.length > 50 ? 56 : 76, lineHeight: 1, letterSpacing: "-0.035em", display: "flex" }}>{title.length > 90 ? `${title.slice(0, 89)}…` : title}</div>
+          {line && <div style={{ fontSize: 30, lineHeight: 1.4, color: "#a4aeb4", display: "flex" }}>{line}</div>}
         </div>
-        <div style={{ display: "flex", flexDirection: "column", gap: 22 }}>
-          <div style={{ fontSize: title.length > 60 ? 54 : 68, lineHeight: 1.1, letterSpacing: -1, display: "flex" }}>{title.length > 110 ? `${title.slice(0, 109)}…` : title}</div>
-          {line && <div style={{ fontSize: 30, lineHeight: 1.35, opacity: 0.7, display: "flex" }}>{line}</div>}
-        </div>
-        <div style={{ display: "flex", gap: 24, fontSize: 28, opacity: 0.8 }}>
-          {outcome && <span style={{ border: `2px solid ${BRAND.frost}55`, borderRadius: 999, padding: "6px 20px" }}>{outcome}</span>}
-          {by && <span style={{ padding: "8px 0" }}>{by}</span>}
-        </div>
+        <div style={{ display: "flex", borderTop: "2px solid #20272b", paddingTop: 28, fontSize: 28 }}>{facts || "A lab notebook on your own device"}</div>
       </div>
     ),
-    size,
+    { ...size, fonts: [{ name: "wide", data: wide, style: "normal" }, { name: "text", data: text, style: "normal" }] },
   );
 }

@@ -2,157 +2,133 @@ import Link from "next/link";
 import { LegalPage, Section, Topic } from "@/components/app/legal-page";
 import { GPU_RUNS } from "@/config/app";
 
-export const metadata = { title: "Guide" };
+export const metadata = { title: "Guide", description: "How to use Pervestiga: notes, cells and the terminal, on Android and Windows." };
 
-// Getting started, one folder per topic: its one-line summary is the gist; open it for the how.
+// How to use it: what is the same in both apps, then what each has of its own.
 export default function GuidePage() {
   return (
-    <LegalPage path="/guide" title="Guide" lead="One note per experiment: what you expect, the code, and what happened. This is how the Android app works.">
-      <Section title="Basics">
+    <LegalPage path="/guide" title="Guide" lead="One note for each experiment: what you expect, the code, and what happened.">
+      <Section title="Start">
         <Topic title="Get the app">
-          <p><Link href="/android">Download it for Android</Link> (Android 8 or later) and make an account in it. There is an <Link href="/windows">app for Windows</Link> too, with cells and a terminal.</p>
-          <p>If you used Pervestiga in a browser: the notebook is the app now. Sign in there with the same account and your notes are in it. To download a copy of everything, open <Link href="/account">your account</Link>.</p>
+          <p>For <Link href="/android">Android</Link> or <Link href="/windows">Windows</Link>. Windows needs no account; Android asks you to make one.</p>
+          <p>If you used Pervestiga in a browser: sign in to the Android app with the same account and your notes are in it. <Link href="/account">Your account</Link> gives you a copy of everything.</p>
         </Topic>
         <Topic title="Write a note">
-          <p>Write your question. Add a code cell with what you expect above it, and run it. Write what happened below, then mark the note Successful or Failed.</p>
-          <ul>
-            <li><strong>Run</strong> on a cell runs it. <strong>Run all</strong> stops at the first failure.</li>
-            <li>Pin, Move, Export and Delete are at the end of every note. <strong>Export</strong> gives a Jupyter notebook, a web page or Markdown.</li>
-            <li>Deleted notes wait 30 days in <strong>Recently deleted</strong>.</li>
-          </ul>
+          <p>Write your question. Add a cell, say what you expect above it, and run it. Say what happened below it, then mark the note Successful or Failed.</p>
         </Topic>
-        <Topic title="Where code runs">
-          <p>Python runs on your phone, offline, with NumPy, pandas, SciPy, scikit-learn and matplotlib. PyTorch, TensorFlow, R, Julia, MATLAB, C, C++ and Fortran go to the server by themselves, with a GPU when needed.</p>
-          <ul>
-            <li><strong>Length:</strong> up to an hour. Ask for more with <code>#&nbsp;timeout:&nbsp;6h</code>, up to nearly a day.</li>
-            <li><strong>GPU:</strong> {GPU_RUNS.perDay} runs a day; each hour counts as one. Pick a bigger one with <code>#&nbsp;gpu:&nbsp;H100</code>, <code>A100-80GB</code> or <code>L40S</code>.</li>
-            <li><strong>Lab:</strong> files saved in <code>/lab</code> stay for your next runs.</li>
-            <li><strong>Choose yourself:</strong> <strong>Where it runs</strong>, in a cell&apos;s menu, picks the machine and the time limit, and shows what it costs first.</li>
-          </ul>
-          <p>A run on the server is watched. If its loss turns into NaN or infinity and stays that way, it&apos;s stopped. If the loss climbs, the GPU sits idle or the output goes quiet, the cell tells you.</p>
-          <p>What a run prints is laid out for reading: tables as tables, each value beside its name, long logs folded. <strong>As printed</strong>, under the output, shows the exact text.</p>
+        <Topic title="Run a cell">
+          <p>Cells run Python on your device. The line down a cell’s side is its last run: green worked, red failed, blue is running, dashed means that the code changed since.</p>
+          <p>Jupyter’s commands work as they do there: <code>!git clone …</code>, <code>%pip install …</code>, <code>%timeit</code>, and a whole <code>%%bash</code> cell on Android. Any other command belongs in the terminal, and the cell offers to run it there.</p>
         </Topic>
-        <Topic title="Use your own Hugging Face account">
-          <p>Python cells can also run on Hugging Face&apos;s machines, billed to you by Hugging Face. They don&apos;t use your GPU runs here.</p>
+      </Section>
+
+      <Section title="On Windows">
+        <Topic title="A note is a folder">
+          <p>Your notes are in <code>Pervestiga</code>, in your user folder. In each note’s folder:</p>
           <ul>
-            <li><strong>Set up:</strong> add credit on Hugging Face, then tap <strong>Allow</strong> beside <strong>Runs on your own account</strong>, in Data under Sources.</li>
-            <li><strong>Use it:</strong> pick <strong>Your Hugging Face account</strong> in <strong>Where it runs</strong>. You see the price and the most the run can cost, and it starts only when you say yes.</li>
-            <li><strong>Not there:</strong> <code>/lab</code> storage and the Assistant, which can&apos;t start these runs. The cell&apos;s output and figures are saved as usual; other files are deleted when the run ends.</li>
+            <li><code>note.md</code>: its title and text</li>
+            <li><code>cells</code>: a file for each cell</li>
+            <li><code>data</code>: its data. Drop files on the note to add them</li>
+            <li><code>results</code>: what each cell’s last run printed and made</li>
+            <li><code>.venv</code>: its own Python and packages</li>
+          </ul>
+          <p>Any program can work there, such as your editor, git or an AI coding tool. What it changes shows in the note.</p>
+        </Topic>
+        <Topic title="The terminal beside the note">
+          <p>It is PowerShell, open in the note’s folder with the note’s own Python. What you <code>pip install</code> there, its cells can import.</p>
+        </Topic>
+        <Topic title="Keyboard on Windows">
+          <ul>
+            <li><kbd>Ctrl Enter</kbd> runs the cell, <kbd>Shift Enter</kbd> goes on to the next, <kbd>Alt Enter</kbd> adds one below.</li>
+            <li><kbd>Ctrl N</kbd> starts a note, <kbd>Ctrl Shift F</kbd> searches them, <kbd>Ctrl F</kbd> finds in the cell.</li>
+            <li><kbd>Ctrl `</kbd> goes to the terminal and back.</li>
           </ul>
         </Topic>
       </Section>
-      <Section title="Terminal and files">
-        <Topic title="The Assistant's computer in the cloud">
-          <p>The Assistant has a Linux computer in the cloud, with a folder for each note. It works there when a job needs more than cells: it writes files, installs tools, runs tests and fixes what fails.</p>
-          <p>Say what you want, and its answer shows each command, what it printed and the files it changed. The note&apos;s files stay for next time. <strong>Undo</strong> puts back the files a request changed.</p>
-        </Topic>
-        <Topic title="Terminal">
-          <p>Tap <strong>Terminal</strong> under a note&apos;s cells. It&apos;s a real one: run any command, install anything, answer a program that asks. Nothing you type is held back, and it works with or without the Assistant.</p>
-          <p>There are two computers. <strong>Phone</strong> is a Linux inside the app, in your phone&apos;s own files. <strong>Cloud</strong> is a bigger machine with a folder for the note. Switch at the top.</p>
+
+      <Section title="On Android">
+        <Topic title="Where code runs">
+          <p>Python runs on your phone, offline, with NumPy, pandas, SciPy, scikit-learn and matplotlib. PyTorch, TensorFlow, R, Julia, MATLAB, C, C++ and Fortran go to a server by themselves, with a GPU when needed.</p>
           <ul>
-            <li><strong>Installs in the cloud:</strong> what <code>pip</code> and <code>npm</code> install stays with the note, for its cells too. Everyday Linux tools such as <code>git</code> and <code>node</code> install the first time you use them.</li>
-            <li><strong>Same files:</strong> the Assistant works in the same folder, so each sees what the other did.</li>
-            <li><strong>Signing in:</strong> when a program needs your browser, its page opens by itself, or a line offers it to tap. Each note keeps its own sign-ins, so another note asks you again.</li>
-            <li><strong>GitHub:</strong> a note&apos;s cloud folder starts empty, so git says there is no repository or remote. Copy one in with <code>git clone</code>, or tap <strong>GitHub</strong> in the Assistant&apos;s ⋮ menu and pick it.</li>
-            <li><strong>Keys:</strong> the rows above your keyboard have the ones it lacks. Tap <strong>ctrl</strong>, <strong>alt</strong> or <strong>shift</strong>, then the other key; tap it twice to keep it held. <strong>•••</strong> has F1 to F12 and the signs.</li>
-            <li><strong>Tabs:</strong> tap <strong>+</strong> for another terminal, and its name to go to it. Closing one stops what runs in it.</li>
-            <li><strong>Cells:</strong> a cell runs Python. Jupyter&apos;s commands work as they do there: <code>!git clone …</code>, <code>%pip install …</code>, <code>%timeit</code>, a whole <code>%%bash</code> cell, and <code>pip install …</code> or <code>ls</code> alone in a cell. Any other command goes in the Terminal, and the cell offers to run it there.</li>
-            <li><strong>Cloud size:</strong> up to 16 CPUs and 64 GB of memory. CPU work has no daily limit; one machine runs for up to 24 hours.</li>
-            <li><strong>GPU:</strong> in the cloud, put <code>gpu</code> in front, with a card and a time if you like: <code>gpu A100 2h python train.py</code>. It starts with a T4 for an hour, and each hour counts as one GPU run. <code>gpu off</code> ends it.</li>
-            <li><strong>A clean machine:</strong> in the cloud, <code>on test1 npm test</code> runs on a separate one with installs of its own and the same files. <code>on test1 off</code> ends it.</li>
+            <li><strong>Length:</strong> up to an hour. Ask for more with <code># timeout: 6h</code>, up to nearly a day.</li>
+            <li><strong>GPU:</strong> {GPU_RUNS.perDay} runs a day; each hour counts as one. Pick a bigger one with <code># gpu: H100</code>, <code>A100-80GB</code> or <code>L40S</code>.</li>
+            <li><strong>Files:</strong> what a run saves in <code>/lab</code> stays for your next runs.</li>
+            <li><strong>Choose yourself:</strong> <strong>Where it runs</strong>, in a cell’s menu, picks the machine and the time limit.</li>
           </ul>
+          <p>A server run whose loss turns into NaN or infinity and stays that way is stopped. If the loss climbs, the GPU sits idle or the output goes quiet, the cell tells you.</p>
         </Topic>
-        <Topic title="Your phone's files">
-          <p>Tap <strong>Phone files</strong> under the chat box and choose a folder. The Assistant can then read, create and change files in it, and cells can open them. <strong>Undo</strong> puts back what it changed there. You can also share a file to Pervestiga from any app.</p>
-          <p>The terminal opens in your phone&apos;s own files, or in the folder if you chose one.</p>
+        <Topic title="The terminal under the cells">
+          <p>Run any command, install anything, answer a program that asks. <strong>Phone</strong> is a Linux inside the app, in your phone’s own files. <strong>Cloud</strong> is a bigger machine with a folder for the note. Switch at the top.</p>
           <ul>
-            <li><strong>Your files:</strong> Android asks you to allow it the first time you use the terminal. Then <code>ls</code> lists your folders, <code>cd Documents</code> goes into one, <code>mkdir thesis</code> makes a folder, <code>cat notes.txt</code> reads a file, <code>nano notes.txt</code> edits it and <code>open photo.jpg</code> opens it in another app. The whole of it is at <code>/sdcard</code>, which some programs show as <code>/mnt/phone</code>. Changes there can&apos;t be undone.</li>
-            <li><strong>Projects:</strong> <code>git</code>, <code>npm</code> and <code>python</code> work in those folders too. Android allows no file names there with <code>: * ? &quot; &lt; &gt; |</code>.</li>
-            <li><strong>Choose:</strong> Settings → <strong>Where the Assistant works</strong>: this phone and the cloud, or the cloud only.</li>
-            <li><strong>A server</strong> you start on the phone, such as <code>python -m http.server</code>, gets a line with its address. <strong>Open page</strong> shows it over the app; close it and you&apos;re back in the terminal.</li>
-            <li><strong>Heavy work</strong> belongs in the cloud. Android ends a command that uses too much memory or starts too many programs, and the terminal says so.</li>
+            <li><strong>Your files:</strong> Android asks you to allow it once. Then <code>ls</code> lists your folders, <code>cd Documents</code> goes into one and <code>open photo.jpg</code> opens a file in another app. The whole of it is at <code>/sdcard</code>. Changes there can’t be undone.</li>
+            <li><strong>Signing in:</strong> when a program needs your browser, its page opens by itself. Each note keeps its own sign-ins.</li>
+            <li><strong>Local pages:</strong> a server you start on the phone, such as <code>python -m http.server</code>, gets a line with its address. <strong>Open page</strong> shows it over the app.</li>
+            <li><strong>Keys:</strong> the rows above your keyboard have the ones it lacks. Tap <strong>ctrl</strong>, <strong>alt</strong> or <strong>shift</strong>, then the other key; tap it twice to hold it.</li>
+            <li><strong>Tabs:</strong> <strong>+</strong> opens another terminal. Closing one stops what runs in it.</li>
             <li><strong>Leaving the app:</strong> a running command keeps going, with a notification that can stop it.</li>
           </ul>
         </Topic>
-        <Topic title="GitHub">
-          <p>Tap <strong>GitHub</strong> in the Assistant&apos;s ⋮ menu. Sign in on GitHub and choose which repositories Pervestiga may open; you come back to where you were. Then pick one and say what to do in it, or save what was made.</p>
+        <Topic title="The cloud machine">
+          <p>Up to 16 CPUs and 64 GB of memory, for up to 24 hours, with no daily limit on CPU work. What you install and save there stays with the note.</p>
           <ul>
-            <li><strong>Saving again</strong> adds to what is there. If the same lines changed on GitHub and here, nothing is sent and you&apos;re told.</li>
-            <li><strong>Left out:</strong> password and key files such as <code>.env</code>, and files over 100 MB. From the cloud, one save can send about 4 MB.</li>
-            <li><strong>The Assistant</strong> can ask to save. It can only send to repositories you&apos;ve said yes to. What you run in the terminal yourself, such as <code>git push</code>, goes wherever your account may.</li>
+            <li><strong>GPU:</strong> put <code>gpu</code> in front, with a card and a time if you like: <code>gpu A100 2h python train.py</code>. Each hour counts as one GPU run. <code>gpu off</code> ends it.</li>
+            <li><strong>A clean machine:</strong> <code>on test1 npm test</code> runs on a separate one, with the same files. <code>on test1 off</code> ends it.</li>
           </ul>
         </Topic>
-      </Section>
-      <Section title="Data and results">
-        <Topic title="Your data">
-          <p>Upload a file, paste its address, or search Hugging Face, Zenodo, OpenML, Dataverse and figshare in <strong>Data</strong>. Any cell opens it by name: <code>pd.read_csv(&quot;iris.csv&quot;)</code>.</p>
-          <p>Keep data a cell built with <code>save_data(&quot;clean.csv&quot;)</code>. Limits: 50 MB a file, 250 MB in all.</p>
+        <Topic title="Data">
+          <p>Upload a file, paste its address, or search Hugging Face, Zenodo, OpenML, Dataverse and figshare in <strong>Data</strong>. Any cell opens it by name: <code>pd.read_csv(&quot;iris.csv&quot;)</code>. Keep what a cell made with <code>save_data(&quot;clean.csv&quot;)</code>. Limits: 50 MB a file, 250 MB in all.</p>
         </Topic>
         <Topic title="Models">
-          <p>Search Hugging Face in <strong>Models</strong>. <strong>Get</strong> copies a model into your lab; <strong>Copy code</strong> loads it straight from Hugging Face.</p>
-          <p>Train in a server cell and save under <code>/lab</code>. The cell shows the loss curve live. Then load, download, try or push the model to your Hugging Face account.</p>
-          <p>For gated or private models and datasets, tap <strong>Connect Hugging Face</strong> in Data, under Sources.</p>
+          <p>Search Hugging Face in <strong>Models</strong>. <strong>Get</strong> copies a model into your lab; <strong>Copy code</strong> loads it straight from Hugging Face. Train in a server cell and save under <code>/lab</code>, then download, try or push the model.</p>
+          <p>For gated or private ones, tap <strong>Connect Hugging Face</strong> in Data, under Sources.</p>
         </Topic>
-        <Topic title="Track runs and find figures">
-          <p>End a cell with <code>log(accuracy=acc, lr=lr)</code> and each run joins the note&apos;s <strong>Runs</strong> table. <strong>Figures</strong> gathers every plot from all your notes.</p>
+        <Topic title="Compare runs">
+          <ul>
+            <li><strong>Runs:</strong> end a cell with <code>log(accuracy=acc, lr=lr)</code> and each run joins the note’s table.</li>
+            <li><strong>Attempts:</strong> <strong>New attempt</strong> copies a note to try one change. The family shows as a tree, each with its score against the note it came from.</li>
+            <li><strong>Code that ran:</strong> every run keeps its exact code. Open it from the cell’s menu to compare or put it back.</li>
+            <li><strong>Figures</strong> gathers every plot from all your notes. <strong>Research map</strong> shows how notes linked with <code className="whitespace-nowrap">[[ ]]</code> connect.</li>
+          </ul>
         </Topic>
-        <Topic title="Compare attempts">
-          <p><strong>New attempt</strong> copies a note so you can try one change. <strong>Attempts</strong> then shows the whole family as a tree, each with its change and its score against the note it came from.</p>
+        <Topic title="GitHub">
+          <p>Tap <strong>GitHub</strong> in the Assistant’s ⋮ menu, sign in, and choose the repositories Pervestiga may open. Then open one to work on, or save a note’s files or a phone folder to it.</p>
+          <p>Password and key files such as <code>.env</code> are left out. If the same lines changed on GitHub and here, nothing is sent and you’re told.</p>
         </Topic>
-        <Topic title="Go back to code that ran">
-          <p>Every run keeps the exact code it ran. Open it from the cell&apos;s menu to see what changed since, or put it back.</p>
+        <Topic title="Share or export a note">
+          <p><strong>Share</strong> adds people by username, or makes a link anyone can open in a browser. Stop sharing ends it at once. <strong>Export</strong>, at the end of a note, gives a Jupyter notebook, a web page or Markdown.</p>
+        </Topic>
+        <Topic title="Use your own Hugging Face account">
+          <p>Python cells can also run on Hugging Face’s machines, billed to you by Hugging Face. Add credit there, then tap <strong>Allow</strong> beside <strong>Runs on your own account</strong>, in Data under Sources, and pick it in <strong>Where it runs</strong>. You see the most a run can cost before it starts.</p>
         </Topic>
       </Section>
-      <Section title="AI">
-        <Topic title="The assistant">
-          <p>Ask about your note, or ask it to do the work: write and run code, find datasets and models, read your figures.</p>
+
+      <Section title="The Assistant, on Android">
+        <Topic title="Ask it">
+          <p>Ask about your note, or ask it to do the work: write and run code, find data, models and papers, read your figures.</p>
           <ul>
-            <li><strong>Clear instructions</strong> (&ldquo;run cell 2&rdquo;) it just does.</li>
-            <li><strong>New work</strong> it proposes first: a plan, a GPU budget and what you asked for. Nothing starts until you say go.</li>
-            <li><strong>Decisions</strong> that are yours, it asks with options to tap.</li>
-            <li><strong>While it works</strong> it tells you what it found and what comes next. The commands and code stay folded; tap a line to see them.</li>
-            <li><strong>To change its course</strong>, write to it: it reads your message after the step it&apos;s on, or at once with <strong>Read now</strong>.</li>
-            <li><strong>By voice:</strong> tap the microphone and speak. Your words go in the box, to check and send.</li>
-            <li><strong>Limits:</strong> runs past the budget are refused. Stop ends it; Undo reverses it. Other notes change only when you tap <strong>Apply</strong>.</li>
+            <li><strong>Clear instructions</strong> (“run cell 2”) it just does.</li>
+            <li><strong>New work</strong> it proposes first, with a plan and a GPU budget. Nothing starts until you say go, and runs past the budget are refused.</li>
+            <li><strong>To change its course</strong>, write to it while it works.</li>
+            <li><strong>Stop</strong> ends it. <strong>Undo</strong> reverses it.</li>
           </ul>
           <p>You can close the app. It keeps going for up to about an hour, then waits for you to open the note again.</p>
         </Topic>
-        <Topic title="Find papers">
-          <p>Ask the assistant for papers on your question. It searches OpenAlex, arXiv and Europe PMC, and cites what it found with links. Retracted papers are marked.</p>
+        <Topic title="Let it use your phone’s files">
+          <p>Tap <strong>Phone files</strong> under the chat box and choose a folder. It can then read, create and change files there, and <strong>Undo</strong> puts back what it changed. In Settings, <strong>Where the Assistant works</strong> keeps it to the cloud only.</p>
         </Topic>
         <Topic title="The Referee">
-          <p>A second AI that reviews serious work. It first looks up the standard to beat for your task, with sources.</p>
-          <p>Before the assistant can finish, every figure and report you asked for must be in the note. The Referee then grades the output and passes it at 85 out of 100. Otherwise it sends it back; after three tries, it tells you what&apos;s missing.</p>
+          <p>A second AI that reviews serious work. It looks up the standard to beat, with sources, and passes the result at 85 out of 100. Otherwise it sends it back; after three tries, it tells you what’s missing.</p>
         </Topic>
         <Topic title="Assistant memory">
-          <p>Each experiment keeps an <strong>Assistant memory</strong> sub-note: what worked, what failed, and the standard to beat. The assistant reads it every time. Edit or delete anything in it.</p>
+          <p>Each experiment keeps a sub-note of what worked, what failed and the standard to beat. The Assistant reads it every time. Edit or delete anything in it.</p>
         </Topic>
         <Topic title="Fix">
           <p>When a cell fails, <strong>Suggest a fix</strong> shows the change. Nothing changes until you accept it.</p>
         </Topic>
       </Section>
-      <Section title="Connect and share">
-        <Topic title="Link your experiments">
-          <p>Link notes with [[ ]], nest them, or start a <strong>New attempt</strong> from one. The <strong>Research map</strong> shows how they connect: hollow is unmarked, filled worked, red failed.</p>
-        </Topic>
-        <Topic title="Share a note">
-          <p>Tap <strong>Share</strong>. Add people by username or make a link anyone can open, in any browser. Stop sharing ends it at once.</p>
-        </Topic>
-      </Section>
+
       <Section title="Help">
-        <Topic title="With a keyboard">
-          <p>If you connect one to your phone or tablet:</p>
-          <ul>
-            <li><kbd>Shift+Enter</kbd> or <kbd>Ctrl+Enter</kbd>: run the cell you&apos;re in.</li>
-            <li><kbd>Ctrl+F</kbd>: find in the cell. <kbd>Shift+Alt+F</kbd>: format it.</li>
-            <li><kbd>Tab</kbd> and <kbd>Shift+Tab</kbd>: indent and back. <kbd>Ctrl+Z</kbd> and <kbd>Ctrl+Shift+Z</kbd>: undo and redo.</li>
-            <li>In the terminal, <kbd>Ctrl+C</kbd>, <kbd>Esc</kbd>, <kbd>Tab</kbd> and the arrows work as on a computer.</li>
-          </ul>
-        </Topic>
-        <Topic title="Help and contact">
-          <p>Email abdulcosman01@gmail.com with what you did and what happened. We reply within a few days. Security issues: see <Link href="/security#report-a-problem">Security</Link>.</p>
-          <p>To delete your account: <strong>Settings → Delete account</strong> in the app, or <Link href="/account">your account</Link> here.</p>
-        </Topic>
+        <p>Email abdulcosman01@gmail.com with what you did and what happened. We reply within a few days. For a security problem, see <Link href="/security#report-a-problem">Security</Link>.</p>
       </Section>
     </LegalPage>
   );

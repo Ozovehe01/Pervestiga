@@ -17,6 +17,7 @@
     "check": "npm run typecheck && npm run lint && npm run test",
     "db:migrate": "node scripts/migrate.mjs",
     "icons": "node scripts/make-icons.mjs",
+    "relief": "node --experimental-strip-types scripts/relief/still.mjs",
     "modal:image": "node scripts/modal-image.mjs",
     "postbuild": "node scripts/modal-image.mjs --on-vercel && node scripts/lab-selftest.mjs --on-vercel"
   },

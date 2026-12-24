@@ -30,7 +30,7 @@ describe("a note shown read-only", () => {
       // What it printed, laid out: every word of it is there.
       for (const word of s.last_run!.stdout.match(/[A-Za-z]{3,}/g) ?? []) expect(html).toContain(word);
     }
-    expect(html).toContain('style="color:var(--hl-keyword)">import<'); // highlighted with the editor's colours
+    expect(html).toMatch(/style="color:var\(--hl-keyword\);font-weight:700">import</); // highlighted with the editor's colours
     expect(html).not.toContain("[Pervestiga]"); // the app's notes about the machine it ran on then aren't shown
     expect(html).not.toMatch(/Server ready|chosen automatically/);
   });

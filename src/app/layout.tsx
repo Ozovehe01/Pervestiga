@@ -7,10 +7,15 @@ import { BRAND } from "@/lib/ui/brand";
 import "katex/dist/katex.min.css";
 import "./globals.css";
 
+const DESCRIPTION = "Write the question, run the code and keep the result, on your phone or computer. It works offline. For Android and Windows.";
+
+// The picture a link shows is opengraph-image.png beside this file (npm run relief).
 export const metadata: Metadata = {
   title: { default: `${APP_NAME} · ${APP_DESCRIPTION}`, template: `%s · ${APP_NAME}` },
-  description: APP_DESCRIPTION,
+  description: DESCRIPTION,
   applicationName: APP_NAME,
+  openGraph: { siteName: APP_NAME, type: "website", locale: "en" },
+  twitter: { card: "summary_large_image" },
   icons: { apple: "/icons/apple-touch-icon.png" },
 };
 

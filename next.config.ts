@@ -40,8 +40,9 @@ const nextConfig: NextConfig = {
   // Which build this is (config/build.ts), as /api/version answers.
   env: { NEXT_PUBLIC_APP_BUILD: process.env.VERCEL_GIT_COMMIT_SHA ?? "dev" },
   poweredByHeader: false,
-  // Files the routes read as they run: what is sent to a machine along with the code.
+  // Files the routes read as they run: what is sent to a machine along with the code, and a link's picture's letters.
   outputFileTracingIncludes: {
+    "/s/*/opengraph-image*": ["./src/app/fonts/archivo-*.ttf"],
     "/api/machine": ["./src/lib/server/pv_machine.py", "./src/lib/server/pv_shell.sh", "./src/lib/server/pv_get.sh", "./src/lib/server/pv_complete.sh"],
     "/api/lab/try": ["./public/workers/pv_capture.py", "./src/lib/server/pv_get.sh"],
     "/api/run": ["./public/workers/pv_capture.py", "./src/lib/server/pv_get.sh", "./public/workers/pypi-names.json"],

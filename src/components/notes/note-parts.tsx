@@ -1,37 +1,21 @@
-// Pieces of the note screen shared by the editor (note-view.tsx) and the
-// read-only preview (note-preview.tsx), so both look the same by construction.
+// The pieces of a note shown read-only (note-preview.tsx).
 import { cellNoteName, isCellNoteEmpty, type CellNoteSide } from "@/lib/notes/cell-notes";
 import type { NoteRef } from "@/lib/notes/links";
 import { Markdown } from "../ui/markdown";
 
-/** The note title's type and spacing; the editor applies it to its textarea. */
-/** A code cell, in the note and in its read-only preview: a steady gap between its parts (note, header, code, output), a wider one between cells, and its edge (code/cell-edge.tsx) from top to bottom. */
-export const CELL_FRAME = "mt-14 space-y-3 first:mt-4";
+/** A code cell: a steady gap between its parts (note, header, code, output), a wider one between cells, and its edge (code/cell-edge.tsx) from top to bottom. */
+export const CELL_FRAME = "mt-14 space-y-3 first:mt-0";
 
-export const NOTE_TITLE_CLASS = "mt-10 block w-full mighty text-[30px] leading-tight sm:text-[36px]";
-
-/** The note's metadata rows (project, parent, outcome): small muted type. */
-export const NOTE_META_ROW_CLASS = "flex items-center gap-4 text-xs text-muted";
-
-/**
- * The note body as rendered (the editor's Preview, and read-only views).
- * `reserve` keeps the editor's tap-to-type height; read-only views turn it off.
- */
-export function RenderedBody({ value, notes, reserve = true }: { value: string; notes?: readonly NoteRef[]; reserve?: boolean }) {
-  return <div className={reserve ? "mt-8 min-h-24" : "mt-8"}>{value.trim() ? <Markdown notes={notes}>{value}</Markdown> : <p className="text-faint">Nothing written.</p>}</div>;
+/** The note's text, rendered. */
+export function RenderedBody({ value }: { value: string }) {
+  return value.trim() ? <Markdown>{value}</Markdown> : <p className="text-muted">Nothing written.</p>;
 }
 
-/** A cell note's spacing, editing or read-only. */
-export const CELL_NOTE_CLASS = "block w-full py-2";
-
-/**
- * A cell's "Note before run" / "Note after run" read-only (the editor's Preview, the landing):
- * rendered like the body, named with its label and the cell. An empty one renders nothing.
- */
+/** A cell's "Note before run" / "Note after run", rendered like the text, named with its label and the cell. An empty one renders nothing. */
 export function CellNoteText({ side, value, filename, index, notes }: { side: CellNoteSide; value: string; filename: string; index: number; notes?: readonly NoteRef[] }) {
   if (isCellNoteEmpty(value)) return null;
   return (
-    <section aria-label={cellNoteName(side, filename, index)} className={CELL_NOTE_CLASS}>
+    <section aria-label={cellNoteName(side, filename, index)} className="py-2">
       <p aria-hidden className="eyebrow mb-1">{side === "before" ? "Before run" : "After run"}</p>
       <Markdown notes={notes}>{value}</Markdown>
     </section>

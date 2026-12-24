@@ -12,7 +12,7 @@ import { chartHtml } from "@/lib/run/chart-html";
 import { saveBlob } from "@/lib/files/save-file";
 import { ChartView } from "./chart-view";
 import { TablePreview } from "./run-outputs";
-import { Button, Column, TextLink, TopBar } from "../ui";
+import { Button, TextLink, TopBar } from "../ui";
 import { FriendlyError, userMessage } from "@/lib/ui/user-message";
 
 const MIN_IMAGE_ZOOM = 1;
@@ -169,10 +169,10 @@ export function OutputView({
 
   if (!item) {
     return (
-      <Column>
+      <>
         <TopBar left={backLink} />
-        <p className="py-8 text-sm text-muted">{missing}</p>
-      </Column>
+        <p className="wrap py-8 text-muted">{missing}</p>
+      </>
     );
   }
 
@@ -193,32 +193,30 @@ export function OutputView({
   const label = `${outputLabel(item)}${item.kind !== "table" && item.title ? ` · ${item.title}` : ""}`;
   return (
     <div className="flex h-dvh flex-col">
-      <Column>
-        <TopBar
-          left={backLink}
-          right={
-            count > 1 && (
-              <span className="flex items-center gap-4 text-sm">
-                {index > 0 && (
-                  <TextLink href={step(index - 1)} aria-label="Previous output">
-                    Prev
-                  </TextLink>
-                )}
-                <span className="font-mono text-xs text-faint">
-                  {index + 1} / {count}
-                </span>
-                {index < count - 1 && (
-                  <TextLink href={step(index + 1)} aria-label="Next output">
-                    Next
-                  </TextLink>
-                )}
+      <TopBar
+        left={backLink}
+        right={
+          count > 1 && (
+            <span className="flex items-center gap-4 text-sm">
+              {index > 0 && (
+                <TextLink href={step(index - 1)} aria-label="Previous output">
+                  Prev
+                </TextLink>
+              )}
+              <span className="text-[13px] tabular-nums text-muted">
+                {index + 1} / {count}
               </span>
-            )
-          }
-        />
-        {badge && <div className="pb-2">{badge}</div>}
-        <h1 className="truncate pb-2 font-mono text-xs text-faint">{label}</h1>
-      </Column>
+              {index < count - 1 && (
+                <TextLink href={step(index + 1)} aria-label="Next output">
+                  Next
+                </TextLink>
+              )}
+            </span>
+          )
+        }
+      />
+      {badge && <div className="wrap pb-2">{badge}</div>}
+      <h1 className="wrap truncate pb-3 text-[13px] text-muted">{label}</h1>
 
       <main className="flex min-h-0 flex-1 flex-col">
         {item.kind === "image" &&
@@ -230,19 +228,19 @@ export function OutputView({
             <div className="flex-1" />
           ))}
         {item.kind === "chart" && (
-          <Column className="flex min-h-0 flex-1 flex-col">
+          <div className="wrap flex min-h-0 flex-1 flex-col">
             <ChartView item={item} specUrl={item.files.json ? urls?.[item.files.json] : undefined} interactive className="min-h-0 flex-1" onReady={(c) => (chart.current = c)} />
-          </Column>
+          </div>
         )}
         {item.kind === "table" && (
-          <Column className="min-h-0 flex-1 overflow-auto">
+          <div className="wrap min-h-0 flex-1 overflow-auto">
             <TablePreview table={item} rows={item.rows.length} />
-          </Column>
+          </div>
         )}
       </main>
 
-      <Column className="border-t border-line pb-[max(env(safe-area-inset-bottom),0.5rem)]">
-        <div className="flex items-center justify-between gap-4">
+      <div className="border-t border-line pb-[max(env(safe-area-inset-bottom),0.75rem)] pt-3">
+        <div className="wrap flex items-center justify-between gap-4">
           <label className="flex min-h-12 items-center gap-2 text-sm text-muted">
             Format
             <select
@@ -262,8 +260,8 @@ export function OutputView({
             {busy ? "Preparing…" : "Download"}
           </Button>
         </div>
-        {error && <p className="pb-2 font-mono text-xs text-muted">{error}</p>}
-      </Column>
+        {error && <p role="alert" className="wrap pt-2 text-[14px] text-fail">{error}</p>}
+      </div>
     </div>
   );
 }

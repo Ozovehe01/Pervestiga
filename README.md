@@ -2,11 +2,11 @@
 
 # Pervestiga
 
-A research notebook for your code: https://pervestiga.vercel.app
+A lab notebook on your own device: https://pervestiga.vercel.app
 
-*Pervestiga* is Latin for "investigate thoroughly", from *per* (through) and *vestigium* (a footprint, a trace). The mark is a P whose stem walks off in two square footsteps, the traces an inquiry follows, with a dot in its bowl for the finding.
+*Pervestiga* is Latin for "investigate thoroughly", from *per* (through) and *vestigium* (a footprint, a trace). The mark is a P that is a hammer, drawn as one bar of metal.
 
-Each note holds what you meant to try, the code you ran, what it printed and drew, and whether it worked. Notes link to each other, so a line of work (attempt 1, attempt 2, the fix that finally worked) stays in one place instead of being spread across scripts and chat logs. Each note has an Assistant that does the work in it and can draw on your other notes.
+Each note holds what you meant to try, the code you ran, what it printed and drew, and whether it worked. The notes, the code and its terminal are on your phone or computer. A server is used only for heavy work.
 
 The notebook is an app, for [Android](https://pervestiga.vercel.app/android) ([code](https://github.com/Ozovehe01/pervestiga-android)) and [Windows](https://pervestiga.vercel.app/windows) ([code](https://github.com/Ozovehe01/pervestiga-desktop)). What each one does is described there. This repository is the other two parts:
 
