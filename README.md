@@ -27,7 +27,7 @@ The notebook used to run in the browser too. Its last version is commit `867dd56
 - **Models**: what a server run saves under `/lab` is kept. The lab lists the models there, gets one from Hugging Face, tries it with a prompt, gives a private download link, and pushes it to the user's Hugging Face.
 - **Sharing**: a note is shared with people by username, or with a link anyone can open here, read-only.
 
-Everything Pervestiga provides is free, with no card. Fix and the Assistant run on Claude (Sonnet by default, or Haiku), on Pervestiga's own Anthropic account: 100 AI requests a day and 1,000 credits (US$10 of Claude usage) a month per person. Finding related notes by meaning runs inside Supabase and doesn't count.
+Everything Pervestiga provides is free, with no credit card. Fix and the Assistant run on Claude (Sonnet by default, or Haiku), on Pervestiga's own Anthropic account: 100 AI requests a day and 1,000 credits (US$10 of Claude usage) a month per person. Finding related notes by meaning runs inside Supabase and doesn't count.
 
 ## Run it locally
 

@@ -30,4 +30,11 @@ colours and drawings are tested against the ones here.
 - Text runs to about 42rem and no wider.
 
 ## Words
-- Short and plain. Each page says what is true today, for each app, and names what isn't there yet.
+- Short and plain. Each page says what is true today, for each app, and names what isn't there. No promises of what is coming.
+- Pages are called and laid out the way people already know: Download, Pricing, Get started, System requirements,
+  Privacy policy, Terms of service. Someone should never have to learn our words to find something.
+
+## Known order, our own hand
+What a page is called and the order it goes in follow the standard. How it looks never does: the wide struck titles,
+the cut corners, the hairlines, one metal and one light, and steps numbered in the title's own weight (`Steps`).
+Take the logo off any page and it should still be plainly ours.

@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { LegalPage, Section, Topic } from "@/components/app/legal-page";
+import { LegalPage, Section, Steps, Topic } from "@/components/app/legal-page";
 import { ButtonLink, IconDownload } from "@/components/ui";
 import { ANDROID_APK_32_URL, ANDROID_APK_URL, ANDROID_RELEASES_URL, APP_SIZE } from "@/config/app";
 
@@ -15,21 +15,24 @@ export default function AndroidPage() {
           Download for Android
         </ButtonLink>
         <p className="mt-4 max-w-[40rem] text-[15px] leading-relaxed text-muted">
-          Free. Android 8 or later, about {APP_SIZE.android}, so Wi-Fi is best. Older 32-bit phone? <a href={ANDROID_APK_32_URL} download className="link">Get the 32-bit version</a>. On a computer? <Link href="/windows" className="link">Pervestiga for Windows</Link>.
+          Free. On a computer, get <Link href="/windows" className="link">Pervestiga for Windows</Link>.
         </p>
       </section>
-      <Section title="Install it">
-        <Topic title="1. Open the file">
-          <p>Open <code>pervestiga.apk</code> when it finishes downloading.</p>
-        </Topic>
-        <Topic title="2. Allow the install">
-          <p>If Android asks, allow installs from your browser or Files app.</p>
-        </Topic>
-        <Topic title="3. Sign in">
-          <p>Tap Install, open Pervestiga and make an account, or sign in to yours. Notes you made on this site are in it.</p>
-        </Topic>
+      <Section title="System requirements">
+        <ul>
+          <li>Android 8 or later</li>
+          <li>{APP_SIZE.android} to download, so Wi-Fi is best</li>
+          <li>A 64-bit phone, as almost all are. For an older one, <a href={ANDROID_APK_32_URL} download>download the 32-bit version</a></li>
+        </ul>
       </Section>
-      <Section title="Good to know">
+      <Section title="Install on Android">
+        <Steps>
+          <p>Download Pervestiga, then open <code>pervestiga.apk</code>.</p>
+          <p>If Android asks, allow installs from your browser or Files app, then tap <strong>Install</strong>.</p>
+          <p>Open Pervestiga and make an account, or sign in to yours. Notes you made on this site are in it.</p>
+        </Steps>
+      </Section>
+      <Section title="About the app">
         <Topic title="Where your notes are">
           <p>On your phone, with a copy in your account, so a new phone has them too. Each is also saved as Markdown in <code>Documents/Pervestiga</code>, for any other app to open.</p>
         </Topic>
@@ -43,8 +46,8 @@ export default function AndroidPage() {
           <p>Tap <strong>GitHub</strong> in the Assistant’s menu, sign in and choose a repository. It is yours, not ours.</p>
         </Topic>
       </Section>
-      <Section title="Update it">
-        <p>Download it again from this page and install it over the old one, without uninstalling first. <a href={ANDROID_RELEASES_URL} target="_blank" rel="noreferrer noopener" className="link">See what’s new</a>.</p>
+      <Section title="Update">
+        <p>Download it again from this page and install it over the old one, without uninstalling first. <a href={ANDROID_RELEASES_URL} target="_blank" rel="noreferrer noopener" className="link">Release notes</a>.</p>
       </Section>
     </LegalPage>
   );

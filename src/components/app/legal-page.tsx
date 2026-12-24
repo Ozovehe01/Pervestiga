@@ -4,7 +4,7 @@ import { PAGE_COLUMNS, PAGE_LEAD, PAGE_TITLE } from "./page-frame";
 import { SiteFooter } from "./site-footer";
 import { SiteHeader } from "./site-header";
 
-// The reading pages (Android, Windows, Guide, Free plan, Security, Privacy, Terms, Your account): the
+// The reading pages (Android, Windows, Guide, Pricing, Security, Privacy, Terms, Account): the
 // title, one line that answers, then the whole text open under headings that can be linked to. They keep
 // the front page's columns: what a thing is at the left, what is said of it from the fifth column on. The
 // contents stand at the left and follow the reader; on a phone they fold under the first line.
@@ -65,8 +65,8 @@ export function Glance({ items }: { items: readonly { value: string; label: stri
   );
 }
 
-/** The limits as a table: what, how much, and how it refills. */
-export function LimitsTable({ rows }: { rows: readonly { what: string; limit: string; refills: string }[] }) {
+/** The limits as a table: what, how much, and when it resets. */
+export function LimitsTable({ rows }: { rows: readonly { what: string; limit: string; resets: string }[] }) {
   const head = "pb-3 pr-6 text-[13px] font-medium text-muted";
   return (
     <section aria-label="Limits">
@@ -75,7 +75,7 @@ export function LimitsTable({ rows }: { rows: readonly { what: string; limit: st
           <tr className="border-b border-line">
             <th scope="col" className={head}>What</th>
             <th scope="col" className={head}>Free</th>
-            <th scope="col" className={`${head} max-sm:hidden`}>Refills</th>
+            <th scope="col" className={`${head} max-sm:hidden`}>Resets</th>
           </tr>
         </thead>
         <tbody>
@@ -84,9 +84,9 @@ export function LimitsTable({ rows }: { rows: readonly { what: string; limit: st
               <th scope="row" className="py-3.5 pr-6 font-normal text-muted sm:w-[46%]">{r.what}</th>
               <td className="py-3.5 pr-6 font-semibold tabular-nums">
                 {r.limit}
-                {r.refills !== "—" && <span className="block text-[13px] font-normal text-muted sm:hidden">Refills: {r.refills}</span>}
+                {r.resets !== "—" && <span className="block text-[13px] font-normal text-muted sm:hidden">Resets: {r.resets}</span>}
               </td>
-              <td className="whitespace-nowrap py-3.5 text-muted max-sm:hidden">{r.refills}</td>
+              <td className="whitespace-nowrap py-3.5 text-muted max-sm:hidden">{r.resets}</td>
             </tr>
           ))}
         </tbody>
@@ -110,6 +110,37 @@ function Heading({ level, title }: { level: 2 | 3; title: string }) {
 }
 
 const TEXT = "max-w-[42rem] space-y-3.5 text-[16px] leading-[1.65] text-muted [&_a:not(.struck)]:link [&_code]:bg-tint [&_code]:px-1 [&_code]:py-0.5 [&_code]:font-mono [&_code]:text-[0.875em] [&_code]:text-fg [&_kbd]:border [&_kbd]:border-line [&_kbd]:bg-tint [&_kbd]:px-1.5 [&_kbd]:py-0.5 [&_kbd]:font-mono [&_kbd]:text-[13px] [&_kbd]:text-fg [&_li]:mt-2 [&_strong]:font-semibold [&_strong]:text-fg [&_ul]:list-disc [&_ul]:pl-5 [&_ul]:marker:text-faint";
+
+/** What to do, in order: a numbered list whose numbers are set as the page's titles are, on the page's own lines. */
+export function Steps({ children }: { children: ReactNode }) {
+  return (
+    <ol className="border-b border-line">
+      {Children.toArray(children).map((step, i) => (
+        <li key={i} className="grid grid-cols-[2.75rem_1fr] items-baseline border-t border-line py-4 sm:grid-cols-[4rem_1fr]">
+          <span aria-hidden className="mighty text-[28px] leading-none text-fg">{i + 1}</span>
+          <div>{step}</div>
+        </li>
+      ))}
+    </ol>
+  );
+}
+
+/** Keys and what they do. */
+export function Keys({ rows }: { rows: readonly { keys: string; does: string }[] }) {
+  return (
+    <table className="w-full border-collapse border-b border-line text-left">
+      <thead className="sr-only"><tr><th scope="col">Keys</th><th scope="col">What they do</th></tr></thead>
+      <tbody>
+        {rows.map((r) => (
+          <tr key={r.keys} className="border-t border-line align-baseline">
+            <th scope="row" className="w-[10.5rem] whitespace-nowrap py-3 pr-6 font-normal"><kbd>{r.keys}</kbd></th>
+            <td className="py-3">{r.does}</td>
+          </tr>
+        ))}
+      </tbody>
+    </table>
+  );
+}
 
 /** A section of the page under its heading. */
 export function Section({ title, children }: { title?: string; children: ReactNode }) {

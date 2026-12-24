@@ -44,7 +44,7 @@ export default function SecurityPage() {
             <li><strong>Fix:</strong> only the cell you ask it to fix.</li>
             <li><strong>Referee:</strong> the note and its output. It also searches the public web with words from your task.</li>
           </ul>
-          <p>This goes to our AI provider, currently Anthropic, which doesn’t train on it.</p>
+          <p>This goes to our AI provider, Anthropic, which doesn’t train on it.</p>
         </Topic>
         <Topic title="What the AI can change">
           <p>The Assistant adds, changes and runs cells in the note you ask it to work on, with a short note before and after each one it adds. It edits the note’s own text only when asked, never writes over your words in a cell’s notes, and never marks the outcome.</p>
@@ -54,11 +54,11 @@ export default function SecurityPage() {
         <Topic title="Folders you connect">
           <p>The Assistant works in the folder you choose, and you can disconnect it at any time. The app keeps the originals of what a request changed there, so Undo puts them back.</p>
         </Topic>
-        <Topic title="What we count">
+        <Topic title="Usage data">
           <p>AI requests, runs and credits: how many and when, never what was in them. Yours are in Settings → Usage.</p>
         </Topic>
       </Section>
-      <Section title="Keys and code">
+      <Section title="Keys">
         <Topic title="Hugging Face key">
           <p>For gated or private models and datasets.</p>
           <ul>
@@ -84,6 +84,8 @@ export default function SecurityPage() {
             <li><strong>Yours to revoke:</strong> disconnect in Settings, or on GitHub under Applications.</li>
           </ul>
         </Topic>
+      </Section>
+      <Section title="Where code runs">
         <Topic title="The cloud machine">
           <p>Each account has its own, apart from everyone else’s. It ends about ten minutes after its last command, or two with a GPU, and never runs for more than a day. It can reach the whole internet.</p>
           <p>Our own keys are never on it, and neither is the GitHub key you gave Pervestiga. If you connected Hugging Face, that key is there as HF_TOKEN, as in your server runs.</p>
@@ -91,12 +93,14 @@ export default function SecurityPage() {
         <Topic title="Code you run">
           <p>What runs on your device stays on it. Each server run gets an isolated machine that is deleted afterwards, and reaches only common dataset and package sites unless you ask for more. A run on your own Hugging Face account uses a machine there, with open internet access.</p>
         </Topic>
+      </Section>
+      <Section title="Encryption">
         <Topic title="In transit and at rest">
           <p>All traffic is encrypted (HTTPS). The database is encrypted on disk (AES-256). Passwords are kept only as a one-way hash.</p>
         </Topic>
       </Section>
       <Section title="Contact">
-        <Topic title="Report a problem">
+        <Topic title="Report a vulnerability">
           <p>Email abdulcosman01@gmail.com with steps to reproduce. Please don’t access others’ data or go public before it’s fixed. We reply within a few days.</p>
           <p>See also the <Link href="/privacy">privacy policy</Link>.</p>
         </Topic>

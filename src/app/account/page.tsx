@@ -17,15 +17,15 @@ export default async function AccountPage() {
   const account = await currentAccount();
   if (!account) redirect("/login?next=/account");
   return (
-    <LegalPage path="/account" title="You’re signed in" lead="Pervestiga is an app. Open it on your phone and sign in with this account.">
+    <LegalPage path="/account" title="Your account" lead="Pervestiga is an app. Open it on your phone and sign in with this account.">
       <section aria-label="Get the app">
         <ButtonLink href={ANDROID_APK_URL} download className="max-sm:w-full">
           <IconDownload />
           Download for Android
         </ButtonLink>
-        <p className="mt-4 max-w-[40rem] text-[15px] leading-relaxed text-muted">Notes you made on this site are there too. <Link href="/windows" className="link">Pervestiga for Windows</Link> doesn’t open them yet.</p>
+        <p className="mt-4 max-w-[40rem] text-[15px] leading-relaxed text-muted">Notes you made on this site are there too. <Link href="/windows" className="link">Pervestiga for Windows</Link> doesn’t open them.</p>
       </section>
-      <Section title="Your account">
+      <Section title="Manage your account">
         <Topic title="Your notes">
           <TakeNotes />
         </Topic>

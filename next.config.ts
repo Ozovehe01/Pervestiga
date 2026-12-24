@@ -54,6 +54,7 @@ const nextConfig: NextConfig = {
     const to = (destination: string) => (source: string) => ({ source, destination, permanent: false });
     return [
       ...["/examples", "/example", "/example/:path*"].map(to("/")),
+      to("/pricing")("/free"),
       ...["/n/:path*", "/p/:path*", "/connections", "/data", "/deleted", "/figures", "/map", "/models", "/settings", "/welcome"].map(to("/account")),
     ];
   },

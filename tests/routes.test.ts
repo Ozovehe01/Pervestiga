@@ -9,7 +9,7 @@ const pages = (dir: string, at = ""): string[] =>
 
 describe("the site's pages", () => {
   it("are the information, sign in and the account, and shared notes: no notebook", () => {
-    expect(pages("src/app").sort()).toEqual(["/", "/account", "/android", "/free", "/guide", "/login", "/privacy", "/s/[token]", "/s/[token]/out/[cell]/[index]", "/security", "/terms", "/windows"]);
+    expect(pages("src/app").sort()).toEqual(["/", "/account", "/android", "/guide", "/login", "/pricing", "/privacy", "/s/[token]", "/s/[token]/out/[cell]/[index]", "/security", "/terms", "/windows"]);
   });
 
   it("the notebook's old addresses lead to the account page, where its notes can be downloaded", async () => {

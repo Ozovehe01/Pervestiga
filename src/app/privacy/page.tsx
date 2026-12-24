@@ -14,11 +14,11 @@ export default function PrivacyPage() {
           { value: "30 days", label: "to restore a deleted note" },
         ]}
       />
-      <Section title="Your data">
+      <Section title="What we collect">
         <Topic title="The Windows app">
           <p>It has no account, and nothing about you or your notes reaches us. When it starts, it asks GitHub whether there is a newer version. Python and the packages you install come from their own sites. Like any site you visit, those see your internet address.</p>
         </Topic>
-        <Topic title="What we store">
+        <Topic title="Your account">
           <p>Only for an account, which the Android app uses:</p>
           <ul>
             <li><strong>Account:</strong> your email and username. With Google sign-in, also your Google name.</li>
@@ -33,18 +33,13 @@ export default function PrivacyPage() {
           </ul>
           <p>Nothing else.</p>
         </Topic>
-        <Topic title="How it’s used">
-          <p>To sign you in, send account emails and save your work. No ads, no selling. It reaches only the services that run Pervestiga:</p>
-          <ul>
-            <li><strong>Supabase:</strong> database and sign-in</li>
-            <li><strong>Vercel:</strong> hosting</li>
-            <li><strong>Google:</strong> sends account emails</li>
-            <li><strong>Modal:</strong> runs your server code and the cloud machine</li>
-            <li><strong>GitHub</strong>, if you connect it: the folders you save and the repositories you open</li>
-            <li><strong>Anthropic:</strong> our AI provider (see AI below)</li>
-            <li><strong>Hugging Face</strong>, if you connect it: downloads, and models you get or push. If you run a cell on your own account there, its code, links to the data files it opens and your Hugging Face key go to that run, and Hugging Face keeps its own record of it</li>
-            <li><strong>OpenAlex, arXiv and Europe PMC:</strong> the words of a paper search, not who searched</li>
-          </ul>
+        <Topic title="Cookies">
+          <p>Reading this site sets none. Signing in here sets only the cookies that keep you signed in. No advertising, tracking or analytics.</p>
+        </Topic>
+      </Section>
+      <Section title="How we use it">
+        <Topic title="To run your account">
+          <p>To sign you in, send account emails and save your work. No ads, no selling.</p>
           <p>Speech is turned into text on your device. We only get the text.</p>
         </Topic>
         <Topic title="AI">
@@ -57,20 +52,31 @@ export default function PrivacyPage() {
             <li><strong>Web searches:</strong> the Referee searches the public web with words written from your task.</li>
           </ul>
         </Topic>
-        <Topic title="Who can see your work">
+      </Section>
+      <Section title="Who we share it with">
+        <Topic title="Services">
+          <p>Only these services, which run Pervestiga or which you connect:</p>
+          <ul>
+            <li><strong>Supabase:</strong> database and sign-in</li>
+            <li><strong>Vercel:</strong> hosting</li>
+            <li><strong>Google:</strong> sends account emails</li>
+            <li><strong>Modal:</strong> runs your server code and the cloud machine</li>
+            <li><strong>GitHub</strong>, if you connect it: the folders you save and the repositories you open</li>
+            <li><strong>Anthropic:</strong> our AI provider (see AI below)</li>
+            <li><strong>Hugging Face</strong>, if you connect it: downloads, and models you get or push. If you run a cell on your own account there, its code, links to the data files it opens and your Hugging Face key go to that run, and Hugging Face keeps its own record of it</li>
+            <li><strong>OpenAlex, arXiv and Europe PMC:</strong> the words of a paper search, not who searched</li>
+          </ul>
+        </Topic>
+        <Topic title="People you share a note with">
           <p>Everything is private to your account. When you share a note, the people you add can read it, or anyone with the link if you choose that. No one can change it.</p>
           <p>Shared pages show your username and aren’t in search engines unless you allow it. Stop sharing ends access at once. We count a link’s views, nothing about who.</p>
         </Topic>
-        <Topic title="Where your data is">
+        <Topic title="Countries">
           <p>Your notes and account are stored in Ireland. Vercel, Modal, Anthropic and Google may process data in the US and elsewhere, only to do what you asked.</p>
         </Topic>
       </Section>
-      <Section title="Your control">
-        <Topic title="Your rights">
-          <p>Change anything you wrote in the app at any time. Export, at the end of a note, gives you a copy of it. <a href="/account">Your account</a> here gives you a copy of everything: notes, code, results and data files.</p>
-          <p>For a correction, or to object to a use, email abdulcosman01@gmail.com. We answer within 30 days. You can also complain to your data protection authority.</p>
-        </Topic>
-        <Topic title="How long it’s kept">
+      <Section title="How long we keep it">
+        <Topic title="Retention">
           <ul>
             <li><strong>Account and notes:</strong> until you delete them.</li>
             <li><strong>Assistant chat on a note:</strong> 30 days, then a short summary until you clear it.</li>
@@ -84,17 +90,22 @@ export default function PrivacyPage() {
           <p>To delete your account, open <strong>Settings → Delete account</strong> in the app, or <a href="/account">your account</a> here. Everything in it goes, right away and for good.</p>
           <p>Can’t sign in? Email abdulcosman01@gmail.com from the account’s address and we’ll delete it.</p>
         </Topic>
-        <Topic title="Cookies">
-          <p>Reading this site sets none. Signing in here sets only the cookies that keep you signed in. No advertising, tracking or analytics.</p>
-        </Topic>
       </Section>
-      <Section title="More">
+      <Section title="Your rights">
+        <Topic title="Access, correction and complaints">
+          <p>Change anything you wrote in the app at any time. Export, at the end of a note, gives you a copy of it. <a href="/account">Your account</a> here gives you a copy of everything: notes, code, results and data files.</p>
+          <p>For a correction, or to object to a use, email abdulcosman01@gmail.com. We answer within 30 days. You can also complain to your data protection authority.</p>
+        </Topic>
         <Topic title="Children">
           <p>Pervestiga isn’t for anyone under 13 (or your country’s minimum age). If a child has an account, email us and we’ll delete it.</p>
         </Topic>
-        <Topic title="Changes and contact">
-          <p>Pervestiga Labs runs Pervestiga and is responsible for your data. The date at the top shows the latest version. We’ll email you before a change to what we do with your data.</p>
-          <p>Contact: abdulcosman01@gmail.com</p>
+      </Section>
+      <Section title="Contact">
+        <Topic title="Changes to this policy">
+          <p>The date at the top shows the latest version. We’ll email you before a change to what we do with your data.</p>
+        </Topic>
+        <Topic title="Contact us">
+          <p>Pervestiga Labs runs Pervestiga and is responsible for your data. For anything about it, email abdulcosman01@gmail.com.</p>
         </Topic>
       </Section>
     </LegalPage>

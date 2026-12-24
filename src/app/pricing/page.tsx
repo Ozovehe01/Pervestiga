@@ -1,25 +1,25 @@
 import { LegalPage, LimitsTable, Section, Topic } from "@/components/app/legal-page";
 import { AI, GPU_RUNS } from "@/config/app";
 
-export const metadata = { title: "Free plan", description: "What is free in Pervestiga: everything on your own device, without limits, and servers and AI up to a daily limit. No card." };
+export const metadata = { title: "Pricing", description: "Pervestiga is free: everything on your own device without limits, and servers and AI up to a daily limit. No credit card." };
 
 // What is free: the device first, then the servers' limits as a table, then what each covers.
-export default function FreePage() {
+export default function PricingPage() {
   return (
-    <LegalPage path="/free" title="Free plan" lead="Everything on your own device is free and unlimited. The servers and the Assistant are free up to the limits below, with no card.">
+    <LegalPage path="/pricing" title="Pricing" lead="Pervestiga is free. What runs on your own device has no limits; the servers and the Assistant are free up to the limits below. No credit card.">
       <LimitsTable
         rows={[
-          { what: "Notes, cells and the terminal on your phone or computer", limit: "Unlimited", refills: "—" },
-          { what: "Server runs on a CPU", limit: "Unlimited, 3 at once", refills: "—" },
-          { what: "GPU runs", limit: `${GPU_RUNS.perDay} a day`, refills: "After 24 hours" },
-          { what: "Cloud machine for the terminal and the Assistant", limit: "Unlimited, up to 16 CPUs and 64 GB", refills: "—" },
-          { what: "AI requests", limit: `${AI.perDay} a day`, refills: "After 24 hours" },
-          { what: "AI credits", limit: `${AI.creditsPerMonth.toLocaleString("en")} a month`, refills: "On the 1st" },
-          { what: "Data library", limit: "50 MB a file, 250 MB in all", refills: "—" },
+          { what: "Notes, cells and the terminal on your phone or computer", limit: "Unlimited", resets: "—" },
+          { what: "Server runs on a CPU", limit: "Unlimited, 3 at once", resets: "—" },
+          { what: "GPU runs", limit: `${GPU_RUNS.perDay} a day`, resets: "After 24 hours" },
+          { what: "Cloud machine for the terminal and the Assistant", limit: "Unlimited, up to 16 CPUs and 64 GB", resets: "—" },
+          { what: "AI requests", limit: `${AI.perDay} a day`, resets: "After 24 hours" },
+          { what: "AI credits", limit: `${AI.creditsPerMonth.toLocaleString("en")} a month`, resets: "On the 1st" },
+          { what: "Data library", limit: "50 MB a file, 250 MB in all", resets: "—" },
         ]}
       />
       <p className="max-w-[42rem] text-[15px] leading-relaxed text-muted">The Android app has the servers, the Assistant and the Data library. The Windows app runs everything on your computer, so it has no limits.</p>
-      <Section title="What each covers">
+      <Section title="What’s included">
         <Topic title="On your device">
           <p>As many notes, projects and runs as you like, and a terminal that installs and runs anything your device can.</p>
         </Topic>
@@ -38,7 +38,7 @@ export default function FreePage() {
         <Topic title="Your own Hugging Face account">
           <p>Optional, and the only thing here that costs money. Hugging Face bills you for the minutes a run takes, and Pervestiga adds nothing. You see the most a run can cost and agree to it before it starts.</p>
         </Topic>
-        <Topic title="How the limits refill">
+        <Topic title="When limits reset">
           <p>Requests and GPU runs come back 24 hours after you used them, credits on the 1st. Failed runs and requests aren’t counted. Settings → Usage shows where you stand.</p>
         </Topic>
       </Section>

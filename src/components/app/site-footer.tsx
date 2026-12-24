@@ -4,9 +4,9 @@ import { cn } from "@/lib/ui/format";
 
 /** The site's pages, as the footer of each lists them. */
 export const SITE_PAGES = [
-  { group: "Apps", pages: [{ href: "/android", label: "Android" }, { href: "/windows", label: "Windows" }, { href: "/account", label: "Your account" }] },
-  { group: "Using it", pages: [{ href: "/guide", label: "Guide" }, { href: "/free", label: "Free plan" }] },
-  { group: "Your work", pages: [{ href: "/security", label: "Security" }, { href: "/privacy", label: "Privacy" }, { href: "/terms", label: "Terms" }] },
+  { group: "Download", pages: [{ href: "/android", label: "Android" }, { href: "/windows", label: "Windows" }] },
+  { group: "Resources", pages: [{ href: "/guide", label: "Guide" }, { href: "/pricing", label: "Pricing" }, { href: "/account", label: "Your account" }] },
+  { group: "Legal", pages: [{ href: "/privacy", label: "Privacy" }, { href: "/terms", label: "Terms" }, { href: "/security", label: "Security" }] },
 ] as const;
 
 /** The foot of every page of the site: the name, and every page. */

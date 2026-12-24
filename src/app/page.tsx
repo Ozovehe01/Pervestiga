@@ -3,7 +3,7 @@ import { ReliefPlace, ReliefRun, ReliefStage } from "@/components/app/relief";
 import { SiteFooter } from "@/components/app/site-footer";
 import { SiteHeader } from "@/components/app/site-header";
 import { ButtonLink, IconDownload } from "@/components/ui";
-import { ANDROID_APK_URL, APP_SIZE, WINDOWS_URL } from "@/config/app";
+import { ANDROID_APK_URL, WINDOWS_URL } from "@/config/app";
 
 /** What both apps do, a sentence each. */
 const PARTS = [
@@ -25,13 +25,13 @@ const LEAVES = [
   { what: "Your notes", windows: "Stay on your computer", android: "Stay on your phone, with a private copy in your account" },
   { what: "Python", windows: "Runs on your computer", android: "Runs on your phone" },
   { what: "GPU work and other languages", windows: "Run on your computer, if it has them", android: "Run on our server, on a machine that is deleted afterwards" },
-  { what: "The Assistant", windows: "Not on Windows yet", android: "Sends Anthropic only what an answer needs" },
+  { what: "The Assistant", windows: "Not in the Windows app", android: "Sends Anthropic only what an answer needs" },
   { what: "An account", windows: "Not needed", android: "Needed" },
 ] as const;
 
 const APPS = [
-  { name: "Android", href: ANDROID_APK_URL, needs: "Android 8 or later", size: APP_SIZE.android, page: "/android" },
-  { name: "Windows", href: WINDOWS_URL, needs: "Windows 10 or 11, 64-bit", size: APP_SIZE.windows, page: "/windows" },
+  { name: "Android", href: ANDROID_APK_URL, needs: "Requires Android 8 or later", page: "/android" },
+  { name: "Windows", href: WINDOWS_URL, needs: "Requires Windows 10 or later, 64-bit", page: "/windows" },
 ] as const;
 
 const TITLE = "mighty text-[30px] leading-[1.02] lg:text-[44px]";
@@ -154,14 +154,14 @@ export default function Home() {
         </section>
 
         <section id="download" aria-labelledby="get" className="scroll-mt-6 pb-24 pt-24 lg:pb-36 lg:pt-36">
-          <h2 id="get" className={TITLE}>Download</h2>
-          <p className="mt-4 text-[16px] leading-relaxed text-muted">Free, with no card. Mac and Linux will follow.</p>
+          <h2 id="get" className={TITLE}>Download Pervestiga</h2>
+          <p className="mt-4 text-[16px] leading-relaxed text-muted">Free for Android and Windows.</p>
           <ul className="mt-10 border-b border-line lg:mt-14">
             {APPS.map((a) => (
               <li key={a.name} className={`${ROW} items-center`}>
                 <h3 className="text-[19px] font-semibold leading-snug tracking-[-0.01em] lg:col-span-4">{a.name}</h3>
                 <p className="text-[16px] leading-relaxed text-muted lg:col-span-5">
-                  {a.needs}. About {a.size}. <Link href={a.page} className="link">How to install it</Link>
+                  {a.needs}. <Link href={a.page} aria-label={`Installation guide for ${a.name}`} className="link">Installation guide</Link>
                 </p>
                 <p className="mt-3 lg:col-span-3 lg:mt-0 lg:text-right">
                   <ButtonLink href={a.href} download aria-label={`Download for ${a.name}`} className="max-sm:w-full">

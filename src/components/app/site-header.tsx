@@ -13,6 +13,8 @@ export function SiteHeader({ path, right, className }: { /** This page's address
         {right ?? (
           <nav aria-label="Site" className="flex items-center gap-4 sm:gap-6">
             <TextLink href="/guide" aria-current={path === "/guide" ? "page" : undefined} strong={path === "/guide"}>Guide</TextLink>
+            {/* On a phone there is room for two: this one is in the footer there. */}
+            <TextLink href="/pricing" aria-current={path === "/pricing" ? "page" : undefined} strong={path === "/pricing"} className="max-sm:hidden">Pricing</TextLink>
             <TextLink href="/#download" strong>Download</TextLink>
           </nav>
         )}

@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { LegalPage, Section, Topic } from "@/components/app/legal-page";
+import { Keys, LegalPage, Section, Steps, Topic } from "@/components/app/legal-page";
 import { GPU_RUNS } from "@/config/app";
 
 export const metadata = { title: "Guide", description: "How to use Pervestiga: notes, cells and the terminal, on Android and Windows." };
@@ -8,13 +8,18 @@ export const metadata = { title: "Guide", description: "How to use Pervestiga: n
 export default function GuidePage() {
   return (
     <LegalPage path="/guide" title="Guide" lead="One note for each experiment: what you expect, the code, and what happened.">
-      <Section title="Start">
+      <Section title="Get started">
         <Topic title="Get the app">
           <p>For <Link href="/android">Android</Link> or <Link href="/windows">Windows</Link>. Windows needs no account; Android asks you to make one.</p>
           <p>If you used Pervestiga in a browser: sign in to the Android app with the same account and your notes are in it. <Link href="/account">Your account</Link> gives you a copy of everything.</p>
         </Topic>
         <Topic title="Write a note">
-          <p>Write your question. Add a cell, say what you expect above it, and run it. Say what happened below it, then mark the note Successful or Failed.</p>
+          <Steps>
+            <p>Write your question.</p>
+            <p>Add a cell, and say above it what you expect.</p>
+            <p>Run it.</p>
+            <p>Say below it what happened, then mark the note Successful or Failed.</p>
+          </Steps>
         </Topic>
         <Topic title="Run a cell">
           <p>Cells run Python on your device. The line down a cell’s side is its last run: green worked, red failed, blue is running, dashed means that the code changed since.</p>
@@ -37,12 +42,18 @@ export default function GuidePage() {
         <Topic title="The terminal beside the note">
           <p>It is PowerShell, open in the note’s folder with the note’s own Python. What you <code>pip install</code> there, its cells can import.</p>
         </Topic>
-        <Topic title="Keyboard on Windows">
-          <ul>
-            <li><kbd>Ctrl Enter</kbd> runs the cell, <kbd>Shift Enter</kbd> goes on to the next, <kbd>Alt Enter</kbd> adds one below.</li>
-            <li><kbd>Ctrl N</kbd> starts a note, <kbd>Ctrl Shift F</kbd> searches them, <kbd>Ctrl F</kbd> finds in the cell.</li>
-            <li><kbd>Ctrl `</kbd> goes to the terminal and back.</li>
-          </ul>
+        <Topic title="Keyboard shortcuts">
+          <Keys
+            rows={[
+              { keys: "Ctrl Enter", does: "Run the cell" },
+              { keys: "Shift Enter", does: "Run the cell and go on to the next" },
+              { keys: "Alt Enter", does: "Run the cell and add one below" },
+              { keys: "Ctrl N", does: "Start a note" },
+              { keys: "Ctrl Shift F", does: "Search your notes" },
+              { keys: "Ctrl F", does: "Find in the cell" },
+              { keys: "Ctrl `", does: "Go to the terminal, and back" },
+            ]}
+          />
         </Topic>
       </Section>
 
@@ -106,7 +117,7 @@ export default function GuidePage() {
       </Section>
 
       <Section title="The Assistant, on Android">
-        <Topic title="Ask it">
+        <Topic title="Ask the Assistant">
           <p>Ask about your note, or hand it the work: it writes and runs code, finds data, models and papers, and reads your figures.</p>
           <ul>
             <li><strong>A clear instruction</strong>, such as “run cell 2”, it carries out at once.</li>
@@ -125,13 +136,13 @@ export default function GuidePage() {
         <Topic title="Assistant memory">
           <p>Each experiment keeps a sub-note of what worked, what failed and the standard to beat. The Assistant reads it every time. Edit or delete anything in it.</p>
         </Topic>
-        <Topic title="Fix">
+        <Topic title="Fix a failed cell">
           <p>When a cell fails, <strong>Suggest a fix</strong> shows the change. Nothing changes until you accept it.</p>
         </Topic>
       </Section>
 
       <Section title="Help">
-        <p>Email abdulcosman01@gmail.com with what you did and what happened. We reply within a few days. For a security problem, see <Link href="/security#report-a-problem">Security</Link>.</p>
+        <p>Email abdulcosman01@gmail.com with what you did and what happened. We reply within a few days. For a security problem, see <Link href="/security#report-a-vulnerability">Security</Link>.</p>
       </Section>
     </LegalPage>
   );
