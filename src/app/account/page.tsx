@@ -23,7 +23,7 @@ export default async function AccountPage() {
           <IconDownload />
           Download for Android
         </ButtonLink>
-        <p className="mt-4 max-w-[40rem] text-[15px] leading-relaxed text-muted">Notes you made on this site are there too. <Link href="/windows" className="link">Pervestiga for Windows</Link> doesn’t open them.</p>
+        <p className="mt-4 max-w-[40rem] text-[15px] leading-relaxed text-muted">Notes you made on this site are there too. In <Link href="/windows" className="link">Pervestiga for Windows</Link>, download them from Settings → Sync.</p>
       </section>
       <Section title="Manage your account">
         <Topic title="Your notes">

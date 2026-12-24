@@ -1,9 +1,8 @@
-import Link from "next/link";
 import { LegalPage, Section, Steps, Topic } from "@/components/app/legal-page";
 import { ButtonLink, IconDownload } from "@/components/ui";
 import { APP_SIZE, WINDOWS_URL } from "@/config/app";
 
-export const metadata = { title: "Windows app", description: "Pervestiga for Windows: your lab notebook in plain folders on your computer, with cells and a terminal. An account only for the cloud." };
+export const metadata = { title: "Windows app", description: "Pervestiga for Windows: your lab notebook in plain folders on your computer, with cells and a terminal. An account only for the cloud and sync." };
 
 // The Windows app: the download (always the newest build), how to install it, and what it doesn't have yet. The address to share.
 export default function WindowsPage() {
@@ -14,7 +13,7 @@ export default function WindowsPage() {
           <IconDownload />
           Download for Windows
         </ButtonLink>
-        <p className="mt-4 max-w-[40rem] text-[15px] leading-relaxed text-muted">Free. Sign in only to run cells in the cloud.</p>
+        <p className="mt-4 max-w-[40rem] text-[15px] leading-relaxed text-muted">Free. Sign in only to run cells in the cloud or sync notes.</p>
       </section>
       <Section title="System requirements">
         <ul>
@@ -32,13 +31,16 @@ export default function WindowsPage() {
       </Section>
       <Section title="About the app">
         <Topic title="Where your notes are">
-          <p>In the <code>Pervestiga</code> folder in your user folder, each in a folder of its own: its text, code, data, results and Python packages. They are only there, so back them up as you do your other files.</p>
+          <p>In the <code>Pervestiga</code> folder in your user folder, each in a folder of its own: its text, code, data, results and Python packages. Notes you don’t sync are only there, so back them up as you do your other files.</p>
         </Topic>
         <Topic title="Running in the cloud">
           <p>For a GPU, or for R, Julia, MATLAB, C, C++ and Fortran. Choose <strong>Run in cloud</strong> in a cell’s menu and sign in. The cell’s code is sent to us; the files in the note’s folder aren’t, so it can’t open them there. What it prints and makes comes back into the note.</p>
         </Topic>
+        <Topic title="Syncing notes">
+          <p>Choose <strong>Sync this note</strong> at the top of a note, or sync all of them from <strong>Settings</strong>. A synced note’s text, cells and results are kept in your account and stay the same on your other devices. The files in its data folder stay on your computer. In <strong>Settings → Sync</strong> you can also download the notes in your account.</p>
+        </Topic>
         <Topic title="Only on Android">
-          <p>The Assistant, and the notes in your Pervestiga account. To download a copy of those notes, open <Link href="/account">your account</Link>.</p>
+          <p>The Assistant.</p>
         </Topic>
       </Section>
       <Section title="Update">
