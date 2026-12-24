@@ -381,6 +381,33 @@ open("said", "w").write(repr([ask(q) for q in [[E+"[c"], [E+"[>c"], [E+"[?2026$p
         lost = subprocess.run(["bash", "-c", of + 'for n in "$@"; do of "$n" >/dev/null || echo "$n"; done', "-", *known], capture_output=True, text=True, check=True).stdout
         self.assertEqual(lost, "")
 
+    def test_debian_has_a_second_server(self):
+        apt = os.path.join(self.d, "apt")
+        sources = os.path.join(apt, "sources.list.d", "debian.sources")
+        os.makedirs(os.path.dirname(sources))
+        with open(os.path.join(os.path.dirname(PROGRAM), "pv_get.sh")) as f:
+            text = f.read()
+        servers = text[text.index("servers() {"):text.index("lists() {")].replace("ask=/usr/lib/apt/apt-helper", 'ask="$PV_ASK"')
+
+        def run(ask):
+            subprocess.run(["bash", "-uc", servers + "servers"], env={**os.environ, "PV_APT": apt, "PV_ASK": ask}, check=True)
+
+        own = "Types: deb\nURIs: https://debian.example.org/debian\n"
+        with open(sources, "w") as f:
+            f.write(own)
+        run("/bin/true")
+        with open(sources) as f:
+            self.assertEqual(f.read(), own)  # someone's own choice of servers is theirs
+        with open(sources, "w") as f:
+            f.write("Types: deb\nURIs: http://deb.debian.org/debian\n\nTypes: deb\nURIs: http://deb.debian.org/debian-security\n")
+        # The one that answers comes first, also the next time, when the sources name the list of servers.
+        for ask, order in (("/bin/true", ["deb", "cdn-aws.deb"]), ("/bin/false", ["cdn-aws.deb", "deb"]), ("/bin/true", ["deb", "cdn-aws.deb"])):
+            run(ask)
+            with open(sources) as f:
+                self.assertEqual(re.findall("URIs: (.*)", f.read()), [f"mirror+file:{apt}/mirrors/{d}.list" for d in ("debian", "debian-security")])
+            with open(os.path.join(apt, "mirrors", "debian-security.list")) as f:
+                self.assertEqual(f.read(), "".join(f"http://{h}.debian.org/debian-security\tpriority:{n}\n" for n, h in enumerate(order, 1)))
+
     def test_half_of_debians_lists_isnt_taken_for_all_of_them(self):
         # A Debian of our own: its second list comes only from the [comes]-th time on, and git needs it.
         bin_, lists, at = (os.path.join(self.d, n) for n in ("bin", "lists", "tools"))
@@ -391,7 +418,7 @@ open("said", "w").write(repr([ask(q) for q in [[E+"[c"], [E+"[>c"], [E+"[?2026$p
 echo "$1" >> {self.d}/log
 if [ "$1" = update ]; then
   touch {lists}/main_Packages
-  [ $(grep -c update {self.d}/log) -ge $(cat {self.d}/comes) ] && touch {lists}/security_Packages || exit 100
+  [ $(grep -c update {self.d}/log) -ge $(cat {self.d}/comes) ] && touch {lists}/security_Packages || {{ echo "E: Failed to fetch security: 503" >&2; exit 100; }}
 elif [ -e {lists}/security_Packages ]; then printf '#!/bin/sh\\necho real git\\n' > {bin_}/git; chmod +x {bin_}/git
 else echo "Reached two conflicting decisions" >&2; exit 100; fi
 """)
@@ -406,13 +433,13 @@ else echo "Reached two conflicting decisions" >&2; exit 100; fi
             with open(os.path.join(self.d, "comes"), "w") as f:
                 f.write(str(comes))
             open(os.path.join(self.d, "log"), "w").close()
-            r = subprocess.run([os.path.join(at, "git")], env={"PATH": f"{bin_}:{plain}:{at}", "PV_LISTS": lists, "PV_WAIT": "0"}, capture_output=True, text=True)
+            r = subprocess.run([os.path.join(at, "git")], env={"PATH": f"{bin_}:{plain}:{at}", "PV_LISTS": lists, "PV_WAIT": "0", "PV_APT": self.d}, capture_output=True, text=True)
             with open(os.path.join(self.d, "log")) as f:
                 return r, f.read().split()
 
         r, did = git(9)
         self.assertEqual((r.returncode, did), (127, ["update", "install"] * 2))
-        self.assertIn("Try again in a few minutes", r.stderr)
+        self.assertIn("most likely why:\nE: Failed to fetch security: 503\nTry again in a few minutes", r.stderr)
         # The next time they are asked for again, not taken as they are for a week.
         r, did = git(2)
         self.assertEqual((r.stdout, did), ("real git\n", ["update", "install"] * 2), r.stderr)
