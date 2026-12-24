@@ -20,6 +20,7 @@ import { BUDGET_ASK, INTENT_RULES, MAX_SENDBACKS, budgetIn, contractLines, contr
 import { NO_CONTRACT, applyDecision, loadContract, readFacts, recordGate, saveProposal, type Contract } from "@/lib/server/contract";
 import type { AgentReply } from "@/lib/ai/agent";
 import { REFEREE_ASK_RULES, REFEREE_RULES, MAX_REFEREE_ROUNDS, MENTOR_RULES, RESEARCH_RULES, REVIEW_ROUNDS, refereeDigest, refereeFeedback, refereeLine, refereeQuestion, refereeRounds, isSerious, readReferee, readStandards, researchLine, researchQuestion, standardsIn, type RefereeVerdict, type Standards } from "@/lib/ai/referee";
+import { computerMemory } from "@/lib/ai/agent-computer";
 import { memorySection } from "@/lib/ai/memory";
 import { agentStatus } from "@/lib/server/agent-status";
 import { readMemory, saveStandards, updateMemory } from "@/lib/server/memory";
@@ -57,11 +58,13 @@ export async function POST(request: Request) {
   else if (ctx.decision.gpuOk) out = { ...out, gpuOk: true };
   // The work is agreed and under way: a "say go" beside it would leave the user answering nothing.
   if (out.calls.length && asksGo(out.message)) out = { ...out, message: withoutGo(out.message) };
+  // The app on a computer keeps the note's memory itself: what was researched goes there with the answer.
+  if (ctx.standards) out = { ...out, standards: ctx.standards };
   return out === reply ? res : NextResponse.json(out);
 }
 
 /** What the server decided about the request (lib/ai/contract.ts), and the contract it works under. */
-type ContractCtx = { contract: Contract; reading: Reading | null; decision: Decision; said: string };
+type ContractCtx = { contract: Contract; reading: Reading | null; decision: Decision; said: string; /** What the Referee researched in this step, when the app keeps it (input.computer). */ standards?: string };
 
 /**
  * The contract for this step. On a request's first step the user's message is read by a small model
@@ -131,7 +134,8 @@ async function step(request: Request, session: Session, input: AgentInput, ctx: 
   const t0 = Date.now();
   // This experiment's memory (lib/ai/memory.ts), read on every step so an edit shows at once. It holds
   // the Referee's standards card once researched: the agent aims at it, the Referee grades against it.
-  const memory = await readMemory(session, input.noteId);
+  // On the user's computer it is a file in the note's folder, and the app sends it.
+  const memory = input.computer ? (input.computer.memory ?? null) : await readMemory(session, input.noteId);
   // Whether this request may use a GPU, said up front: runs it made without knowing were refused
   // ("the user hasn't agreed to GPU use") and cost a step each. Fixed for the request, so the
   // system prompt stays the same from step to step (and cached).
@@ -140,11 +144,13 @@ async function step(request: Request, session: Session, input: AgentInput, ctx: 
   const gpu = gpuOk
     ? "GPU for this request: the user agreed, within the plan's budget below. Use one where it helps."
     : "GPU for this request: not agreed. Write the server code for the CPU (# gpu: none); if the work truly needs a GPU, call finish and propose it, ending with a Budget line (GPU minutes in total, longest run).";
-  const system = [rulesFor(input), gpu, contractSection(contract.reqs, contract.active, contract.used), ctx.decision.note ?? "", ctx.said, memorySection(memory)].filter(Boolean).join("\n\n");
+  const system = [rulesFor(input), gpu, contractSection(contract.reqs, contract.active, contract.used), ctx.decision.note ?? "", ctx.said, input.computer ? computerMemory(memory) : memorySection(memory)].filter(Boolean).join("\n\n");
   // The finalize gate applies while an approved plan has open items the user plainly asked for.
   const gated = () => !!contract.owner && contract.owner.status === "approved" && contract.reqs.some((r) => r.hard && r.status !== "met" && r.status !== "dropped");
   let standards = standardsIn(memory);
   let researched = false;
+  /** The Referee's words where the note is a folder: what was saved is a file there, not in the lab. */
+  const here = (text: string) => (input.computer ? text.replaceAll("from /lab", "from its file") : text);
   const elapsed = () => Date.now() - t0;
   const ask1 = (messages: LiveMessage[], kept: LiveMessage[]) =>
     askModel(session, modelFrom(request), "agent", { system, messages } as unknown as ClaudeChat, read, AGENT_STYLE, undefined, {
@@ -182,7 +188,7 @@ async function step(request: Request, session: Session, input: AgentInput, ctx: 
       return;
     }
     standards = found.card;
-    const kept = await saveStandards(session, input.noteId, found.card);
+    const kept = input.computer ? !!(ctx.standards = found.card) : await saveStandards(session, input.noteId, found.card);
     const target = /^- Target here: (.*)$/m.exec(found.card)?.[1] ?? "";
     shown.push(researchLine({ lookups: found.lookups, kept, target, sources: found.sources }));
   };
@@ -236,7 +242,7 @@ async function step(request: Request, session: Session, input: AgentInput, ctx: 
     }
     await recordGate(session, owner, checks, "sent_back");
     shown.push(refereeLine(v, false, mentor));
-    return { feedback: `${refereeFeedback(v, owner.sendbacks)}\n\nThis is send-back ${owner.sendbacks} of ${MAX_SENDBACKS} for the whole plan. Stay within the approved budget; a higher standard than the user asked for is theirs to decide (say it in your answer), not a reason for new training runs.` };
+    return { feedback: `${here(refereeFeedback(v, owner.sendbacks))}\n\nThis is send-back ${owner.sendbacks} of ${MAX_SENDBACKS} for the whole plan. Stay within the approved budget; a higher standard than the user asked for is theirs to decide (say it in your answer), not a reason for new training runs.` };
   };
   const refereed = async (res: Response): Promise<Response> => {
     let asked = added;
@@ -276,7 +282,7 @@ async function step(request: Request, session: Session, input: AgentInput, ctx: 
             shown.push(`**Asked the Referee:** ${q}\n\n> ${text.slice(0, 700).replace(/\n+/g, "\n> ")}${text.length > 700 ? "…" : ""}`);
           } else results.push({ id: String(b.id), text: "Not run: ask_referee and update_memory were answered on their own in this step. Make this call again in your next step." });
         }
-      } else if (ends && budgetIn(reply.message).said && input.noteId) {
+      } else if (ends && budgetIn(reply.message).said && (input.noteId || input.computer)) {
         // It asks for more compute (its answer ends with a Budget line): that's a proposal for the user.
         return propose([...shown, reply.message].filter(Boolean).join("\n\n"), undefined);
       } else if (ends && askIn(reply.message)) {
@@ -319,14 +325,14 @@ async function step(request: Request, session: Session, input: AgentInput, ctx: 
           return NextResponse.json({ ...reply, message: [...shown, reply.message, refereeLine(v, false)].filter(Boolean).join("\n\n") });
         }
         round++;
-        const feedback = refereeFeedback(v, round);
+        const feedback = here(refereeFeedback(v, round));
         // Every call in the turn is answered: the finish with the review, the to-do list as noted.
         results = uses.length ? uses.map((b) => ({ id: String(b.id), text: b.name === "finish" ? feedback : "Plan noted." })) : [{ id: "", text: feedback }];
         shown.push(refereeLine(v, false, mentor));
       } else if (ends && round >= MAX_REFEREE_ROUNDS && isSerious(all, input.request)) {
         return NextResponse.json({ ...reply, message: [...shown, reply.message, `**Referee · still short after ${MAX_REFEREE_ROUNDS} rounds.** The last review's problems are above.`].filter(Boolean).join("\n\n") });
       }
-      if (!results && !standards && !researched && input.noteId && !late && elapsed() < 90_000 && isSerious(all, input.request) && !ends) {
+      if (!results && !standards && !researched && (input.noteId || input.computer) && !late && elapsed() < 90_000 && isSerious(all, input.request) && !ends) {
         // Serious work has started: the Referee researches the standard now, so the agent aims at it
         // from the start (it reads it in its memory from the next step) and the grade can come fast.
         await research(all, shown);

@@ -13,6 +13,7 @@
 // No network or React here: the loop (runAgent) is given the note's cells and the step request as
 // functions, so it is tested with fakes and shared by the Assistant panel.
 import { fileName, isMachineCall, MACHINE_FILE_TOOLS, machineCall, machineRule, machineTools, withShell, type OnLive } from "./agent-machine";
+import { computerAccess, computerParts, computerRule, computerTools, onComputer, type ComputerAccess } from "./agent-computer";
 import type { Machine } from "./machine";
 import { CAN_CUT, cutShort, NOT_MADE, wholeRequest, wroteNote, type Steer } from "./steer";
 import { canTry, formatParams, KIND_LABEL, labSize, nameOf, repoNameFor, validRepoName, type FoundModel, type LabEntry } from "@/lib/lab/models";
@@ -27,6 +28,7 @@ import { codeHash } from "../run/last-run";
 import type { ChatMessage } from "../server/llm-types";
 import { type AgentChanges } from "./assistant";
 import { DATA_RULE, noteGraph, earlierBlock, salvageAssistantAnswer, headCut, assistantCells, assistantHistorySchema, historySize, NO_HISTORY, noteBlock, noteContext, placeNoteText, removeNoteText, tailBlock, wrongLanguage, type AssistantCell, type AssistantHistory } from "./assistant";
+import { RUN_MAX_MINUTES } from "./contract";
 import { FriendlyError } from "../ui/user-message";
 import { DEVICE_PYTHON, serverOnlyImports } from "../run/python-imports";
 import { serverVersions } from "../run/server-languages";
@@ -229,6 +231,8 @@ export const agentRequest = z
     phoneMachine: z.boolean().optional(),
     /** This app can make shell_type: programs in a terminal, typed to. */
     typing: z.boolean().optional(),
+    /** The app on the user's own computer: the note is a folder there, and the shell is that computer's. The app says so instead of `machine`. */
+    computer: computerAccess.optional(),
     title: z.string().max(200),
     note: z.string().max(ASSISTANT_LIMITS.maxContextChars, TOO_LONG),
     steps: z.array(agentStep).max(AGENT_LIMITS.steps),
@@ -374,9 +378,19 @@ export const CODE_STYLE_RULE =
   "Write code the way a careful person writes it in the editor, so the user can read, follow and change it: one statement per line, never several joined with semicolons; imports at the top, one module per line; blocks indented properly, never squeezed onto one line; descriptive names, not single letters except loop counters; a short comment above each part saying what it does (load, clean, train, evaluate, plot); lines under 100 characters; no dense one-liner tricks where a plain loop or two lines read better. Keep cell header lines (# gpu:, # timeout:, # network:) first.";
 
 /** The agent's rules: what it is, its tools, how it works, and what it never does. */
-export function agentRules(language: string): string {
+export function agentRules(language: string, on?: ComputerAccess): string {
   const label = languageConfig(language).label;
-  return [
+  const libraries = libraryGuide(language);
+  const parts = on
+    ? computerParts(language, libraries, GPU_RUNS.perDay, RUN_MAX_MINUTES)
+    : {
+        acts: "add_cell, edit_cell, run_cell, try_code, delete_cell, write_note, replace_note, find_notes, read_note, ask_note, propose_change, list_data, save_data, delete_data, find_datasets, find_models, list_models, get_model, try_model, download_model, push_model, ask_referee, update_memory, set_plan, finish, and web_search and web_fetch for the web",
+        where: WHERE_RULE,
+        web: WEB_RULE,
+        models: MODELS_RULE,
+        libraries,
+      };
+  const rules = [
     "You are the assistant inside Pervestiga, a research notebook: a sharp research partner who also does the work. The user writes or speaks to you about their note; you answer, and you act in the note with tools.",
     SCOPE_RULE,
     "The note is given between <note> tags: its text, then each code cell, numbered ([Cell 1], [Cell 2], …), with its notes and its last output or error. A cell marked \"you wrote this cell\" is one you added earlier in this conversation; the others are the user's. The conversation so far comes before the request, with what you did in the note each time (and whether the user undid it).",
@@ -387,15 +401,15 @@ export function agentRules(language: string): string {
     "A question gets an answer: call finish with it. Be direct and specific, with the numbers from the note.",
     ASK_RULE,
     "For work that takes more than one step, call set_plan in your first reply with two to five short steps (a few words each; the user sees them as a checklist), and tick it as you go: each time a step is finished, call set_plan with the same steps and done = how many are finished, in the same reply as your other calls. The user watches that checklist to follow the work.",
-    "You act only through your tools: add_cell, edit_cell, run_cell, try_code, delete_cell, write_note, replace_note, find_notes, read_note, ask_note, propose_change, list_data, save_data, delete_data, find_datasets, find_models, list_models, get_model, try_model, download_model, push_model, ask_referee, update_memory, set_plan, finish, and web_search and web_fetch for the web. Cells are numbered from 1 as the note shows them. Never write a tool call, JSON or code meant for a cell in your text.",
+    `You act only through your tools: ${parts.acts}. Cells are numbered from 1 as the note shows them. Never write a tool call, JSON or code meant for a cell in your text.`,
     RUNTIME_RULE,
-    WHERE_RULE,
+    parts.where,
     language === "python" ? OUTPUT_RULE : "",
     GRAPH_RULE,
     NOTES_RULE,
     HONEST_RULE,
-    WEB_RULE,
-    MODELS_RULE,
+    parts.web,
+    parts.models,
     MLE_RULE,
     CODE_STYLE_RULE,
     "In code, a line break inside a Python string is written \\\\n in the JSON (it must stay a backslash-n in the cell); never put a real line break inside a string.",
@@ -403,7 +417,7 @@ export function agentRules(language: string): string {
     "Look before you write: try_code runs throwaway code outside the note and shows its output. Use it to see the data (columns, types, sizes, a few rows), to read the real signature of a library call you're unsure of on the server, to time a few steps before a long run, or to test an idea, so the cells you add work the first time. Never write a name from memory: a dataset's subsets and splits, a table's columns, a file's path, a model's id or a function's arguments are copied from something you printed (with try_code) or an error listed. Keep the note for the real work. Python cells are checked before they run: one that would fail at once (a syntax error, a name defined nowhere in it) comes back with the problem instead of running.",
     "After a run, read its output before going on. Don't run a cell again without changing it, unless asked. When a run fails, first say in one line what caused it, from the error and the code, and why your fix addresses that cause (for a library call, read the installed API with try_code first); then fix it. Never patch the symptom (a try/except, a skipped row, a smaller test) to make an error go away. If the same error comes back twice, stop and say what's wrong. Build on what holds up, never start over: fix the cell that's wrong and keep the rest; a model, dataset or result an earlier cell made and saved is loaded from /lab in a new cell rather than made again.",
     "Each step's results end with a Status line: the step you're on, and the user's AI requests and GPU runs left today. Plan the work to fit them, and when they are short, finish what matters most and say what is left.",
-    libraryGuide(language),
+    parts.libraries,
     "Writing in the note's text: when asked to write, add or fill in something (a result, a summary, a method), use write_note under the line it belongs to, or replace_note to fill a placeholder or change what's there. Never add a second copy of something the note already has: change it instead. To take back text you wrote, use replace_note with an empty replace. Say in message what you changed and where. You never change the outcome.",
     `You have up to ${AGENT_LIMITS.callsPerStep} calls a step, and as many steps as the work needs. Make the calls that don't depend on each other in the same step (add a cell and run it; write in the note and run a cell); they are made in order, each done before the next starts.`,
     "The user follows your work through what you write: the commands, code and output are folded away, and most people never open them. Be professional and brief, as a senior researcher reporting to a colleague. Before your first call, state in one short sentence what you will do. After that, write only when you have found something, hit a problem or changed direction, with the calls that follow: one sentence, two at most, giving the number or name that matters and the next step. Write it for someone who doesn't read code; leave out routine calls. No greetings, praise, apologies, filler (\"Let me\", \"Great\", \"Now I'll\"), exclamation marks or emoji, no restating the request, and no repeating yourself. If they need to read something a command printed, put it in your words or your answer. Never say you will do something without making its call in the same reply: an announced action with no call is a failure. The app lists what you did in the note by itself, so don't list it or write \"Done in the note\".",
@@ -412,6 +426,7 @@ export function agentRules(language: string): string {
   ]
     .filter(Boolean)
     .join("\n");
+  return on ? onComputer(rules) : rules;
 }
 
 /**
@@ -517,18 +532,24 @@ const CELL_NOTE_TOOLS = [
 export const CELL_NOTES_RULE =
   "Every cell has two notes the user reads around it: Note before run, above the code, and Note after run, below the output. They are the experiment's record, a required part of the work and not an extra: write both, with write_cell_note, for every cell you add. Before: in the same reply that adds the cell, ahead of run_cell, say what the cell does and why and what you expect, so it is a real prediction and not one written after seeing the result. After: once you have read the output, say what it showed with its numbers, whether it matched what you expected, and what follows. When you change and run such a cell again, bring its Note after run up to date. Plain words, one to three sentences, only what the note shows. If a cell has already run when you write its Note before run, say what it does and leave the prediction out. For the user's own cells, write these notes only when asked. Read them too: what the user wrote there is their expectation and their reading of the result.";
 
-export const toolsFor = (input: { phone?: PhoneFolders; papers?: boolean; cellNotes?: boolean; machine?: boolean; phoneMachine?: boolean; typing?: boolean }) => [
-  // The machine's shell does all try_code did, and lasts: one or the other.
-  ...(input.machine ? AGENT_TOOLS.filter((t) => t.function.name !== "try_code") : AGENT_TOOLS),
-  ...(input.machine ? machineTools(!!input.phone, input.phoneMachine, input.typing) : []),
+type AppCan = { phone?: PhoneFolders; papers?: boolean; cellNotes?: boolean; machine?: boolean; phoneMachine?: boolean; typing?: boolean; computer?: ComputerAccess };
+export const toolsFor = (input: AppCan) => [
+  ...(input.computer ? computerTools(AGENT_TOOLS, input.computer) : elsewhereTools(input)),
   ...(input.cellNotes ? CELL_NOTE_TOOLS : []),
   ...(input.papers ? PAPER_TOOLS : []),
   // With both, the three file tools are one set: the path says where.
-  ...(input.phone ? PHONE_TOOLS.filter((t) => !input.machine || !MACHINE_FILE_TOOLS.has(t.function.name)) : []),
+  ...(input.phone && !input.computer ? PHONE_TOOLS.filter((t) => !input.machine || !MACHINE_FILE_TOOLS.has(t.function.name)) : []),
+];
+/** The note's tools in a browser or on a phone, with the workspace's machine when the app has it. */
+const elsewhereTools = (input: AppCan) => [
+  // The machine's shell does all try_code did, and lasts: one or the other.
+  ...(input.machine ? AGENT_TOOLS.filter((t) => t.function.name !== "try_code") : AGENT_TOOLS),
+  ...(input.machine ? machineTools(!!input.phone, input.phoneMachine, input.typing) : []),
 ];
 
 /** Everything the model is told before the conversation, for what the app that asked can do. */
-export const rulesFor = (input: { language: string; phone?: PhoneFolders; cellNotes?: boolean; machine?: boolean; phoneMachine?: boolean; typing?: boolean; noteId?: string }) =>
+export const rulesFor = (input: AppCan & { language: string; noteId?: string }) =>
+  input.computer ? [agentRules(input.language, input.computer), computerRule(input.computer), input.cellNotes ? CELL_NOTES_RULE : ""].filter(Boolean).join("\n\n") :
   [input.machine ? withShell(agentRules(input.language)) : agentRules(input.language), input.machine ? machineRule(input.noteId, !!input.phone, input.phoneMachine, input.typing) : "", input.cellNotes ? CELL_NOTES_RULE : "", phoneRule(input.phone, !!input.machine && !!input.phoneMachine)].filter(Boolean).join("\n\n");
 
 /** The results of a step's calls, as the model reads them in the next. */
@@ -552,9 +573,9 @@ function historyTurns(history: AssistantHistory) {
 }
 
 /** Chat messages for one step: the rules, the conversation so far, the request, each earlier step and its results, then the note as it is now. */
-export function agentMessages({ request, language, title, note, steps, history = NO_HISTORY, phone, cellNotes, machine, phoneMachine, typing, noteId }: z.output<typeof agentRequest>): ChatMessage[] {
+export function agentMessages({ request, language, title, note, steps, history = NO_HISTORY, phone, cellNotes, machine, phoneMachine, typing, noteId, computer }: z.output<typeof agentRequest>): ChatMessage[] {
   const now = `${earlierBlock(history.summary)}${noteBlock(title, note)}\n\nCode language for this note: ${languageConfig(language).label}`;
-  const out: ChatMessage[] = [{ role: "system", content: rulesFor({ language, phone, cellNotes, machine, phoneMachine, typing, noteId }) }, ...historyTurns(history), { role: "user", content: `Request: ${request}` }];
+  const out: ChatMessage[] = [{ role: "system", content: rulesFor({ language, phone, cellNotes, machine, phoneMachine, typing, noteId, computer }) }, ...historyTurns(history), { role: "user", content: `Request: ${request}` }];
   steps.forEach((s, i) => {
     const plan = s.plan ? `\n[Plan: ${s.plan.join("; ")}]` : "";
     if (s.calls.length) {
@@ -592,6 +613,8 @@ export interface AgentReply {
   proposal?: boolean;
   /** On a request's first step: whether the user agreed to GPU use; the app sends it with each run it starts. */
   gpuOk?: boolean;
+  /** The standard the Referee researched, for an app that keeps the note's memory itself (agentRequest.computer). */
+  standards?: string;
   /** Calls that couldn't be made as written (not a tool, the wrong language): told back to it, not thrown. */
   problems?: string[];
   /** The id of each call in `calls` (Claude's tool_use ids), so its result goes back to it. */
