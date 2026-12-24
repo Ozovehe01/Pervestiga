@@ -58,6 +58,9 @@ export default function GuidePage() {
         <Topic title="Sync a note">
           <p>Choose <strong>Sync this note</strong> at the top of it. If the same text was changed on two devices, both versions are kept: the other one becomes a note marked “Conflicted copy”. When you turn sync off, the note stays on your computer and you choose whether to delete the copy in your account.</p>
         </Topic>
+        <Topic title="Export a note">
+          <p>Choose <strong>Export…</strong> in the note’s menu: a Jupyter notebook, a web page, or Markdown with its files. Each has the note’s figures and results in it.</p>
+        </Topic>
         <Topic title="Keyboard shortcuts">
           <Keys
             rows={[
