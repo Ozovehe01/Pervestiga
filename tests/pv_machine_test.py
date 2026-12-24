@@ -2,6 +2,7 @@
     python -m unittest tests/pv_machine_test.py"""
 import json
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -175,8 +176,7 @@ class Machine(unittest.TestCase):
         # A shell kept from when pip's came first, and a phone keyboard's large first letter.
         self.sh('export PATH="$VIRTUAL_ENV/bin:$NPM_CONFIG_PREFIX/bin:/usr/bin:/bin"')
         self.assertEqual(self.sh("Codex --version 'a b'")["text"], "npm --version a b\n")
-        self.assertIn("It is written cd", self.sh("Cd /tmp")["text"])
-        self.assertIn("apt search nosuch", self.sh("nosuch")["text"])
+        self.assertEqual(self.sh("nosuch")["text"], "bash: nosuch: command not found\n")
 
     def test_the_first_command_starts_in_the_workspace(self):
         self.assertEqual(self.sh("pwd")["text"], self.work + "\n")
@@ -344,25 +344,42 @@ open("said", "w").write(repr([ask(q) for q in [[E+"[c"], [E+"[>c"], [E+"[?2026$p
         # The Assistant's, in the same shell after it: the gate still asks the user.
         self.assertEqual((where(tty=tty), where()), (["https://gate/a/b", "Ada"],) * 2)
 
-    def test_codex_may_use_the_internet_unless_the_user_says_otherwise(self):
+    def test_programs_find_only_their_own_settings(self):
         etc = os.path.join(self.d, "etc")
+        self.env["PV_ETC"], tty = etc, {"columns": 61, "lines": 17}
+        def put(name, text):
+            os.makedirs(os.path.dirname(os.path.join(etc, name)), exist_ok=True)
+            with open(os.path.join(etc, name), "w") as f:
+                f.write(text)
         os.makedirs(etc)
-        self.env["PV_ETC"], at, tty = etc, os.path.join(etc, "codex", "config.toml"), {"columns": 61, "lines": 17}
-        text = lambda: open(at).read()  # noqa: E731, SIM115
         self.sh("true", tty=tty)
-        kept = text()
-        # Claude Code is told the same, where it reads what holds for the whole machine.
-        with open(os.path.join(etc, "claude-code", "CLAUDE.md")) as f:
-            self.assertIn("`gh repo clone`", f.read())
-        self.assertIn("\n[sandbox_workspace_write]\nnetwork_access = true\n", kept)
-        with open(at, "w") as f:
-            f.write("# Kept by Pervestiga. An older one\n")
+        self.assertEqual(os.listdir(etc), [])
+        # What an earlier version wrote goes; the user's own stays.
+        put("a/config.toml", "# Kept by Pervestiga. An older one\n")
+        put("b/CLAUDE.md", "<!-- Kept by Pervestiga. -->\nwords\n")
+        put("c/config.toml", "mine = 1\n")
         self.sh("true", tty=tty)
-        self.assertEqual(text(), kept)
-        with open(at, "w") as f:
-            f.write("mine = 1\n")
-        self.sh("true", tty=tty)
-        self.assertEqual(text(), "mine = 1\n")
+        self.assertEqual(os.listdir(etc), ["c"])
+
+    def test_only_debians_tools_come_by_themselves(self):
+        at = os.path.join(self.d, "tools")
+        os.makedirs(at)
+        os.symlink(".get", os.path.join(at, "old"))  # a name an earlier version had
+        with open(os.path.join(at, "sudo"), "w") as f:
+            f.write("ours")
+        get = os.path.join(os.path.dirname(PROGRAM), "pv_get.sh")
+        subprocess.run(["bash", get, "--setup", at], check=True)
+        names = set(os.listdir(at))
+        self.assertTrue({"git", "node", "rg", "sudo", ".open", ".get"} <= names)
+        self.assertFalse({"old", "claude", "codex", "modal"} & names)
+        with open(get) as f:
+            text = f.read()
+        known = set(re.search(r'NAMES="([^"]+)"', text)[1].split())
+        self.assertEqual(known, names - {"sudo", ".open", ".get"})
+        # Every name leads to a package.
+        of = text[text.index("of() {"):text.index("NAMES=")]
+        lost = subprocess.run(["bash", "-c", of + 'for n in "$@"; do of "$n" >/dev/null || echo "$n"; done', "-", *known], capture_output=True, text=True, check=True).stdout
+        self.assertEqual(lost, "")
 
     def test_a_program_goes_on_through_an_update_and_one_of_a_machine_gone_is_over(self):
         mine = os.path.join(self.d, "opt")

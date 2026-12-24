@@ -46,7 +46,7 @@ export default function PrivacyPage() {
         <Topic title="AI">
           <ul>
             <li><strong>What&apos;s sent:</strong> only what a request needs: the note, its figures, or another of your notes when the request calls for it.</li>
-            <li><strong>Files on your phone:</strong> in the Android app, from a folder you chose, or from anywhere on the phone if you allowed the terminal all your files. Only the files a request reads are sent. Programs you run in the terminal send what they send: Claude Code, for one, sends what it reads to Anthropic under your account. Pervestiga keeps no copy unless you add one to your Data library; what the assistant read stays in the chat like the rest of it.</li>
+            <li><strong>Files on your phone:</strong> in the Android app, from a folder you chose, or from anywhere on the phone if you allowed the terminal all your files. Only the files a request reads are sent. Programs you run in the terminal follow their own privacy terms: an AI coding tool, for example, sends what it reads to its provider under your account. Pervestiga keeps no copy unless you add one to your Data library; what the assistant read stays in the chat like the rest of it.</li>
             <li><strong>Its computers:</strong> what the Assistant&apos;s own commands print, and the files it reads there. In the Android app, commands on the phone run on the phone.</li>
             <li><strong>When:</strong> only for a request you made: a message to the Assistant, or Suggest a fix.</li>
             <li><strong>Training:</strong> Anthropic doesn&apos;t train its models on it.</li>

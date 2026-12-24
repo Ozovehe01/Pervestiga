@@ -187,6 +187,17 @@ describe("the note's terminal", () => {
     t.leaveSignIn();
     expect(signInOf(t.live)).toBe(null);
   });
+  it("a sign-in whose page is open already is followed, and not opened again", async () => {
+    const f = fake();
+    const t = new Terminal(f.machine, { columns: 80, lines: 20 });
+    t.run("agent");
+    await wait(5);
+    const page = "https://x.com/oauth?code=true&redirect_uri=http%3A%2F%2Flocalhost%3A41234%2Fcallback";
+    f.say("1", { text: `\u001b]777;opened;${page}\u0007Opening your browser…\r\nPaste code here: ` });
+    await wait(5);
+    expect(t.live!.screen.asked).toBe(null);
+    expect(signInOf(t.live)).toEqual({ page, port: 41234 });
+  });
   it("without a connection it waits for the program, which goes on; one lost sight of is found again", async () => {
     const f = fake();
     let down: Error | null = null;

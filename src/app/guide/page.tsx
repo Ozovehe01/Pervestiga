@@ -45,7 +45,7 @@ export default function GuidePage() {
         <Topic title="Terminal">
           <p>Tap <strong>Terminal</strong> under a note&apos;s cells. It&apos;s a real one: run any command, install anything, answer a program that asks. It works in the note&apos;s folder, with or without the Assistant, and nothing you type is held back.</p>
           <ul>
-            <li><strong>Installs:</strong> what <code>pip</code> and <code>npm</code> install stays with the note, for its cells too. A tool that isn&apos;t there installs itself the first time you use it.</li>
+            <li><strong>Installs:</strong> what <code>pip</code> and <code>npm</code> install stays with the note, for its cells too. Everyday Linux tools such as <code>git</code> and <code>node</code> install the first time you use them.</li>
             <li><strong>Same files:</strong> the Assistant works in the same folder, so each sees what the other did.</li>
             <li><strong>Signing in:</strong> when a program needs your browser, its page opens by itself, or a line offers it to tap. Each note keeps its own sign-ins, so another note asks you again.</li>
             <li><strong>GitHub:</strong> a note&apos;s folder starts empty, so git says there is no repository or remote. Copy one in with <code>git clone</code>, or tap <strong>GitHub</strong> in the Assistant&apos;s ⋮ menu and pick it.</li>
@@ -62,7 +62,6 @@ export default function GuidePage() {
           <p><strong>Terminal</strong> opens in your phone&apos;s own files, or in the folder if you chose one. Switch it to <strong>Cloud</strong> for the note&apos;s cloud computer.</p>
           <ul>
             <li><strong>Your files:</strong> Android asks you to allow it the first time you use the terminal. Then <code>ls</code> lists your folders, <code>cd Documents</code> goes into one, <code>cat notes.txt</code> reads a file and <code>nano notes.txt</code> edits it. The whole of it is at <code>/sdcard</code>, which some programs show as <code>/mnt/phone</code>. Changes there can&apos;t be undone.</li>
-            <li><strong>Claude Code:</strong> type <code>npm install -g @anthropic-ai/claude-code</code> once. Then go into a folder and type <code>claude</code>: it reads and edits the files there, as on a computer.</li>
             <li><strong>Projects:</strong> <code>git</code>, <code>npm</code> and <code>python</code> work in those folders too. Android allows no file names there with <code>: * ? &quot; &lt; &gt; |</code>.</li>
             <li><strong>Choose:</strong> Settings → <strong>Where the Assistant works</strong>: this phone and the cloud, or the cloud only.</li>
             <li><strong>A server</strong> you start on the phone, such as <code>python -m http.server</code>, gets a line with its address. <strong>Open page</strong> shows it over the app; close it and you&apos;re back in the terminal.</li>

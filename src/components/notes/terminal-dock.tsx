@@ -264,7 +264,6 @@ export function TerminalDock({ under, noteId, working, given, onTaken, onClose }
         }}
         className={cn("min-h-0 flex-1 cursor-text overflow-y-auto overflow-x-hidden px-4 [overscroll-behavior:contain] [scrollbar-gutter:stable] sm:px-5", whole ? "touch-pinch-zoom" : "pb-2")}
       >
-        {!whole && ready && !blocks.length && !problem && <p className="py-1 font-sans text-muted">A Linux computer for this note. What you install stays, and the Assistant uses the same one. For more room, drag or tap the bar at the top.</p>}
         {!whole && !ready && <Arc className="my-1 size-4" />}
         {blocks.map((b) =>
           whole ? <Lines key={`${t.tab} ${b.key}`} lines={b.screen.show(true)} whole /> : <Ran key={`${t.tab} ${b.key}`} t={t} block={b} live={b === live} state={`${b.at} ${b.job} ${b.problem} ${b.done?.exit} ${b.done?.why} ${b.screen.columns} ${b === live}`} onAgain={() => (t.run(b.command), void (up.current = false))} onPick={pick} />,
@@ -326,10 +325,10 @@ const Ran = memo(function Ran({ t, block: b, live, onAgain, onPick }: { t: Termi
           {on ? <Arc className="size-3.5 text-run" /> : <span className={cn(failed && "text-fail")}>{ending(b)}</span>}
         </span>
       </div>
-      {b.cut && <p className="font-sans text-xs text-faint">The start of this isn’t kept.</p>}
+      {b.cut && <p className="font-sans text-xs text-faint">Earlier output not shown</p>}
       {lines.length > shown.length && <button type="button" onClick={() => setAll(true)} className="min-h-9 font-sans text-xs text-muted underline underline-offset-4">Show {lines.length - shown.length} earlier lines</button>}
       <Lines lines={shown} onPick={live ? onPick : undefined} />
-      {b.done?.why === RESTARTED && <p className="font-sans text-muted">The cloud computer restarted, so this ended. Your files are kept.</p>}
+      {b.done?.why === RESTARTED && <p className="font-sans text-muted">Ended when the cloud computer restarted. Your files are safe.</p>}
       {b.problem && <p className="font-sans text-fail">{b.problem}</p>}
     </article>
   );
@@ -742,7 +741,7 @@ function Typing({ t, live, whole, field, filled, onSend, onExit }: { t: Terminal
       )}
       {asker && (signIn?.page ?? wanted) && (
         <p className="flex items-center gap-3 border-t border-line px-4 font-sans text-[13px] text-muted sm:px-5">
-          <span className="min-w-0 flex-1 truncate">{signIn ? "Sign in at" : "It asks you to open"} <span className="text-fg">{(signIn?.page ?? wanted!).split("/")[2]}</span></span>
+          <span className="min-w-0 flex-1 truncate">{signIn ? "Sign in at" : "Open"} <span className="text-fg">{(signIn?.page ?? wanted!).split("/")[2]}</span></span>
           <a href={signIn?.page ?? wanted!} target="_blank" rel="noreferrer noopener" onClick={() => t.opened(asker)} className="grid min-h-11 place-items-center px-2 font-medium text-fg underline underline-offset-4 outline-none focus-visible:ring-2 focus-visible:ring-fg/40">Open page</a>
         </p>
       )}
@@ -852,8 +851,8 @@ function Return({ port, busy, refused, onAddress, onLeave }: { port: number; bus
       }}
     >
       <div className="flex items-start gap-2">
-        <label htmlFor="sign-in-address" className="min-w-0 flex-1 text-fg">After signing in, the last page won’t load. Copy its address and paste it here to finish.</label>
-        <button type="button" aria-label="Put this away" onClick={onLeave} className="-mr-2 -mt-2 grid size-11 shrink-0 place-items-center text-muted outline-none hover:text-fg focus-visible:text-fg"><IconX className="size-3.5" /></button>
+        <label htmlFor="sign-in-address" className="min-w-0 flex-1 text-fg">Sign in, then paste the address of the last page here. That page won’t load.</label>
+        <button type="button" aria-label="Dismiss" onClick={onLeave} className="-mr-2 -mt-2 grid size-11 shrink-0 place-items-center text-muted outline-none hover:text-fg focus-visible:text-fg"><IconX className="size-3.5" /></button>
       </div>
       <div className="flex items-center gap-3">
         <input

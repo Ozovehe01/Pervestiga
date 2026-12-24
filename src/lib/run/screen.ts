@@ -398,11 +398,13 @@ export class Screen {
       if (text) this.copied = text;
       return;
     }
-    const m = /^(?:8;[^;]*;|(777;open;))(.*)$/s.exec(said);
+    const m = /^(?:8;[^;]*;|(777;open(?:ed)?;))(.*)$/s.exec(said);
     if (!m) return;
     const url = /^https?:\/\/[^\s\u0000-\u001f]+$/.test(m[2]!) ? m[2]! : null;
     if (m[1]) {
-      if (url) this.asked = this.page = url;
+      if (!url) return;
+      this.page = url;
+      if (m[1] === "777;open;") this.asked = url; // else it is open already (the phone's own Linux)
     } else {
       this.href = url;
       this.wear(this.style);

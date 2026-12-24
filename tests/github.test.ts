@@ -137,7 +137,7 @@ describe("/api/github", () => {
     expect(to).toContain("pervestiga://connected");
     expect(to).not.toContain(KEY);
     expect(await back({ app }).text()).toContain("error=expired");
-    expect(await back().text()).toContain("Go back to Pervestiga");
+    expect(await back().text()).toContain("Repository access updated");
     vi.unstubAllEnvs();
     process.env.KEY_ENCRYPTION_SECRET ??= "a".repeat(64);
   });

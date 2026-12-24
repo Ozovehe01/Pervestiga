@@ -32,7 +32,7 @@ export default function AndroidPage() {
       </Section>
       <Section title="Work on your phone's files">
         <Topic title="1. Choose a folder">
-          <p>In a note, open the <strong>Assistant</strong> and tap <strong>Phone files</strong>. What it changes in a folder you choose can be undone. The terminal opens in all your phone&apos;s files, once you allow it, and Claude Code works on them there.</p>
+          <p>In a note, open the <strong>Assistant</strong> and tap <strong>Phone files</strong>. What it changes in a folder you choose can be undone. The terminal opens in all your phone&apos;s files, once you allow it.</p>
         </Topic>
         <Topic title="2. Say what to do">
           <p>The Assistant edits the files there, runs them and fixes what breaks. Undo puts back what a request changed. To type commands yourself, tap <strong>Terminal</strong> under the note&apos;s cells.</p>
