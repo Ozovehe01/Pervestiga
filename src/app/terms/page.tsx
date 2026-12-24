@@ -22,7 +22,7 @@ export default function TermsPage() {
           <p>If you choose to run code on your own Hugging Face account, Hugging Face bills you under its own terms. We show the most a run should cost at its current prices before you agree; the bill is Hugging Face&apos;s.</p>
         </Topic>
         <Topic title="No warranty">
-          <p>Pervestiga is provided as is. Keep your own copies of important work (Export gives you one); we&apos;re not liable for lost data or downtime. Free limits and features may change.</p>
+          <p>Pervestiga is provided as is. Keep your own copies of important work (Export gives you one, and your account page a copy of everything); we&apos;re not liable for lost data or downtime. Free limits and features may change.</p>
         </Topic>
         <Topic title="Liability">
           <p>As far as the law allows, Pervestiga Labs isn&apos;t liable for indirect or consequential losses (lost profits, data, results or opportunities), and our total liability for any claim is limited to the greater of what you paid us in the 12 months before it and US$100. Nothing here limits liability that the law doesn&apos;t allow to be limited.</p>

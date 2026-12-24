@@ -80,22 +80,12 @@ export interface MachineAnswers {
   undo: { files: MachineFileChange[]; count: number };
 }
 
-/** The machine couldn't be asked: there is no connection. What runs there goes on. */
-export class Unreached extends Error {
-  constructor() {
-    super("No internet connection. Try again when you’re online.");
-  }
-}
-
 /** The machine, for one note. Throws with text for whoever asked (the agent reads it as the call's result). */
 export interface Machine {
   ask<K extends keyof MachineAnswers>(ask: Extract<MachineAsk, { op: K }>, signal?: AbortSignal): Promise<MachineAnswers[K]>;
   /** A server cell has run: what it wrote is read again before the next command. */
   cellRan(): void;
 }
-
-/** The machine as one of the note's terminals has it. */
-export const inTab = (m: Machine, tab: number): Machine => ({ ask: (a, signal) => m.ask(a.op === "run" || a.op === "complete" || a.op === "clear" ? { ...a, tab } : a, signal), cellRan: () => m.cellRan() });
 
 /** The machine over any way of calling the app's routes (the page's fetch, or the server's own while the user is away). */
 export function machineOver(note: string, post: (body: unknown, signal?: AbortSignal) => Promise<unknown>): Machine {

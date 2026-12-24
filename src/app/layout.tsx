@@ -13,7 +13,6 @@ export const metadata: Metadata = {
   description: APP_DESCRIPTION,
   applicationName: APP_NAME,
   icons: { apple: "/icons/apple-touch-icon.png" },
-  appleWebApp: { capable: true, title: APP_NAME, statusBarStyle: "black" },
 };
 
 // The type: Archivo, one family from a hairline to a slab, with a width axis: at ease for reading, wide

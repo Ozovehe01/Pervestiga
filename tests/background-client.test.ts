@@ -1,23 +1,6 @@
-// The page following a background run (src/lib/run/server-client.ts followBackgroundRun): status
-// with the time so far, polling through dropped connections, the result once done, Stop.
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { elapsedText, followBackgroundRun, pollDelay, runStatusText, startBackgroundRun, timingNote, type BackgroundRun } from "@/lib/run/server-client";
-
-const START = new Date("2026-11-18T10:00:00Z").getTime();
-const running: BackgroundRun = { id: "r1", status: "running", startedAt: new Date(START).toISOString(), limitSec: 3600 };
-const fetchMock = vi.fn<typeof fetch>();
-const ok = (b: unknown) => new Response(JSON.stringify(b), { status: 200 });
-
-beforeEach(() => {
-  vi.useFakeTimers();
-  vi.setSystemTime(START);
-  fetchMock.mockReset();
-  vi.stubGlobal("fetch", fetchMock);
-});
-afterEach(() => {
-  vi.useRealTimers();
-  vi.unstubAllGlobals();
-});
+// A background run's clock and timing line (src/lib/run/server-result.ts), as every app shows them.
+import { describe, expect, it } from "vitest";
+import { elapsedText, pollDelay, timingNote } from "@/lib/run/server-result";
 
 describe("elapsedText / pollDelay", () => {
   it("formats like a stopwatch and asks less often as a run goes on", () => {
@@ -26,106 +9,9 @@ describe("elapsedText / pollDelay", () => {
     expect(elapsedText(3_725_000)).toBe("1:02:05");
     expect([pollDelay(10_000), pollDelay(5 * 60_000), pollDelay(30 * 60_000)]).toEqual([2_000, 5_000, 10_000]);
   });
-});
-
-describe("what the cell says while a run is going", () => {
-  const t0 = Date.parse(running.startedAt);
-  it("starting: the wait so far; running: the code's own clock and latest line; then saving", () => {
-    expect(runStatusText(running, t0 + 25_000, null)).toBe("Starting server · 0:25");
-    const live = { ...running, live: { phase: "running" as const, elapsedSec: 40, line: "epoch 3: loss 0.412" } };
-    expect(runStatusText(live, t0 + 90_000, t0 + 88_000)).toBe("Running · 0:42 · epoch 3: loss 0.412"); // 40 s + 2 s since it was read
-    expect(runStatusText({ ...live, live: { ...live.live, line: "" } }, t0 + 90_000, t0 + 90_000)).toBe("Running · 0:40");
-    expect(runStatusText({ ...live, live: { ...live.live, line: "y".repeat(200) } }, t0, t0)).toHaveLength("Running · 0:40 · ".length + 70);
-    expect(runStatusText({ ...live, live: { ...live.live, phase: "saving" } }, t0, t0)).toBe("Saving results…");
-    expect(runStatusText(live, t0 + 65_000, t0, true)).toBe("Reconnecting · 1:05");
-  });
   it("the finished run says how the time was spent, when there was a real wait", () => {
     expect(timingNote(458_000, 21_000)).toBe("[Pervestiga] Startup 7:17 · runtime 21 s.\n");
     expect(timingNote(40_000, 12_000)).toBe("[Pervestiga] Startup 28 s · runtime 12 s.\n");
     expect(timingNote(14_000, 12_000)).toBe(""); // no wait worth a line
-  });
-});
-
-describe("followBackgroundRun", () => {
-  it("shows the time running, then the result with its notice first", async () => {
-    const status: string[] = [];
-    const out: [string, string][] = [];
-    fetchMock
-      .mockResolvedValueOnce(ok(running))
-      .mockResolvedValueOnce(ok({ ...running, status: "done", notice: "[Pervestiga] Ran on a T4 GPU\n", result: { outcome: "ok", stdout: "epoch 1\n", stderr: "", exitCode: 0, ms: 90_000, line: null, outputs: null } }));
-    const h = followBackgroundRun(running, (s, t) => out.push([s, t]), (s) => status.push(s));
-    await vi.advanceTimersByTimeAsync(2_000);
-    await vi.advanceTimersByTimeAsync(2_000);
-    const r = await h.done;
-    expect(r).toMatchObject({ outcome: "ok", ms: 90_000, serverRunId: "r1" });
-    expect(out).toEqual([["stderr", "[Pervestiga] Ran on a T4 GPU\n"], ["stdout", "epoch 1\n"]]); // 4 s in all, the code 90 s: no timing line
-    expect(status[0]).toBe("Starting server · 0:00");
-    expect(fetchMock.mock.calls[0]![0]).toBe("/api/runs/r1");
-  });
-
-  it("moves from Starting to Running with the code's latest line, ticking between checks", async () => {
-    const status: string[] = [];
-    fetchMock
-      .mockResolvedValueOnce(ok(running))
-      .mockResolvedValueOnce(ok({ ...running, live: { phase: "running", elapsedSec: 3, line: "epoch 1: loss 0.9" } }))
-      .mockResolvedValueOnce(ok({ ...running, live: { phase: "saving", elapsedSec: 9, line: "" } }))
-      .mockResolvedValue(ok({ ...running, status: "done", result: { outcome: "ok", stdout: "", stderr: "", exitCode: 0, ms: 9000, line: null } }));
-    const h = followBackgroundRun(running, () => {}, (s) => status.push(s));
-    await vi.advanceTimersByTimeAsync(9_000);
-    await h.done;
-    const seen = [...new Set(status)];
-    expect(seen[0]).toBe("Starting server · 0:00");
-    expect(seen).toContain("Starting server · 0:02");
-    expect(seen.some((s) => /^Running · 0:0[3-5] · epoch 1: loss 0\.9$/.test(s))).toBe(true);
-    expect(seen).toContain("Saving results…");
-  });
-
-  it("keeps going through a dropped connection", async () => {
-    const status: string[] = [];
-    fetchMock.mockRejectedValueOnce(new TypeError("Failed to fetch")).mockResolvedValueOnce(ok({ ...running, status: "done", result: { outcome: "ok", stdout: "", stderr: "", exitCode: 0, ms: 1, line: null } }));
-    const h = followBackgroundRun(running, () => {}, (s) => status.push(s));
-    await vi.advanceTimersByTimeAsync(20_000);
-    await expect(h.done).resolves.toMatchObject({ outcome: "ok" });
-    expect(status.some((s) => s.startsWith("Reconnecting · "))).toBe(true);
-  });
-
-  it("Stop asks the server to stop the run", async () => {
-    fetchMock.mockResolvedValue(ok({ ...running, status: "stopped" }));
-    const h = followBackgroundRun(running, () => {}, () => {});
-    h.stop();
-    await expect(h.done).resolves.toMatchObject({ outcome: "stopped", serverRunId: "r1" });
-    expect(fetchMock).toHaveBeenCalledWith("/api/runs/r1", { method: "DELETE" });
-  });
-
-  it("a failed run shows why; a finished run already known needs no request", async () => {
-    await expect(followBackgroundRun({ ...running, status: "failed", error: "The server run couldn’t start. Run it again." }, () => {}, () => {}).done).resolves.toMatchObject({ outcome: "error", error: { text: "The server run couldn’t start. Run it again." } });
-    expect(fetchMock).not.toHaveBeenCalled();
-  });
-});
-
-describe("a run that costs the user money", () => {
-  const asks = (amount: number) => new Response(JSON.stringify({ error: `About $${amount} at most.`, code: "notice", offer: "spend", amount }), { status: 409 });
-  const done = () => ok({ ...running, status: "done", result: { outcome: "ok", stdout: "", stderr: "", exitCode: 0, ms: 1, line: null, outputs: null } });
-  const spent = () => fetchMock.mock.calls.map((c) => (JSON.parse(String(c[1]!.body)) as { spendOk?: number }).spendOk);
-
-  it("starts on a yes, with exactly the amount asked, and asks again only for more", async () => {
-    const ask = vi.fn(async () => true);
-    const spending = { agreed: 0, ask };
-    const go = () => startBackgroundRun("python", "x", "c1", () => {}, () => {}, undefined, undefined, spending).done;
-    fetchMock.mockResolvedValueOnce(asks(0.47)).mockResolvedValueOnce(done());
-    expect(await go()).toMatchObject({ outcome: "ok" });
-    expect([ask.mock.calls, spent()]).toEqual([[["About $0.47 at most."]], [undefined, 0.47]]);
-    fetchMock.mockResolvedValueOnce(done());
-    await go();
-    expect(ask).toHaveBeenCalledTimes(1);
-    fetchMock.mockResolvedValueOnce(asks(2)).mockResolvedValueOnce(done());
-    await go();
-    expect([ask.mock.calls.length, spent().slice(-2)]).toEqual([2, [0.47, 2]]);
-  });
-
-  it("a no starts nothing and leaves the cell as it was", async () => {
-    fetchMock.mockResolvedValueOnce(asks(1));
-    const r = await startBackgroundRun("python", "x", "c1", () => {}, () => {}, undefined, undefined, { agreed: 0, ask: async () => false }).done;
-    expect([r.outcome, r.detached, fetchMock.mock.calls.length]).toEqual(["stopped", true, 1]);
   });
 });

@@ -5,7 +5,7 @@ export const metadata = { title: "Privacy policy" };
 // What Pervestiga stores and why: the answer up front, each topic in full in its folder.
 export default function PrivacyPage() {
   return (
-    <LegalPage path="/privacy" title="Privacy policy" updated="22 December 2026" lead="We keep what runs your account, and nothing to sell.">
+    <LegalPage path="/privacy" title="Privacy policy" updated="24 December 2026" lead="We keep what runs your account, and nothing to sell.">
       <Glance
         items={[
           { value: "No ads", label: "and no tracking or analytics" },
@@ -46,8 +46,8 @@ export default function PrivacyPage() {
         <Topic title="AI">
           <ul>
             <li><strong>What&apos;s sent:</strong> only what a request needs: the note, its figures, or another of your notes when the request calls for it.</li>
-            <li><strong>Files on your phone:</strong> in the Android app, from a folder you chose, or from anywhere on the phone if you allowed the terminal all your files. Only the files a request reads are sent. Programs you run in the terminal follow their own privacy terms: an AI coding tool, for example, sends what it reads to its provider under your account. Pervestiga keeps no copy unless you add one to your Data library; what the assistant read stays in the chat like the rest of it.</li>
-            <li><strong>Its computers:</strong> what the Assistant&apos;s own commands print, and the files it reads there. In the Android app, commands on the phone run on the phone.</li>
+            <li><strong>Files on your phone:</strong> from a folder you chose, or from anywhere on the phone if you allowed the terminal all your files. Only the files a request reads are sent. Programs you run in the terminal follow their own privacy terms: an AI coding tool, for example, sends what it reads to its provider under your account. Pervestiga keeps no copy unless you add one to your Data library; what the assistant read stays in the chat like the rest of it.</li>
+            <li><strong>Its computers:</strong> what the Assistant&apos;s own commands print, and the files it reads there. Commands on the phone run on the phone.</li>
             <li><strong>When:</strong> only for a request you made: a message to the Assistant, or Suggest a fix.</li>
             <li><strong>Training:</strong> Anthropic doesn&apos;t train its models on it.</li>
             <li><strong>Web searches:</strong> the Referee searches the public web with words written from your task.</li>
@@ -63,26 +63,25 @@ export default function PrivacyPage() {
       </Section>
       <Section title="Your control">
         <Topic title="Your rights">
-          <p>Change anything you wrote in the app at any time. Export, at the end of a note, gives you a copy.</p>
-          <p>For a copy of everything, a correction, or to object to a use, email abdulcosman01@gmail.com. We answer within 30 days. You can also complain to your data protection authority.</p>
+          <p>Change anything you wrote in the app at any time. Export, at the end of a note, gives you a copy of it. <a href="/account">Your account</a> here gives you a copy of everything: notes, code, results and data files.</p>
+          <p>For a correction, or to object to a use, email abdulcosman01@gmail.com. We answer within 30 days. You can also complain to your data protection authority.</p>
         </Topic>
         <Topic title="How long it's kept">
           <ul>
             <li><strong>Account and notes:</strong> until you delete them.</li>
             <li><strong>Assistant chat on a note:</strong> 30 days, then a short summary until you clear it.</li>
-            <li><strong>An Assistant request in progress:</strong> until it ends, so it can keep going when you leave the page. Your sign-in is never stored with it.</li>
+            <li><strong>An Assistant request in progress:</strong> until it ends, so it can keep going when you close the app. Your sign-in is never stored with it.</li>
             <li><strong>AI request counts:</strong> until the month after next.</li>
             <li><strong>Search index, figure notes, plans:</strong> removed with the note.</li>
           </ul>
         </Topic>
         <Topic title="Deleting your data">
           <p>A deleted note waits 30 days in Recently deleted, then goes for good. Delete now removes it at once.</p>
-          <p>To delete your account, open <strong>Settings → Delete account</strong>, on the web or in the Android app. Everything in it goes, right away and for good.</p>
+          <p>To delete your account, open <strong>Settings → Delete account</strong> in the app, or <a href="/account">your account</a> here. Everything in it goes, right away and for good.</p>
           <p>Can&apos;t sign in? Email abdulcosman01@gmail.com from the account&apos;s address and we&apos;ll delete it.</p>
         </Topic>
         <Topic title="Cookies">
-          <p>Only the cookies that keep you signed in. No advertising, tracking or analytics.</p>
-          <p>Your browser also remembers a few things that never leave your device, like the AI model you picked.</p>
+          <p>Reading this site sets none. Signing in here sets only the cookies that keep you signed in. No advertising, tracking or analytics.</p>
         </Topic>
       </Section>
       <Section title="More">

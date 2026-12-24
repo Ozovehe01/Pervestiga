@@ -24,13 +24,6 @@ export const OUTCOME_CHOICES: { value: Outcome | null; label: string; name: stri
 export const OUTCOME_FILTERS = ["all", "success", "failed", "unmarked"] as const;
 export type OutcomeFilter = (typeof OUTCOME_FILTERS)[number];
 
-export const OUTCOME_FILTER_LABEL: Record<OutcomeFilter, string> = {
-  all: "All",
-  success: OUTCOME_LABEL.success,
-  failed: OUTCOME_LABEL.failed,
-  unmarked: "Unmarked",
-};
-
 /** The search_notes p_outcome argument: null means no filter. */
 export function outcomeParam(filter: OutcomeFilter): Exclude<OutcomeFilter, "all"> | null {
   return filter === "all" ? null : filter;

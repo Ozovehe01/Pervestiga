@@ -2,14 +2,14 @@ import { LegalPage, Section, Topic } from "@/components/app/legal-page";
 import { ButtonLink, IconDownload } from "@/components/ui";
 import { ANDROID_APK_32_URL, ANDROID_APK_URL, ANDROID_RELEASES_URL } from "@/config/app";
 
-export const metadata = { title: "Android app", description: "Download Pervestiga for Android: the same notes on your phone, offline too." };
+export const metadata = { title: "Android app", description: "Download Pervestiga for Android: a research notebook on your phone, offline too." };
 
 const LINK = "underline underline-offset-4";
 
 // The Android app: the download (always the newest build), then how to install it. The address to share.
 export default function AndroidPage() {
   return (
-    <LegalPage path="/android" title="Pervestiga for Android" lead="The same notes on your phone. Python runs on the phone, the Assistant works there too, and everything opens and saves offline.">
+    <LegalPage path="/android" title="Pervestiga for Android" lead="Your notebook on your phone. Python runs on it, the Assistant works there too, and everything opens and saves offline.">
       <section aria-label="Download">
         <ButtonLink href={ANDROID_APK_URL} download className="w-full sm:w-auto">
           <IconDownload className="size-[18px]" />
@@ -27,7 +27,7 @@ export default function AndroidPage() {
           <p>If Android asks, allow installs from your browser or Files app.</p>
         </Topic>
         <Topic title="3. Sign in">
-          <p>Tap Install, then sign in with the same account. Your notes are there.</p>
+          <p>Tap Install, open Pervestiga and make an account, or sign in to yours. Notes you made on this site are there.</p>
         </Topic>
       </Section>
       <Section title="Work on your phone's files">
@@ -42,7 +42,7 @@ export default function AndroidPage() {
         </Topic>
       </Section>
       <Section title="Update it">
-        <p>Download it again from this page. The new version installs over the old one and keeps your notes. <a href={ANDROID_RELEASES_URL} target="_blank" rel="noreferrer noopener" className={LINK}>See what&apos;s new</a>.</p>
+        <p>Download it again from this page and install it over the old one. Don&apos;t uninstall first: that keeps your notes and settings. <a href={ANDROID_RELEASES_URL} target="_blank" rel="noreferrer noopener" className={LINK}>See what&apos;s new</a>.</p>
       </Section>
     </LegalPage>
   );

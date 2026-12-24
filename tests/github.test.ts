@@ -9,7 +9,6 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { commandShown, gitAsk, gitConfig, openCommand, repoName, repoSlug, saveCommand, saveScript } from "@/lib/ai/github";
-import { toSave } from "@/components/notes/github";
 import { machineCall } from "@/lib/ai/agent-machine";
 import type { AgentUndo } from "@/lib/ai/agent";
 import type { Machine } from "@/lib/ai/machine";
@@ -302,12 +301,5 @@ describe("saving a folder", () => {
     // What the user runs themselves is up to them.
     expect((await save([], undefined, true)).code).toBe(0);
     expect(await there("a.txt")).toBe("one\n");
-  });
-});
-
-describe("what a save is of", () => {
-  it("is the project the shell is in, and the note's own files otherwise", () => {
-    expect(toSave("/lab/work/n1/pervestiga/src", "Sleep study")).toEqual({ folder: "/lab/work/n1/pervestiga", name: "pervestiga" });
-    for (const cwd of ["/lab/work/n1", "/tmp", ""]) expect(toSave(cwd, "Sleep study")).toEqual({ folder: "", name: "Sleep study" });
   });
 });

@@ -1,7 +1,6 @@
 // Username rules. The database enforces the same pattern (private.valid_username);
 // keep the two in step.
 const USERNAME_PATTERN = /^[a-z0-9_]{3,20}$/;
-export const USERNAME_HINT = "3 to 20 letters, numbers or underscores.";
 
 export function normalizeUsername(raw: string): string {
   return raw.trim().replace(/^@/, "").toLowerCase();

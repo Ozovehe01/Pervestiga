@@ -1,5 +1,5 @@
 // DELETE /api/account — deletes the signed-in person's account and everything in it, for good.
-// The body must carry their username ({ confirm: "<username>" }), typed by them, so a stray request
+// The body must carry their username ({ confirm: "<username>" }; their email if they never chose one), typed by them, so a stray request
 // can't do it. Order: stop their running server runs, delete their stored files (datasets, run
 // outputs) and their server volumes (lab, download cache), then the account itself (delete_account:
 // every table keyed to it goes with it). Works from the web (cookie) and the Android app (Bearer).
@@ -12,19 +12,20 @@ import { deleteUserVolumes, stopRun } from "@/lib/server/sandbox";
 
 export const runtime = "nodejs";
 
-const body = z.object({ confirm: z.string().trim().min(1).max(64) });
+const body = z.object({ confirm: z.string().trim().min(1).max(320) });
 const DEMO = "pervestiga_demo";
 
 export async function DELETE(request: Request) {
   const session = await requireSession(request);
   if (session instanceof NextResponse) return session;
-  const { db, userId } = session;
+  const { db, userId, email } = session;
   const parsed = body.safeParse(await request.json().catch(() => null));
   if (!parsed.success || !db.from || !db.storage) return jsonError(400, "Type your username to confirm.");
 
   const { data: profile } = await db.from("profiles").select("username").eq("user_id", userId).maybeSingle();
   const username = (profile as { username?: string } | null)?.username ?? "";
-  if (parsed.data.confirm.replace(/^@/, "").toLowerCase() !== username.toLowerCase()) return jsonError(400, "That isn't your username. Type it exactly to confirm.");
+  const name = username || email;
+  if (!name || parsed.data.confirm.replace(/^@/, "").toLowerCase() !== name.toLowerCase()) return jsonError(400, `That isn't your ${username ? "username" : "email"}. Type it exactly to confirm.`);
   if (username === DEMO) return jsonError(403, "The demo account can't be deleted.");
 
   // Running server runs: stop them so nothing writes back after the account is gone.

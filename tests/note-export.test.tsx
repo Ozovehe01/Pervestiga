@@ -103,11 +103,7 @@ describe("note export", () => {
 
 describe("Export note in the app", () => {
   const src = (p: string) => readFileSync(new URL(`../src/${p}`, import.meta.url), "utf8");
-  it("the note's Export action opens the export dialog, which offers all three formats and downloads the file", () => {
-    const view = src("components/notes/note-view.tsx");
-    expect(view).toMatch(/<TextButton onClick=\{\(\) => exportDialog\.current\?\.open\(\)\}>[\s\S]*?Export/);
-    expect(view).toContain("<ExportNoteDialog ref={exportDialog} read={readForExport} />");
-    expect(view).toMatch(/async function readForExport[\s\S]*await flushAll\(\);[\s\S]*fetchCells\(note\.id\)/); // pending edits saved first
+  it("the shared page's Download offers all three formats and downloads the file", () => {
     const dialog = src("components/notes/export-note.tsx");
     expect(dialog).toContain("EXPORT_FORMATS.map((f) =>");
     expect(dialog).toContain("saveBlob(name, blob)");

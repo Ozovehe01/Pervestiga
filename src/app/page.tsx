@@ -1,16 +1,12 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import Link from "next/link";
-import { NoteList } from "@/components/notes/note-list";
 import { SiteFooter } from "@/components/app/site-footer";
 import { Strike } from "@/components/ui/strike";
 import { Tour } from "@/components/app/tour";
 import { StaticCode } from "@/components/code/static-code";
 import { ButtonLink, IconDownload, Logo, TextLink } from "@/components/ui";
-import { AI, ANDROID_APK_URL, GPU_RUNS } from "@/config/app";
-import { redirect } from "next/navigation";
-import { AppShell } from "@/components/app/app-shell";
-import { currentAccount, isSignedIn } from "@/lib/server/account";
+import { ANDROID_APK_URL } from "@/config/app";
 
 /** What else is in the app, after the tour's one experiment. */
 const REST: readonly { name: string; text: string }[] = [
@@ -19,30 +15,18 @@ const REST: readonly { name: string; text: string }[] = [
   { name: "Figures", text: "Every plot from every note, searchable. Save one as PNG, JPG, WebP, SVG or PDF." },
   { name: "Data", text: "Search Hugging Face, Zenodo, OpenML, Harvard Dataverse and figshare at once. A cell opens what you keep by its name." },
   { name: "Models", text: "Find a model on Hugging Face, train it, try it with a prompt, and push it back." },
-  { name: "Languages", text: "Python and R in the browser. C, C++, Fortran, Julia and MATLAB on a server." },
+  { name: "Languages", text: "Python runs on your phone, offline. PyTorch, R, C, C++, Fortran, Julia and MATLAB run on a server." },
+  { name: "Terminal", text: "A Linux computer inside the phone. Install anything, use git, and work on your phone's own files." },
   { name: "Sharing", text: "Share by username or link, with or without the code. Export as a Jupyter notebook, a web page or Markdown." },
-  { name: "Android", text: "The same notes in a real Android app, offline too. It can work in a folder on your phone." },
 ];
 
 const TRAIN = readFileSync(join(process.cwd(), "scripts/tour/train.py"), "utf8").trimEnd().split("\n");
 /** The file from where the attempt is set: what each one changes, and what it prints. */
 const FIRST = TRAIN.findIndex((l) => l.startsWith("sizes, lr"));
 
-// Home: the list for signed-in users; for everyone else, the product: a promise, one experiment followed
-// through the app's own parts (components/app/tour.tsx), what else there is, and one way to start.
-export default async function Home() {
-  if (await isSignedIn()) {
-    // The signed-in home is the app: in its frame (the sidebar, the phone's tab bar, the account), as
-    // every page under (app) is through its layout.
-    const account = await currentAccount();
-    if (!account) redirect("/login");
-    if (!account.username) redirect("/welcome");
-    return (
-      <AppShell username={account.username}>
-        <NoteList />
-      </AppShell>
-    );
-  }
+// The front page: the product, and the app to download. A promise, one experiment followed through the
+// app's own parts (components/app/tour.tsx), and what else there is. The notebook itself is the app.
+export default function Home() {
   return (
     <div className="overflow-x-clip">
       {/* The first screen is one strike: it comes down past the words and leaves its mark around them. */}
@@ -56,8 +40,7 @@ export default async function Home() {
             <nav aria-label="Site" data-insulator className="flex items-center gap-5">
               <TextLink href="#tour" className="max-sm:hidden">Tour</TextLink>
               <TextLink href="/guide">Guide</TextLink>
-              <TextLink href="/android" className="max-sm:hidden">Android</TextLink>
-              <TextLink href="/login" strong>Sign in</TextLink>
+              <TextLink href="/android" strong>Get the app</TextLink>
             </nav>
           </header>
           <section className="pb-20 pt-[clamp(3rem,8vh,7rem)] lg:pb-28">
@@ -71,17 +54,16 @@ export default async function Home() {
               happened.
             </h1>
             <p data-insulator className="mt-10 max-w-[33rem] text-[17px] leading-relaxed text-muted lg:text-[19px]">
-              Write what you expect, run your code in the browser or on a GPU, and keep every run, figure and result in one note. Ask the Assistant to do the work, and the Referee reviews it.
+              Write what you expect, run your code on your phone or on a GPU, and keep every run, figure and result in one note. Ask the Assistant to do the work, and the Referee reviews it.
             </p>
-            <nav aria-label="Account" data-insulator className="mt-9 flex flex-col items-stretch gap-3 sm:w-fit sm:flex-row sm:items-center">
-              <ButtonLink href="/login?mode=signup">Start free</ButtonLink>
+            <div data-insulator className="mt-9 sm:w-fit">
               {/* Always the newest build (ANDROID_APK_URL). */}
-              <ButtonLink href={ANDROID_APK_URL} download variant="soft">
+              <ButtonLink href={ANDROID_APK_URL} download className="w-full sm:w-auto">
                 <IconDownload className="size-[18px]" />
                 Download for Android
               </ButtonLink>
-            </nav>
-            <p data-insulator className="mt-5 text-[13px] text-faint sm:w-fit">No card. {AI.perDay} AI requests and {GPU_RUNS.perDay} GPU runs a day. <Link href="/android" className="underline underline-offset-4 hover:text-muted">How to install on Android</Link></p>
+            </div>
+            <p data-insulator className="mt-5 text-[13px] text-faint sm:w-fit">Free, no card. <Link href="/android" className="underline underline-offset-4 hover:text-muted">How to install it</Link>. Windows, Mac and Linux are next.</p>
           </section>
         </div>
       </div>
@@ -108,7 +90,10 @@ export default async function Home() {
 
           <section aria-labelledby="start" className="mt-28 border-t border-line pb-24 pt-16 lg:mt-40 lg:pb-32 lg:pt-24">
             <h2 id="start" className="mighty max-w-[12ch] text-[clamp(2.75rem,8vw,7rem)] leading-[0.92] tracking-[-0.045em]">What will you find out?</h2>
-            <ButtonLink href="/login?mode=signup" className="mt-10 w-full sm:w-auto">Start free</ButtonLink>
+            <ButtonLink href={ANDROID_APK_URL} download className="mt-10 w-full sm:w-auto">
+              <IconDownload className="size-[18px]" />
+              Download for Android
+            </ButtonLink>
           </section>
         </main>
 

@@ -7,7 +7,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { manifest } from "@/lib/run/outputs";
-import { serverOutputs } from "@/lib/run/server-client";
+import { serverOutputs } from "@/lib/run/server-result";
 import { buildCommand, capturesOutputs, finishRun, imageLayers, IMAGES, parseDirectives, runsOnServer, SERVER_LANGUAGES, sourceFiles, WORKDIR, type ServerLanguageId } from "@/lib/run/server-languages";
 
 const CAPTURE = readFileSync(join(__dirname, "../public/workers/pv_capture.py"), "utf8");

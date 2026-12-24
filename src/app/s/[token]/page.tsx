@@ -9,7 +9,6 @@ import { isSignedIn } from "@/lib/server/account";
 import { loadShared } from "@/lib/server/shared-note";
 import { shareDescription, sharedBody, sharedOutputPath, sharePath } from "@/lib/share/share";
 import { displayTitle } from "@/lib/ui/format";
-import { notePath } from "@/lib/web/paths";
 
 type Props = { params: Promise<{ token: string }> };
 
@@ -43,11 +42,11 @@ function Restricted({ token, signedIn }: { token: string; signedIn: boolean }) {
         <h1 className="mighty text-[38px] leading-[0.95] text-fg lg:text-[56px]">{signedIn ? "You don’t have access to this note" : "Sign in to open this note"}</h1>
         <p className="mt-3 max-w-prose text-muted">
           {signedIn
-            ? "It’s shared with specific people. Ask its owner to add your Pervestiga username; it then opens here and stays in your Shared with me list."
+            ? "It’s shared with specific people. Ask its owner to add your Pervestiga username; it then opens here and in the app, under Shared with me."
             : "It’s shared with specific people. Sign in with the account its owner added, and it opens here."}
         </p>
         <div className="mt-8">
-          {signedIn ? <ButtonLink href="/">Go to your notes</ButtonLink> : <ButtonLink href={`/login?next=${encodeURIComponent(sharePath(token))}`}>Sign in</ButtonLink>}
+          {signedIn ? <ButtonLink href="/android">Get the app</ButtonLink> : <ButtonLink href={`/login?next=${encodeURIComponent(sharePath(token))}`}>Sign in</ButtonLink>}
         </div>
       </main>
     </Column>
@@ -96,12 +95,7 @@ export default async function SharedNotePage({ params }: Props) {
       <main>
         <p className="mt-2 text-xs text-muted">
           {note.mine ? (
-            <>
-              Your note, as the people you shared it with see it ·{" "}
-              <Link href={notePath(note.note.id)} className={link}>
-                Open to edit
-              </Link>
-            </>
+            "Your note, as the people you shared it with see it. Change it in the app"
           ) : (
             <>
               {note.access === "people" ? "Shared with you" : "Shared note"}
@@ -125,10 +119,10 @@ export default async function SharedNotePage({ params }: Props) {
           <aside aria-label={`About ${APP_NAME}`} className="card mt-16 flex flex-col gap-4 py-5 sm:flex-row sm:items-center sm:justify-between">
             <div>
               <p className="mighty text-[19px] leading-snug text-fg">Your experiments, kept like this.</p>
-              <p className="mt-1 text-[14px] leading-relaxed text-muted">The question, the code, the results and what worked, in one note. Free, no card.</p>
+              <p className="mt-1 text-[14px] leading-relaxed text-muted">The question, the code, the results and what worked, in one note. A free app for Android.</p>
             </div>
-            <ButtonLink href="/login?mode=signup" size="sm" className="shrink-0">
-              Start free
+            <ButtonLink href="/android" size="sm" className="shrink-0">
+              Get the app
             </ButtonLink>
           </aside>
         )}

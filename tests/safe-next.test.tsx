@@ -1,7 +1,7 @@
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 import { Markdown } from "@/components/ui/markdown";
-import { isOpenableLink, noteBodyHref, safeNext } from "@/lib/web/safe-next";
+import { afterSignIn, isOpenableLink, noteBodyHref, safeNext } from "@/lib/web/safe-next";
 import { OPENABLE_LINK_CASES, SCRIPT_SCHEME } from "./fixtures/openable-links";
 
 describe("safeNext", () => {
@@ -10,6 +10,13 @@ describe("safeNext", () => {
   });
   it("rejects other sites, empty values and paths a browser would read as another host", () => {
     for (const bad of [null, "", "https://evil.com", "//evil.com", "/\\evil.com", "n/abc", "/\t/evil.com", "/\n\\evil.com", "/\r//evil.com"]) expect(safeNext(bad)).toBe("/");
+  });
+});
+
+describe("afterSignIn", () => {
+  it("goes back to the shared note that asked, else to the account page, and never off this site", () => {
+    expect(afterSignIn("/s/abc")).toBe("/s/abc");
+    for (const other of [null, "", "/", "https://evil.com", "//evil.com"]) expect(afterSignIn(other)).toBe("/account");
   });
 });
 

@@ -10,6 +10,3 @@ export function saveBlob(name: string, blob: Blob) {
   setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
-export function saveText(name: string, content: string, type = "text/plain;charset=utf-8") {
-  saveBlob(name, new Blob([content], { type }));
-}

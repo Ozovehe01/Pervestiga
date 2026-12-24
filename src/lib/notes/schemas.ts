@@ -17,14 +17,12 @@ export const notePatch = z
   .partial();
 
 export const projectName = z.string().trim().min(1, "Name the project").max(120, "Name is over 120 characters");
-export type NotePatch = z.input<typeof notePatch>;
 
 export const cellInput = z.object({
   filename: z.string().trim().max(200, "File name is over 200 characters"),
   language: z.enum(LANGUAGE_IDS),
   content: z.string().max(1_048_576, "Code is over 1 MB"),
 });
-export type CellInput = z.input<typeof cellInput>;
 
 // A code block's latest run (cells.last_run); built by toLastRun in run/last-run.ts.
 // Room for the truncation note on top of the 64 KB cap.
@@ -53,7 +51,6 @@ export const cellPatch = cellInput
   .pick({ language: true, content: true })
   .extend({ last_run: lastRun.nullable(), note_before: cellNote, note_after: cellNote })
   .partial();
-export type CellPatch = z.input<typeof cellPatch>;
 
 /** First human-readable message from a zod error. */
 export function firstIssue(err: z.ZodError): string {
@@ -81,24 +78,6 @@ export interface Note {
   pinned_at: string | null;
   /** When it went to Recently Deleted (removed for good 30 days later); null when it hasn't. */
   deleted_at: string | null;
-}
-
-export type NoteListItem = Pick<Note, "id" | "title" | "outcome" | "parent_id" | "updated_at" | "pinned_at">;
-
-/** A note in Recently Deleted. */
-export type DeletedNote = Pick<Note, "id" | "title" | "deleted_at">;
-
-/** Every note's id, title, parent, lineage and outcome: for links, the tree and the map. */
-export type NoteIndexItem = Pick<Note, "id" | "title" | "parent_id" | "derived_from" | "outcome" | "project_id" | "created_at">;
-
-/** The columns useNoteIndex selects; NoteIndexItem's keys. Android's Backend.noteIndex() selects the same. */
-export const NOTE_INDEX_COLUMNS = "id, title, parent_id, derived_from, outcome, project_id, created_at";
-
-/** One [[link]] in a note body, as note_links() returns it (target = the id it carries, if any). */
-export interface NoteLinkRow {
-  source: string;
-  label: string;
-  target: string | null;
 }
 
 export interface Cell {

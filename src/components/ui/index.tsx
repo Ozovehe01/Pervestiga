@@ -180,19 +180,6 @@ export function MoreMenu({ items, label = "More" }: { items: MenuItem[]; label?:
   );
 }
 
-/** A page's name, in the letters everything else is titled in, with a line under it and its actions beside it. */
-export function PageHead({ title, sub, actions, className }: { title: React.ReactNode; sub?: React.ReactNode; actions?: React.ReactNode; className?: string }) {
-  return (
-    <header className={cn("mt-2 flex flex-wrap items-end justify-between gap-x-6 gap-y-4 lg:mt-8", className)}>
-      <div className="min-w-0">
-        <h1 className={PAGE_TITLE}>{title}</h1>
-        {sub && <p className="mt-3 text-sm text-muted">{sub}</p>}
-      </div>
-      {actions}
-    </header>
-  );
-}
-export const PAGE_TITLE = "mighty text-[38px] leading-[0.95] lg:text-[56px]";
 export { Arc, Channel, Mark } from "./charge";
 export { Notice, type NoticeAction } from "./notice";
 export * from "./icons";

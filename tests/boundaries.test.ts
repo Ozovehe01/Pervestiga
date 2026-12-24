@@ -1,7 +1,7 @@
 // Where the app touches its providers. Screens and routes go through a few modules, so moving to
 // another database, auth, sandbox or model provider means rewriting those modules, not the app:
 //   database + auth (Supabase)  lib/data/*, lib/account/auth.ts, lib/server/{account,session}.ts,
-//                               lib/run/output-store.ts (Storage), middleware.ts (session refresh)
+//                               middleware.ts (session refresh)
 //   server runs (Modal)         lib/server/modal.ts, reached only through lib/server/sandbox.ts
 //   language model              lib/server/llm.ts (Claude, through the Anthropic SDK)
 import { execSync } from "node:child_process";
@@ -14,18 +14,10 @@ describe("provider boundaries", () => {
   it("only the data, account and session modules use the Supabase SDK or clients", () => {
     expect(grep(`@supabase/|supabase/(client|server)"`)).toEqual([
       "src/lib/account/auth.ts",
-      "src/lib/data/agent-jobs.ts", // the Assistant's request, for the server to go on with
-      "src/lib/data/attempts.ts", // the experiment tree: a family of notes read together
-      "src/lib/data/datasets.ts", // the Data library: the user's files in Storage
-      "src/lib/data/experiments.ts", // experiment tracking: the runs that logged values
-      "src/lib/data/figures.ts", // the Figures page: the latest runs' visuals
-      "src/lib/data/index.ts",
+      "src/lib/data/everything.ts", // all of an account's notes and data, to download
       "src/lib/data/other-notes.ts", // the user's other notes, for the Assistant on the page or the server
-      "src/lib/data/run-code.ts", // the exact code of every run
-      "src/lib/data/shares.ts", // a note's share link, read and changed by its owner
       "src/lib/data/supabase/client.ts",
       "src/lib/data/supabase/server.ts",
-      "src/lib/run/output-store.ts",
       "src/lib/server/account.ts",
       "src/lib/server/session.ts",
       "src/lib/server/shared-note.ts", // a shared note's page, read with the link's token (no user)

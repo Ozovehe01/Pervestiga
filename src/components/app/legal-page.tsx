@@ -18,10 +18,10 @@ export function LegalPage({ title, updated, lead, path, children }: { title: str
     <div className="mx-auto w-full max-w-[680px] px-5">
       <header className="flex h-16 items-center justify-between">
         <Logo />
-        {/* The same way around as the front page: the guide, sign in. */}
+        {/* The same way around as the front page: the guide, the app. */}
         <nav aria-label="Site" className="flex items-center gap-5">
           {path !== "/guide" && <TextLink href="/guide">Guide</TextLink>}
-          <TextLink href="/login" strong>Sign in</TextLink>
+          {path !== "/android" && <TextLink href="/android" strong>Get the app</TextLink>}
         </nav>
       </header>
       <OpenFromHash />

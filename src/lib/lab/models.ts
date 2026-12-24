@@ -20,9 +20,6 @@ export interface LabEntry {
   generates?: boolean;
 }
 
-/** Where the lab is mounted in a server run. */
-export const LAB_ROOT = "/lab";
-
 /** Whether `p` is a safe path inside the lab: letters, digits, . _ - and / between parts; no "..", no leading "/". */
 export function validLabPath(p: string): boolean {
   if (!p || p.length > 400 || p.startsWith("/") || p.endsWith("/")) return false;

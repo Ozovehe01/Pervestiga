@@ -1,9 +1,8 @@
 // The live training view: what a running server cell reports (pv_job.py's status file, checked by the
-// server), the progress read from a progress bar, which curve shows first, and the cell being told.
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+// server), the progress read from a progress bar, and which curve shows first.
+import { describe, expect, it } from "vitest";
 import { toLiveStatus } from "@/lib/server/background-runs";
 import { firstSeries, progressOf } from "@/lib/run/live";
-import { followBackgroundRun, type BackgroundRun } from "@/lib/run/server-client";
 
 describe("toLiveStatus: the sandbox's series and GPU use", () => {
   it("keeps well-formed series and GPU use", () => {
@@ -43,31 +42,5 @@ describe("firstSeries", () => {
     expect(firstSeries(["learning_rate", "eval_loss"])).toBe("eval_loss");
     expect(firstSeries(["accuracy"])).toBe("accuracy");
     expect(firstSeries([])).toBeNull();
-  });
-});
-
-describe("followBackgroundRun tells the cell its live progress", () => {
-  const fetchMock = vi.fn();
-  const ok = (b: unknown) => new Response(JSON.stringify(b), { status: 200 });
-  const running: BackgroundRun = { id: "r1", status: "running", startedAt: new Date().toISOString(), limitSec: 3600 };
-  beforeEach(() => {
-    vi.useFakeTimers();
-    vi.stubGlobal("fetch", fetchMock);
-  });
-  afterEach(() => {
-    vi.useRealTimers();
-    vi.unstubAllGlobals();
-    fetchMock.mockReset();
-  });
-  it("each check's progress while running, then null when it ends", async () => {
-    const seen: unknown[] = [];
-    const live = { phase: "running", elapsedSec: 3, line: "", series: { loss: [[0, 2]] } };
-    fetchMock.mockResolvedValueOnce(ok({ ...running, live })).mockResolvedValueOnce(ok({ ...running, status: "done", result: { outcome: "ok", stdout: "", stderr: "", exitCode: 0, ms: 5, line: null, outputs: null } }));
-    const h = followBackgroundRun(running, () => {}, () => {}, (l) => seen.push(l));
-    await vi.advanceTimersByTimeAsync(2_000);
-    await vi.advanceTimersByTimeAsync(2_000);
-    await h.done;
-    expect(seen[0]).toEqual(live);
-    expect(seen.at(-1)).toBeNull();
   });
 });

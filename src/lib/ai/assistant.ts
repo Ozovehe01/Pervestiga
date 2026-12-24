@@ -15,9 +15,6 @@ export { ASSISTANT_HISTORY, ASSISTANT_LIMITS };
 export const ASSISTANT_TASKS = ["write", "ask"] as const;
 export type AssistantTask = (typeof ASSISTANT_TASKS)[number];
 
-/** Conversation starters under the input: local strings, so showing them costs nothing. */
-export const ASSISTANT_SUGGESTIONS: readonly string[] = ["What does this note show so far?", "What should I try next?", "Plot the results"];
-
 /** Said in the note when its end was cut to fit. */
 export const NOTE_CUT = "[The rest of the note was cut to fit.]";
 
@@ -528,16 +525,6 @@ export function salvageAssistantAnswer(content: string): AssistantAnswer | null 
 // ------------------------------------------------------------------ the turns
 // Each finished request is saved with the note (assistant_turns, lib/data) and shown again when the
 // Assistant reopens, on web and Android. A failed or stopped one is never saved.
-
-/** A row of assistant_turns as read back; a row whose answer isn't readable is skipped, never guessed. */
-export const savedTurn = z.object({
-  id: z.uuid(),
-  task: z.enum(ASSISTANT_TASKS),
-  request: z.string().min(1),
-  answer: assistantAnswer,
-  created_at: z.string(),
-});
-export type SavedTurn = z.infer<typeof savedTurn>;
 
 // ------------------------------------------------------------------ following up on a run
 // After a run, the panel offers to read what happened: one tap, one request; it never asks by itself.

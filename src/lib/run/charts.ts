@@ -282,49 +282,4 @@ export async function drawChart(el: HTMLElement, lib: ChartLib, version: string,
   };
 }
 
-/**
- * Static PNG + SVG of a Plotly or Vega-Lite chart, made at run time on the web and
- * stored with the spec: what Android shows for chart types its renderer doesn't draw yet.
- */
-async function staticRender(lib: ChartLib, version: string, spec: any): Promise<{ png?: Uint8Array; svg?: Uint8Array }> {
-  if (lib === "bokeh") return {};
-  const host = document.createElement("div");
-  Object.assign(host.style, { position: "fixed", left: "-10000px", top: "0", width: "800px", height: "500px" });
-  document.body.append(host);
-  try {
-    const chart = await drawChart(host, lib, version, spec, { interactive: false, theme: null });
-    try {
-      const bytes = async (f: "png" | "svg") => new Uint8Array(await (await chart.image(f, 2)).arrayBuffer());
-      return { png: await bytes("png"), svg: await bytes("svg") };
-    } finally {
-      chart.dispose();
-    }
-  } catch {
-    return {};
-  } finally {
-    host.remove();
-  }
-}
 /* eslint-enable @typescript-eslint/no-explicit-any */
-
-/** Adds a static PNG + SVG next to each Plotly / Vega-Lite spec before upload (Android's fallback). */
-export async function addStaticRenders(c: import("./outputs").CapturedOutputs): Promise<import("./outputs").CapturedOutputs> {
-  const files = { ...c.files };
-  const items = await Promise.all(
-    c.manifest.items.map(async (item, i) => {
-      if (item.kind !== "chart" || !item.files.json || item.lib === "bokeh") return item;
-      const spec = JSON.parse(new TextDecoder().decode(files[item.files.json]!));
-      const still = await staticRender(item.lib, item.version, spec);
-      const extra: Record<string, string> = {};
-      for (const f of ["png", "svg"] as const) {
-        const bytes = still[f];
-        if (bytes) {
-          extra[f] = `${i}.${f}`;
-          files[`${i}.${f}`] = bytes;
-        }
-      }
-      return { ...item, files: { ...item.files, ...extra } };
-    }),
-  );
-  return { manifest: { ...c.manifest, items }, files };
-}

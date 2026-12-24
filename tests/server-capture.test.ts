@@ -7,7 +7,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { manifest } from "@/lib/run/outputs";
-import { serverOutputs } from "@/lib/run/server-client";
+import { serverOutputs } from "@/lib/run/server-result";
 import { serverErrorLine, splitBundle } from "@/lib/run/server-languages";
 
 const OUTPUT_BYTES = 2.5 * 1024 * 1024;

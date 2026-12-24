@@ -28,12 +28,6 @@ export function keepRun(noteId: string, run: Omit<KeptRun, "v" | "savedAt">, now
   }
 }
 
-/** Marks the kept request as left to the server: it isn't gone on with here unless the server gives it back. */
-export function handOver(noteId: string): void {
-  const kept = keptRun(noteId);
-  if (kept) keepRun(noteId, { ...kept, handed: true });
-}
-
 /** The request kept for this note, if it is recent and reads back whole. */
 export function keptRun(noteId: string, now = new Date()): KeptRun | null {
   try {

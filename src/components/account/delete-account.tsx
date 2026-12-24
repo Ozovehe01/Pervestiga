@@ -1,5 +1,6 @@
 "use client";
-// Settings → Delete account: a native <dialog> that names what goes, asks for the username typed
+// Account → Delete account: a native <dialog> that names what goes, asks for the username (or, for an
+// account that never chose one, the email) typed
 // out (so it can't happen by a slip), then calls DELETE /api/account and signs out.
 import { useRef, useState } from "react";
 import { useRouter } from "next/navigation";
@@ -7,13 +8,13 @@ import { signOut } from "@/lib/account/auth";
 import { userMessage } from "@/lib/ui/user-message";
 import { FIELD, Notice, TextButton } from "../ui";
 
-export function DeleteAccount({ username }: { username: string }) {
+export function DeleteAccount({ name }: { /** What must be typed: the username, or the email when there is none. */ name: string }) {
   const router = useRouter();
   const dialog = useRef<HTMLDialogElement>(null);
   const [typed, setTyped] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const matches = typed.trim().replace(/^@/, "").toLowerCase() === username.toLowerCase() && username !== "";
+  const matches = typed.trim().replace(/^@/, "").toLowerCase() === name.toLowerCase() && name !== "";
 
   function open() {
     setTyped("");
@@ -41,11 +42,8 @@ export function DeleteAccount({ username }: { username: string }) {
 
   return (
     <>
-      <div className="flex min-h-14 flex-wrap items-center justify-between gap-x-6 gap-y-2 py-3">
-        <div className="min-w-0">
-          <p>Delete account</p>
-          <p className="text-sm text-muted">Your notes, data, models and account, for good.</p>
-        </div>
+      <div className="space-y-3">
+        <p>Your notes, data, models and account, for good, here and in the app.</p>
         <button
           type="button"
           onClick={open}
@@ -71,10 +69,10 @@ export function DeleteAccount({ username }: { username: string }) {
         >
           <h2 id="delete-title" className="mighty text-2xl">Delete your account?</h2>
           <p className="mt-2 text-[14px] leading-relaxed text-muted">
-            This deletes, for good and right away: every note and project, their code and outputs, your Data library, your lab models and files, Assistant history and memory, shared links, and your sign-in. It can&apos;t be undone. To keep a copy, use Export on your notes first.
+            This deletes, for good and right away: every note and project, their code and outputs, your Data library, your lab models and files, Assistant history and memory, shared links, and your sign-in. It can&apos;t be undone. To keep a copy, download your notes first.
           </p>
           <label htmlFor="delete-confirm" className="mt-5 block text-sm">
-            Type <span className="font-mono text-fg">{username}</span> to confirm
+            Type <span className="font-mono text-fg">{name}</span> to confirm
           </label>
           <input
             id="delete-confirm"

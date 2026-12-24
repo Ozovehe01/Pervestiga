@@ -15,6 +15,12 @@ export function safeNext(next: string | null): string {
   return next && isSameSitePath(next) ? next : "/";
 }
 
+/** Where signing in on the site leads: back to the shared note that asked for it, else the account page. */
+export function afterSignIn(next: string | null): string {
+  const to = safeNext(next);
+  return to === "/" ? "/account" : to;
+}
+
 /** URL schemes a link in a note may open. */
 const OPENABLE_SCHEMES = ["http", "https", "mailto"] as const;
 

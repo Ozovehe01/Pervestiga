@@ -18,18 +18,17 @@ export function crc32(data: Uint8Array): number {
   return (c ^ 0xffffffff) >>> 0;
 }
 
-/** Builds a zip archive of the notes (names are UTF-8; directories implied by "/"). */
-export function zip(notes: readonly { name: string; data: Uint8Array }[], date = new Date()): Uint8Array {
+/** A zip made one file at a time, in pieces, so a large one never has to be in memory twice. */
+export function zipper(date = new Date()): { /** The pieces this file adds, in order. */ add: (name: string, data: Uint8Array) => Uint8Array[]; /** The closing pieces. */ end: () => Uint8Array[] } {
   const enc = new TextEncoder();
   const time = (date.getHours() << 11) | (date.getMinutes() << 5) | (date.getSeconds() >> 1);
   const day = ((date.getFullYear() - 1980) << 9) | ((date.getMonth() + 1) << 5) | date.getDate();
-  const locals: Uint8Array[] = [];
   const centrals: Uint8Array[] = [];
   let offset = 0;
-  for (const e of notes) {
-    const name = enc.encode(e.name);
-    const crc = crc32(e.data);
-    const size = e.data.length;
+  const add = (path: string, data: Uint8Array) => {
+    const name = enc.encode(path);
+    const crc = crc32(data);
+    const size = data.length;
     const head = (sig: number, central: boolean) => {
       const b = new Uint8Array((central ? 46 : 30) + name.length);
       const v = new DataView(b.buffer);
@@ -59,21 +58,30 @@ export function zip(notes: readonly { name: string; data: Uint8Array }[], date =
       return b;
     };
     const local = head(0x04034b50, false);
-    locals.push(local, e.data);
     centrals.push(head(0x02014b50, true));
     offset += local.length + size;
-  }
-  const centralSize = centrals.reduce((n, c) => n + c.length, 0);
-  const end = new Uint8Array(22);
-  const v = new DataView(end.buffer);
-  v.setUint32(0, 0x06054b50, true);
-  v.setUint16(8, notes.length, true);
-  v.setUint16(10, notes.length, true);
-  v.setUint32(12, centralSize, true);
-  v.setUint32(16, offset, true);
-  const out = new Uint8Array(offset + centralSize + 22);
+    return [local, data];
+  };
+  const end = () => {
+    const tail = new Uint8Array(22);
+    const v = new DataView(tail.buffer);
+    v.setUint32(0, 0x06054b50, true);
+    v.setUint16(8, centrals.length, true);
+    v.setUint16(10, centrals.length, true);
+    v.setUint32(12, centrals.reduce((n, c) => n + c.length, 0), true);
+    v.setUint32(16, offset, true);
+    return [...centrals, tail];
+  };
+  return { add, end };
+}
+
+/** Builds a zip archive of the notes (names are UTF-8; directories implied by "/"). */
+export function zip(notes: readonly { name: string; data: Uint8Array }[], date = new Date()): Uint8Array {
+  const z = zipper(date);
+  const parts = [...notes.flatMap((e) => z.add(e.name, e.data)), ...z.end()];
+  const out = new Uint8Array(parts.reduce((n, p) => n + p.length, 0));
   let p = 0;
-  for (const part of [...locals, ...centrals, end]) {
+  for (const part of parts) {
     out.set(part, p);
     p += part.length;
   }

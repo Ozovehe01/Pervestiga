@@ -19,7 +19,7 @@ export const AI = {
   prices: { sonnet: [2, 10, 2.5, 0.1], haiku: [0.1, 0.5, 0.125, 0.01] },
 } as const;
 export type AiModel = keyof typeof AI.models;
-export const AI_MODEL_NAMES: Record<AiModel, string> = { sonnet: "Sonnet", haiku: "Haiku" };
+
 // maxCodeChars / maxErrorChars: what a request may send (longer code is refused as too long; the
 // error's tail is kept). maxReplyTokens: the answer's max_tokens (thinking counts too); a cut-off
 // answer says "This code is too long for Fix…".
@@ -47,8 +47,6 @@ export const AGENT_LIMITS = { steps: 8, callsPerStep: 6, maxCodeChars: 30_000, m
 // up to 110 s (a long cell). 16k tokens a reply: a whole simulation cell fits in one tool call, with
 // room for the model's thinking. notes: what it says between its calls comes back to be shown.
 export const AGENT_STYLE = { effort: "medium", maxTokens: 16_000, timeoutMs: 110_000, notes: true } as const;
-// Dictation: the browser's (or the phone's) own speech recognition; it stops listening at maxSeconds.
-export const VOICE_LIMITS = { maxSeconds: 120 } as const;
 export const ASSISTANT_HISTORY = { days: 30, turns: 6, maxSummaryChars: 1_500, maxStoredSummaryChars: 4_000, maxTurnRequestChars: 400, maxTurnAnswerChars: 1_200 } as const;
 // Server runs (Modal) for every account (user-approved 2026-11-18): a GPU when the code needs one,
 // up to an hour in the background. Runs that get a GPU count: perDay in a rolling 24 hours, per

@@ -169,7 +169,7 @@ function Learning({ code }: { code: React.ReactNode }) {
   const run = data?.attempts[which];
   const i = run ? Math.min(run.seen.length - 1, Math.round((which === 3 ? step(data, at) : 1200) / 15)) : 0;
   return (
-    <Part wide knot={knot} title="Watch it work it out." text="Python runs right in your browser. Bigger jobs go to a server, with a GPU when they need one, and keep going after you close the tab. Numbers and figures are drawn while it runs, and the exact code is kept with them.">
+    <Part wide knot={knot} title="Watch it work it out." text="Python runs right on your phone. Bigger jobs go to a server, with a GPU when they need one, and keep going after you close the app. Numbers and figures are drawn while it runs, and the exact code is kept with them.">
       <div ref={holder} className="mt-4 grid gap-x-16 gap-y-10 lg:grid-cols-[minmax(0,6fr)_minmax(0,5fr)]">
         <div className="min-w-0">
           <NetFigure data={data} which={which} at={which === 3 ? at : 1} />

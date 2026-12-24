@@ -1,10 +1,11 @@
 "use client";
 import { Suspense, useState } from "react";
+import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { z } from "zod";
-import { emailForUsername, resendConfirmation, signInWithGoogleRedirect, signInWithPassword, signUp, usernameAvailable } from "@/lib/account/auth";
-import { safeNext } from "@/lib/web/safe-next";
-import { isValidUsername, looksLikeEmail, normalizeUsername, USERNAME_HINT } from "@/lib/account/username";
+import { emailForUsername, resendConfirmation, signInWithGoogleRedirect, signInWithPassword } from "@/lib/account/auth";
+import { afterSignIn, safeNext } from "@/lib/web/safe-next";
+import { looksLikeEmail, normalizeUsername } from "@/lib/account/username";
 import { Button, Logo, Notice, TextButton, FIELD } from "@/components/ui";
 import { GoogleButton } from "@/components/account/google-button";
 import { userMessage, type ErrorAction } from "@/lib/ui/user-message";
@@ -31,14 +32,11 @@ function LoginForm() {
   const router = useRouter();
   const params = useSearchParams();
   const next = params.get("next");
-  const [mode, setMode] = useState<"signin" | "signup">(params.get("mode") === "signup" ? "signup" : "signin");
-  const [identifier, setIdentifier] = useState(""); // email, or username when signing in
-  const [username, setUsername] = useState("");
+  const [identifier, setIdentifier] = useState(""); // email or username
   const [pass, setPass] = useState("");
   const [error, setError] = useState<string | null>(LANDING_ERRORS[params.get("error") ?? ""] ?? null);
   const [sent, setSent] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
-  const signin = mode === "signin";
 
   function fail(message: string) {
     setLoading(false);
@@ -48,8 +46,6 @@ function LoginForm() {
   function failWith(e: unknown, action: ErrorAction) {
     const code = (e as { code?: string } | null)?.code;
     if (code === "invalid_credentials") return fail(WRONG);
-    if (code === "email_address_invalid") return fail("Enter a valid email.");
-    if (code === "weak_password") return fail("Choose a stronger password.");
     return fail(userMessage(e, action));
   }
 
@@ -68,35 +64,18 @@ function LoginForm() {
     if (!pw.success) return setError(pw.error.issues[0]?.message ?? "Check your password.");
     setLoading(true);
 
-    if (signin) {
-      const id = identifier.trim();
-      let address = id;
-      if (!looksLikeEmail(id)) {
-        const { data, error } = await emailForUsername(normalizeUsername(id), pass);
-        if (error) return failWith(error, "sign_in");
-        if (!data) return fail(WRONG);
-        address = data;
-      }
-      const { error } = await signInWithPassword(address, pass);
-      if (error?.code === "email_not_confirmed") return fail(UNCONFIRMED);
-      if (error) return error.message === "Invalid login credentials" ? fail(WRONG) : failWith(error, "sign_in");
-    } else {
-      const name = normalizeUsername(username);
-      if (!isValidUsername(name)) return fail(`Username: ${USERNAME_HINT}`);
-      const em = email.safeParse(identifier.trim());
-      if (!em.success) return fail(em.error.issues[0]?.message ?? "Enter a valid email.");
-      const { data: free, error: checkError } = await usernameAvailable(name);
-      if (checkError) return failWith(checkError, "sign_up");
-      if (!free) return fail("That username is taken.");
-      const { data, error } = await signUp(em.data, pass, name, returnUrl(next));
-      if (error) return failWith(error, "sign_up");
-      if (!data.signedIn) {
-        setLoading(false);
-        setMode("signin");
-        return setSent(em.data);
-      }
+    const id = identifier.trim();
+    let address = id;
+    if (!looksLikeEmail(id)) {
+      const { data, error } = await emailForUsername(normalizeUsername(id), pass);
+      if (error) return failWith(error, "sign_in");
+      if (!data) return fail(WRONG);
+      address = data;
     }
-    router.replace(safeNext(next));
+    const { error } = await signInWithPassword(address, pass);
+    if (error?.code === "email_not_confirmed") return fail(UNCONFIRMED);
+    if (error) return error.message === "Invalid login credentials" ? fail(WRONG) : failWith(error, "sign_in");
+    router.replace(afterSignIn(next));
     router.refresh();
   }
 
@@ -120,35 +99,23 @@ function LoginForm() {
           <Notice tone="info">Your account and everything in it were deleted.</Notice>
         </div>
       )}
-      <h1 data-stands className="mb-7 mighty text-[38px] leading-none">{signin ? "Sign in" : "Create account"}</h1>
+      <h1 data-stands className="mb-7 mighty text-[38px] leading-none">Sign in</h1>
+      <p className="-mt-3 mb-7 text-[15px] leading-relaxed text-muted">For the notes you made on this site, or one shared with you. To write notes, <Link href="/android" className="text-fg underline underline-offset-4">get the app</Link>.</p>
       <GoogleButton
         disabled={loading}
         onFallback={google}
         onError={fail}
         onSignedIn={() => {
-          router.replace(safeNext(next));
+          router.replace(afterSignIn(next));
           router.refresh();
         }}
       />
       <p className="mt-6 mb-2 text-center text-xs text-faint">or</p>
-      {!signin && (
-        <input
-          aria-label="Username"
-          placeholder="Username"
-          autoComplete="username"
-          autoCapitalize="none"
-          autoCorrect="off"
-          spellCheck={false}
-          value={username}
-          onChange={(e) => setUsername(e.target.value)}
-          className={field}
-        />
-      )}
       <input
-        aria-label={signin ? "Email or username" : "Email"}
-        placeholder={signin ? "Email or username" : "Email"}
-        type={signin ? "text" : "email"}
-        autoComplete={signin ? "username" : "email"}
+        aria-label="Email or username"
+        placeholder="Email or username"
+        type="text"
+        autoComplete="username"
         inputMode="email"
         autoCapitalize="none"
         autoCorrect="off"
@@ -159,9 +126,9 @@ function LoginForm() {
       />
       <input
         aria-label="Password"
-        placeholder={signin ? "Password" : "Password (8+ characters)"}
+        placeholder="Password"
         type="password"
-        autoComplete={signin ? "current-password" : "new-password"}
+        autoComplete="current-password"
         value={pass}
         onChange={(e) => setPass(e.target.value)}
         className={field}
@@ -173,22 +140,13 @@ function LoginForm() {
       )}
       {sent && (
         <p role="status" className="mt-4 text-sm">
-          We sent a link to {sent}. {"Open it to confirm, then you're in. Check spam if it's not there."}
+          We sent a link to {sent}. {"Open it to confirm, then sign in to the app. Check spam if it's not there."}
         </p>
       )}
       <Button type="submit" disabled={loading} className="mt-8 w-full">
-        {signin ? "Sign in" : "Create account"}
+        Sign in
       </Button>
-      <TextButton
-        onClick={() => {
-          setMode(signin ? "signup" : "signin");
-          setError(null);
-        }}
-        className="mt-1 w-full justify-center"
-      >
-        {signin ? "Create an account" : "I have an account"}
-      </TextButton>
-      {signin && canResend && (
+      {canResend && (
         <TextButton onClick={resend} disabled={loading} className="w-full justify-center">
           Resend confirmation email
         </TextButton>
@@ -197,19 +155,26 @@ function LoginForm() {
   );
 }
 
-export default function LoginPage() {
+/** The page around the form. The strike waits for the form: it grows around the words that are there, and draws the title. */
+function Front({ children }: { children?: React.ReactNode }) {
   return (
     <div className="relative isolate min-h-dvh overflow-clip px-5">
       {/* As tall as the screen ever is: a phone's address bar coming and going doesn't redraw it. */}
-      <Strike at={0.9} seed={4} spread={0.42} className="h-full min-h-lvh" />
+      {children && <Strike at={0.9} seed={4} spread={0.42} className="h-full min-h-lvh" />}
       <header className="mx-auto flex h-16 w-full max-w-[1400px] items-center lg:px-5">
         <span data-insulator><Logo /></span>
       </header>
-      <main data-insulator className="mx-auto w-full max-w-[400px] pt-[8vh]">
-        <Suspense>
-          <LoginForm />
-        </Suspense>
-      </main>
+      <main data-insulator className="mx-auto w-full max-w-[400px] pt-[8vh]">{children}</main>
     </div>
+  );
+}
+
+export default function LoginPage() {
+  return (
+    <Suspense fallback={<Front />}>
+      <Front>
+        <LoginForm />
+      </Front>
+    </Suspense>
   );
 }

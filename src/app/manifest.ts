@@ -9,8 +9,7 @@ export default function manifest(): MetadataRoute.Manifest {
     description: APP_DESCRIPTION,
     start_url: "/",
     scope: "/",
-    display: "standalone",
-    orientation: "portrait",
+    display: "browser", // a website: the app is the one to install
     background_color: BRAND.iron,
     theme_color: BRAND.iron,
     icons: [

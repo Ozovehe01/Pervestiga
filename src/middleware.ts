@@ -1,15 +1,10 @@
 import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
+import { afterSignIn } from "@/lib/web/safe-next";
 import { SUPABASE_ANON_KEY, SUPABASE_URL } from "@/lib/web/env";
 
-// Signed-out visitors may see these; signed-in users are sent home from /login.
-const AUTH_PATHS = ["/login"];
-// Reachable signed in or out (the email confirmation link; the landing example note and its outputs; shared notes).
-const OPEN_PATHS = ["/.well-known/", "/auth/", "/privacy", "/terms", "/security", "/guide", "/android", "/free", "/s/"];
-// The signed-in app: a signed-out visit goes to sign in, then back. Any other unknown address answers
-// "Page not found" (as it should) instead of asking a visitor to sign in for a page that doesn't exist.
-const APP_PATHS = ["/connections", "/data", "/deleted", "/figures", "/map", "/models", "/n/", "/p/", "/settings", "/welcome"];
-
+// Keeps a browser's sign-in fresh where one is used: sign in, the account page, a note shared with
+// invited people, and the API (the app sends its own token there). The information pages don't look.
 export async function middleware(request: NextRequest) {
   let response = NextResponse.next({ request });
   const sb = createServerClient(SUPABASE_URL, SUPABASE_ANON_KEY, {
@@ -26,27 +21,15 @@ export async function middleware(request: NextRequest) {
   const {
     data: { user },
   } = await sb.auth.getUser();
-  const path = request.nextUrl.pathname;
-  const isAuthPage = AUTH_PATHS.some((p) => path === p || path.startsWith(`${p}/`));
-
   // API routes answer 401 themselves instead of redirecting.
-  if (OPEN_PATHS.some((p) => path.startsWith(p))) return response;
-  const isAppPage = APP_PATHS.some((p) => path === p || path.startsWith(p.endsWith("/") ? p : `${p}/`));
-  if (!user && isAppPage) {
-    const url = request.nextUrl.clone();
-    url.pathname = "/login";
-    url.search = `?next=${encodeURIComponent(path + request.nextUrl.search)}`;
-    return NextResponse.redirect(url);
-  }
-  if (user && isAuthPage) {
-    const url = request.nextUrl.clone();
-    url.pathname = "/";
-    url.search = "";
-    return NextResponse.redirect(url);
-  }
-  return response;
+  const path = request.nextUrl.pathname;
+  const to = !user && path === "/account" ? "/login" : user && path === "/login" ? afterSignIn(request.nextUrl.searchParams.get("next")) : null;
+  if (!to) return response;
+  const go = NextResponse.redirect(new URL(to, request.url));
+  response.cookies.getAll().forEach((c) => go.cookies.set(c)); // a sign-in renewed just now goes along
+  return go;
 }
 
 export const config = {
-  matcher: ["/((?!api/csp-report|api/runs/[^/]+/complete|api/git/|_next/static|_next/image|favicon.ico|icon.svg|manifest.webmanifest|workers/|vendor/|icons/|.*\\.(?:svg|png|jpg|webp|wasm|html|txt)$).*)"],
+  matcher: ["/login", "/account", "/s/:path*", "/api/((?!csp-report|runs/[^/]+/complete|git/).*)"],
 };

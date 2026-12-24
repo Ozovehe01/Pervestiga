@@ -76,11 +76,10 @@ describe("a note shown read-only", () => {
 
   it("the front page downloads the newest Android build in one tap; /android has it too, with how to install it", () => {
     const android = readFileSync(new URL("../src/app/android/page.tsx", import.meta.url), "utf8");
-    expect(page).toMatch(/<nav aria-label="Account"[\s\S]*href=\{ANDROID_APK_URL\} download[\s\S]*<\/nav>/);
+    expect(page).toContain("href={ANDROID_APK_URL} download");
     expect(page).toContain('href="/android"');
     expect(ANDROID_APK_URL).toBe("https://github.com/Ozovehe01/pervestiga-android/releases/latest/download/pervestiga.apk");
     for (const url of ["ANDROID_APK_URL", "ANDROID_APK_32_URL"]) expect(android).toContain(`href={${url}} download`);
-    expect(readFileSync(new URL("../src/middleware.ts", import.meta.url), "utf8")).toMatch(/OPEN_PATHS = .*"\/android"/); // open signed out
   });
 
   it("folds long code to 12 lines with a toggle (the code block's shared frame)", () => {
@@ -100,19 +99,10 @@ describe("a note shown read-only", () => {
     expect(html).not.toMatch(/>(Run|Stop|Clear|Remove|Download run)</);
   });
 
-  it("uses the note screen's own pieces (no second copy of the markup)", () => {
-    const read = (f: string) => readFileSync(new URL(`../src/components/${f}`, import.meta.url), "utf8");
-    for (const piece of ["NOTE_TITLE_CLASS", "NOTE_META_ROW_CLASS", "RenderedBody", "CellHeader", "RunOutput", "RunOutputs"]) expect(read("notes/note-preview.tsx")).toContain(piece);
-    for (const piece of ["NOTE_TITLE_CLASS", "<RenderedBody"]) expect(read("notes/note-view.tsx")).toContain(piece);
-    for (const piece of ["<CellHeader", "<RunOutputs", "<FoldedCode"]) expect(read("code/cell-block.tsx")).toContain(piece);
-    expect(read("notes/note-preview.tsx")).toContain("<FoldedCode");
-    expect(read("outputs/output-viewer.tsx")).toContain("<OutputView");
-  });
-
   it("imports nothing that talks to the network", () => {
     const files = ["notes/note-preview.tsx", "code/static-code.tsx", "notes/note-parts.tsx", "outputs/run-outputs.tsx", "outputs/output-view.tsx", "code/folded-code.tsx", "app/tour.tsx", "app/net-figure.tsx"].map((f) => `../src/components/${f}`);
     for (const f of files)
-      expect(readFileSync(new URL(f, import.meta.url), "utf8"), f).not.toMatch(/supabase|lib\/data|output-store|server-client|runner/);
+      expect(readFileSync(new URL(f, import.meta.url), "utf8"), f).not.toMatch(/supabase|lib\/data|lib\/server/);
   });
 
   it("stores valid saved runs of the code shown, with no account paths", () => {

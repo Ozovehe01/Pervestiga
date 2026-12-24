@@ -9,7 +9,7 @@ export default function FreePage() {
     <LegalPage path="/free" title="Free plan" lead="Everything Pervestiga provides is free, with no card.">
       <LimitsTable
         rows={[
-          { what: "Notes, projects and browser runs", limit: "Unlimited", refills: "—" },
+          { what: "Notes, projects and runs on your phone", limit: "Unlimited", refills: "—" },
           { what: "Server runs on a CPU", limit: "Unlimited, 3 at once", refills: "—" },
           { what: "GPU runs", limit: `${GPU_RUNS.perDay} a day`, refills: "Rolling 24 hours" },
           { what: "Cloud computer (Terminal and Assistant), CPU", limit: "Unlimited, up to 16 CPUs and 64 GB", refills: "—" },
@@ -25,8 +25,8 @@ export default function FreePage() {
         <Topic title="Notes and projects">
           <p>As many notes and projects as you like, the research map, and export to Jupyter, a web page or Markdown.</p>
         </Topic>
-        <Topic title="Runs in your browser">
-          <p>Python with NumPy, pandas, scikit-learn and matplotlib, and R with the tidyverse, run in your browser (or on your phone in the Android app).</p>
+        <Topic title="Runs on your phone">
+          <p>Python with NumPy, pandas, SciPy, scikit-learn and matplotlib, offline. The phone&apos;s own terminal is free too.</p>
         </Topic>
         <Topic title="Runs on the server">
           <p>Python, R, Julia, MATLAB, C, C++ and Fortran, with any package. Up to 3 at once.</p>

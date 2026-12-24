@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { buildCommand, machineLayers, capOutput, DirectiveError, LIMITS, outcomeOf, parseDirectives, PYTHON_PREINSTALLED, PYTHON_PREINSTALLED_NAMES, pythonImageLayers, RESPONSE_LIMIT_BYTES, runsOnServer, sandboxNetwork, serverErrorLine, SERVER_LANGUAGES, SERVER_OUTPUT_BYTES, sourceFiles, WORKDIR, withNetworkHint, NETWORK_HINT, NETWORK_OFF_HINT, DATASET_HOSTS, datasetEnv, isDatasetHost, finishRun, collapseCarriageReturns, cacheEnv, cacheVolumeName, CACHE_DIR, imageLayers, IMAGES, autoInstallNote, quietLibraryLogs } from "@/lib/run/server-languages";
-import { toRunResult } from "@/lib/run/server-client";
+import { toRunResult } from "@/lib/run/server-result";
 import { LANGUAGE_IDS } from "@/lib/code/languages";
 
 describe("server languages", () => {

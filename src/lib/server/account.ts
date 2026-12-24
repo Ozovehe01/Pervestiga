@@ -40,10 +40,3 @@ export async function finishSignIn(params: URLSearchParams): Promise<boolean> {
   return false;
 }
 
-/** One of the signed-in person's projects (RLS: nobody else's), or null. */
-export async function findProject(id: string): Promise<{ id: string; name: string } | null> {
-  const { data } = await (await serverSupabase()).from("projects").select("id, name").eq("id", id).maybeSingle();
-  return data ?? null;
-}
-
-

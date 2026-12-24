@@ -115,9 +115,6 @@ export function runsOnServer(language: string): language is ServerLanguageId {
   return Object.hasOwn(SERVER_LANGUAGES, language);
 }
 
-/** The languages whose server runs can have a GPU. */
-export const supportedOnGpu = (language: string): boolean => language === "python";
-
 export const LIMITS = {
   // Deep learning (TensorFlow / PyTorch import alone is ~1 GB) needs more than plain scripts.
   cpu: 4,

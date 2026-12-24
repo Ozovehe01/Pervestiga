@@ -4,7 +4,6 @@ import { describe, expect, it } from "vitest";
 import { agentRequest, loopGuard, runAgent, type AgentCell, type AgentCheckpoint, type AgentNote, type AgentReply, type AgentRequest } from "@/lib/ai/agent";
 import { NO_HISTORY } from "@/lib/ai/assistant";
 import { asksGo, CUT_SHORT, NOT_MADE, wholeRequest, withoutGo, wroteNote, type Steer } from "@/lib/ai/steer";
-import { loudness } from "@/lib/ui/use-speech";
 
 const end: AgentReply = { message: "Done.", calls: [], done: true, finished: true };
 const write = (text: string): AgentReply["calls"][number] => ({ tool: "write_note", text, after: "" });
@@ -125,11 +124,4 @@ describe("asking for the go", () => {
     expect(withoutGo("Loading v1.2 of the data.\n\n1. Load\n2. Plot\n\nShall I go ahead?")).toBe("Loading v1.2 of the data.\n\n1. Load\n2. Plot");
     expect(withoutGo("Say go to start.")).toBe("");
   });
-});
-
-it("the voice pattern's level: silence is flat, speech moves it, nothing goes past full", () => {
-  expect(loudness([])).toBe(0);
-  expect(loudness(new Float32Array(512))).toBe(0);
-  expect(loudness([0.1, -0.1])).toBeCloseTo(0.6);
-  expect(loudness([1, -1])).toBe(1);
 });

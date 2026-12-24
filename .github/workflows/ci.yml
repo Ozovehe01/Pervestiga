@@ -60,9 +60,5 @@ jobs:
         run: |
           pip install -q "$(node -p "require('./src/lib/run/python-image.json').jupyter[0].match(/'(.+)'/)[1]")"
           python tests/pv_jupyter_test.py
-      - name: pv_preload tests (a cell's libraries imported before its time limit)
-        run: python -m unittest tests/pv_preload_test.py
-      - name: pv_packages tests (what the browser can't run, what comes from PyPI)
-        run: python -m unittest tests/pv_packages_test.py
       - name: pv_job tests (a background run sends its result back)
         run: python -m unittest tests/pv_job_test.py tests/pv_own_test.py

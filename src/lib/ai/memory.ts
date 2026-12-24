@@ -6,12 +6,7 @@
 // standard the Referee pointed to). The server reads and writes it (lib/server/memory.ts).
 
 export const MEMORY_TITLE = "Assistant memory";
-/**
- * Whether a note is an experiment's memory sub-note. It belongs to its experiment, not to the
- * user's own work: it is opened from the experiment (its sub-notes), and kept out of the notes list
- * and the research map, where it would look like a note the user wrote.
- */
-export const isMemoryNote = (n: { title: string; parent_id: string | null }) => !!n.parent_id && n.title === MEMORY_TITLE;
+
 /** The most the memory may hold: it goes into every request, so it stays short. */
 export const MEMORY_MAX_CHARS = 12_000;
 

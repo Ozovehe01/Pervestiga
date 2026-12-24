@@ -3,12 +3,10 @@
 // through sign-in and comes back), and in the menu, Share (the phone's share sheet, or copy the
 // link) and Download (Jupyter, web page or Markdown, built in the browser like Export note).
 import { useEffect, useRef, useState } from "react";
-import { useRouter } from "next/navigation";
 import type { ExportNote } from "@/lib/files/note-export";
 import type { LastRun } from "@/lib/notes/schemas";
 import { copyText } from "@/lib/ui/copy";
 import { userMessage } from "@/lib/ui/user-message";
-import { notePath } from "@/lib/web/paths";
 import { sharePath } from "@/lib/share/share";
 import { ExportNoteDialog, type ExportNoteHandle } from "../notes/export-note";
 import { Button, ButtonLink, MoreMenu, Notice } from "../ui";
@@ -37,7 +35,6 @@ export function SharedActions({
   signedIn: boolean;
   exportNote: { title: string; body: string; outcome: ExportNote["outcome"]; cells: readonly SharedExportCell[] };
 }) {
-  const router = useRouter();
   const exportDialog = useRef<ExportNoteHandle>(null);
   const [copying, setCopying] = useState(false);
   const [notice, setNotice] = useState<{ text: string; tone: "error" | "info" } | null>(null);
@@ -46,8 +43,7 @@ export function SharedActions({
     setCopying(true);
     setNotice(null);
     const made = await copyNote({ token });
-    if ("id" in made) return router.push(notePath(made.id));
-    setNotice({ text: made.error, tone: "error" });
+    setNotice("id" in made ? { text: "Copied. Open Pervestiga on your phone: it’s in your notes.", tone: "info" } : { text: made.error, tone: "error" });
     setCopying(false);
   }
 

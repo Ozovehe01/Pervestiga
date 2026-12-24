@@ -31,10 +31,6 @@ import { FIX_LIMITS } from "@/config/app";
 const src = (p: string) => readFileSync(new URL(`../src/${p}`, import.meta.url), "utf8");
 
 describe("the limits Android shares", () => {
-  it("the panel's actions are named for screen readers and tooltips", () => {
-    const panel = src("components/notes/assistant-panel.tsx") + src("components/notes/assistant-parts.tsx");
-    for (const label of ["Insert as a new cell", "Copy", "Delete", "Send", "Stop", "Speak", "Try again", "Undo everything it changed", "Clear conversation"]) expect(panel).toContain(label);
-  });
   it("shares Fix's error limit, and reads a whole research note (100,000 characters)", () => {
     expect(ASSISTANT_LIMITS).toEqual({ maxRequestChars: 2_000, maxContextChars: 100_000, maxErrorChars: FIX_LIMITS.maxErrorChars, maxOutputChars: 2_000 });
   });
@@ -181,37 +177,11 @@ describe("answers", () => {
 });
 
 describe("the assistant changes the note only through the agent, and never the outcome", () => {
-  it("the panel and the agent's logic and route write no cell or outcome themselves (cell notes go through setCellNote), and the database only for the conversation", () => {
-    for (const file of ["components/notes/assistant-panel.tsx", "lib/ai/agent.ts", "app/api/agent/route.ts", "lib/server/llm.ts"]) {
+  it("the agent's logic and route write no cell or outcome themselves (cell notes go through setCellNote), and the database only for the conversation", () => {
+    for (const file of ["lib/ai/agent.ts", "app/api/agent/route.ts", "lib/server/llm.ts"]) {
       const code = src(file).replace(/^\s*\/\/.*$/gm, "");
       expect(code, file).not.toMatch(/updateNote|updateCell|saveCellNotes|saveLastRun|createCells|note_before\s*:|note_after\s*:|outcome:\s*["{]|\.from\(|lib\/run\/runner|runInBrowser/);
     }
-  });
-  it("clearing the conversation can't be undone, so it asks first", () => {
-    const panel = src("components/notes/assistant-panel.tsx");
-    const clear = panel.slice(panel.indexOf("async function clearAll()"));
-    expect(clear.slice(0, clear.indexOf("clearAssistant("))).toContain("window.confirm(");
-  });
-  it("its data access writes only assistant_turns and deletes only its own rows", () => {
-    const data = src("lib/data/index.ts");
-    const part = data.slice(data.indexOf("// ------------------------------------------------------------------ assistant history"));
-    expect(part.match(/\.from\("([a-z_]+)"\)/g)?.map((m) => m.slice(7, -2)).sort()).toEqual(["assistant_summaries", "assistant_summaries", "assistant_turns", "assistant_turns", "assistant_turns", "assistant_turns", "assistant_turns"]);
-    expect(part).not.toMatch(/\.update\(|\.upsert\(|from\("(notes|cells)"\)/);
-  });
-  it("every request goes to the agent; the note screen gives it the note's cells and text", () => {
-    const panel = src("components/notes/assistant-panel.tsx");
-    expect(panel).toContain("await runAgent(run.request, liveNote,");
-    expect(panel).not.toContain("requestAssistant");
-    const view = src("components/notes/note-view.tsx");
-    expect(view).toContain("<AssistantPanel noteId={note.id}");
-    expect(view).toMatch(/setBody: async \(text\) => \{\s*notesNow\.current = text;\s*setNotes\(text\);/);
-  });
-  it("the top bar reads Assistant, then Preview/Edit, then Map view, like Android (no ⋮ menu)", () => {
-    const view = src("components/notes/note-view.tsx");
-    expect(view).not.toContain("<MoreMenu");
-    const at = ["<SaveIndicator />", "<IconChat className=\"size-4 max-[359px]:hidden\" />", '{preview ? "Edit" : "Preview"}', ">Map view<"].map((s) => view.indexOf(s));
-    expect(at[0]).toBeGreaterThan(0);
-    expect(at).toEqual([...at].sort((a, b) => a - b));
   });
 });
 
@@ -273,13 +243,6 @@ describe("following up on a run (the loop: propose, insert, run, read what happe
   });
 
 
-  it("the panel shows the follow-ups and sends them like any request (one tap, never by itself)", () => {
-    const panel = src("components/notes/assistant-panel.tsx");
-    expect(panel).toContain("recent.map((f) =>");
-    expect(panel).toContain("onClick={() => void send(f.request)}");
-    expect(panel).not.toMatch(/useEffect\([^)]*send\(/s);
-    expect(src("components/notes/note-view.tsx")).toContain("latest={latestRun(cells ?? [])}");
-  });
 });
 
 
@@ -313,14 +276,5 @@ describe("a reply cut at the length limit", () => {
     expect(salvageAssistantAnswer('{"message":"Line one\\nline \\"two\\" \\u00e9')).toEqual({ kind: "prose", text: `Line one\nline "two" é…\n\n${CUT_NOTE}` });
     expect((salvageAssistantAnswer('{"message":"Done.","code":"import num') as { text: string }).text).toMatch(/^Done\.\n\n\*Its code or note text was too long/);
     expect(salvageAssistantAnswer('{"code":"print(')).toBeNull();
-  });
-});
-
-describe("one Send button: the model decides to answer or to hand the work to the agent", () => {
-  it("the panel has one Send button; what the microphone hears goes in the box, to be read and sent", () => {
-    const panel = src("components/notes/assistant-panel.tsx");
-    expect(panel).not.toMatch(/>\s*Do it\s*</);
-    expect(panel).toMatch(/useSpeech\(\(text\) => \{[^}]*setInput\(\(t\) => joinSpoken\(t, text\)\)/);
-    expect(panel).not.toMatch(/useSpeech\(\(text\) => void send/);
   });
 });

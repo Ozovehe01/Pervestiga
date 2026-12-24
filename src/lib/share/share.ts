@@ -28,21 +28,6 @@ export function localDay(at: string | number | Date): string {
   return `${t.getFullYear()}-${String(t.getMonth() + 1).padStart(2, "0")}-${String(t.getDate()).padStart(2, "0")}`;
 }
 
-/** A link's options as the owner sees them (a note_shares row). */
-export const shareRow = z.object({
-  note_id: z.string(),
-  token: z.string(),
-  show_code: z.boolean(),
-  allow_copy: z.boolean(),
-  indexable: z.boolean(),
-  expires_at: z.string().nullable(),
-  access: z.enum(["people", "link"]),
-  views: z.number().int(),
-  created_at: z.string(),
-  updated_at: z.string(),
-});
-export type ShareRow = z.output<typeof shareRow>;
-
 const sharedCell = z.object({
   id: z.string(),
   filename: z.string(),

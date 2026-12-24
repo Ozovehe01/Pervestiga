@@ -7,6 +7,8 @@ import { messageFor, type ErrorAction, type ErrorKind } from "../ui/user-message
 
 export interface Session {
   userId: string;
+  /** The account's own email address. */
+  email?: string;
   /** The caller's own Supabase client (their token, so RLS and auth.uid() apply). */
   db: {
     rpc: (fn: string, args?: Record<string, unknown>) => PromiseLike<{ data: unknown; error: unknown }>;
@@ -55,7 +57,7 @@ export async function requireSession(request?: Request): Promise<Session | NextR
   if (!user) return apiError("session", 401);
   // Bound: the client's methods read `this`, so a route may take them off `db` (const from = db.from).
   const db: Session["db"] = { rpc: (fn, args) => sb.rpc(fn, args), from: ((table: string) => sb.from(table)) as SupabaseClient["from"], storage: sb.storage };
-  return { userId: user.id, db };
+  return { userId: user.id, email: user.email, db };
 }
 
 /**

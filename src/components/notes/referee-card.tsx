@@ -2,22 +2,11 @@
 // The Referee in the Assistant's answer (lib/ai/referee.ts): the standard it researched, with its sources,
 // and each review of the work. Set as part of the page, like a reviewer's letter: what it decided and
 // why, in words, between two hairlines; the marks behind them open on a tap. The server sends them as
-// plain lines (every app can show those); here they're read back and drawn. Presentational only.
-import { REFEREE_PASS, RESULT_PASS, sourceLabel, withRefereeViews, type RefereeView } from "@/lib/ai/referee";
+// plain lines (every app can show those); here one is drawn as the app draws it, for the landing's tour. Presentational only.
+import { REFEREE_PASS, RESULT_PASS, sourceLabel, type RefereeView } from "@/lib/ai/referee";
 import { cn } from "@/lib/ui/format";
 import { IconChevron, Mark } from "../ui";
 import { Markdown } from "../ui/markdown";
-
-/** Markdown with the Referee's lines drawn as reviews. */
-export function WithReferee({ text }: { text: string }) {
-  const pieces = withRefereeViews(text);
-  if (pieces.length === 1 && pieces[0]!.kind === "markdown") return <Markdown>{text}</Markdown>;
-  return (
-    <div className="space-y-4">
-      {pieces.map((p, i) => (p.kind === "markdown" ? <Markdown key={i}>{p.text}</Markdown> : <RefereeReview key={i} view={p} />))}
-    </div>
-  );
-}
 
 export function RefereeReview({ view }: { view: RefereeView }) {
   if (view.kind === "research") return <Standard view={view} />;
