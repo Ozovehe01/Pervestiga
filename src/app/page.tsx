@@ -68,7 +68,7 @@ export default function Home() {
             <Screen theme="dark" className="hidden dark:block" />
             <Screen theme="light" className="block dark:hidden" />
           </div>
-          <figcaption className="mt-3 text-[13px] text-faint">A note in the Windows app. The code, the scores and the figure are from a real run.</figcaption>
+          <figcaption className="mt-3 text-[13px] text-faint">An example note. The code, the scores and the figure are from a real run.</figcaption>
         </figure>
 
         <section aria-labelledby="what" className="pt-20 lg:pt-28">
