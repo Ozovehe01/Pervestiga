@@ -59,9 +59,11 @@ export default function GuidePage() {
         </Topic>
         <Topic title="On your Android phone">
           <p>The Android app has a second computer, inside the phone. Tap <strong>Phone files</strong> and choose a folder: the Assistant edits your own files there and runs them.</p>
-          <p><strong>Terminal</strong> opens in that folder, on the phone. Switch it to <strong>Cloud</strong> for the note&apos;s cloud computer.</p>
+          <p><strong>Terminal</strong> opens in your phone&apos;s own files, or in the folder if you chose one. Switch it to <strong>Cloud</strong> for the note&apos;s cloud computer.</p>
           <ul>
-            <li><strong>All your files:</strong> they are in <code>/sdcard</code>. Android asks you to allow it the first time you use the terminal. After that your commands, the Assistant, and programs such as Claude Code can open and change them. Changes there can&apos;t be undone.</li>
+            <li><strong>Your files:</strong> Android asks you to allow it the first time you use the terminal. Then <code>ls</code> lists your folders, <code>cd Documents</code> goes into one, <code>cat notes.txt</code> reads a file and <code>nano notes.txt</code> edits it. The whole of it is at <code>/sdcard</code>, which some programs show as <code>/mnt/phone</code>. Changes there can&apos;t be undone.</li>
+            <li><strong>Claude Code:</strong> type <code>npm install -g @anthropic-ai/claude-code</code> once. Then go into a folder and type <code>claude</code>: it reads and edits the files there, as on a computer.</li>
+            <li><strong>Projects:</strong> <code>git</code>, <code>npm</code> and <code>python</code> work in those folders too. Android allows no file names there with <code>: * ? &quot; &lt; &gt; |</code>.</li>
             <li><strong>Choose:</strong> Settings → <strong>Where the Assistant works</strong>: this phone and the cloud, or the cloud only.</li>
             <li><strong>A server</strong> you start on the phone, such as <code>python -m http.server</code>, gets a line with its address. <strong>Open page</strong> shows it over the app; close it and you&apos;re back in the terminal.</li>
             <li><strong>Heavy work</strong> belongs in the cloud. Android ends a command that uses too much memory or starts too many programs, and the terminal says so.</li>
