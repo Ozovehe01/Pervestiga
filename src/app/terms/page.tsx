@@ -1,6 +1,6 @@
 import { LegalPage, Section, Topic } from "@/components/app/legal-page";
 
-export const metadata = { title: "Terms" };
+export const metadata = { title: "Terms", description: "The terms for using Pervestiga: your content stays yours, fair use, accounts, AI results and liability." };
 
 export default function TermsPage() {
   return (

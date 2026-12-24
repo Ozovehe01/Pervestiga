@@ -7,21 +7,22 @@ import { ANDROID_APK_URL, APP_SIZE, WINDOWS_URL } from "@/config/app";
 
 /** What is in it, a sentence each, and which of the two apps has it today. */
 const PARTS: readonly { name: string; text: string; on: "Android and Windows" | "Android" }[] = [
-  { name: "On your device", text: "Your notes, code and results are on your phone or computer, and open without a connection.", on: "Android and Windows" },
-  { name: "Cells and a terminal", text: "Run Python in cells, and anything else in a real terminal beside them.", on: "Android and Windows" },
-  { name: "Open files", text: "On Windows a note is a folder of plain files. Android saves each one as Markdown too.", on: "Android and Windows" },
-  { name: "Assistant", text: "Ask for an experiment. It plans, writes and runs the code, and a second AI reviews the result.", on: "Android" },
-  { name: "Heavy work", text: "GPU code, R, Julia, C++ and other languages run on a server, only when a cell needs it.", on: "Android" },
-  { name: "Backup and sharing", text: "Save to your own GitHub, or share a link. Export as a Jupyter notebook, a web page or Markdown.", on: "Android" },
+  { name: "The whole experiment", text: "Write what you expect before a run and what happened after it. The code and its figures stay beside it. Failed ideas are kept too.", on: "Android and Windows" },
+  { name: "Your own device", text: "Python runs on your phone or computer, and your notes open without a connection.", on: "Android and Windows" },
+  { name: "A real terminal", text: "Install and run any other program right beside your cells.", on: "Android and Windows" },
+  { name: "Plain files", text: "On Windows each note is a folder that your editor, git or an AI coding tool can open. Android also saves every note as Markdown.", on: "Android and Windows" },
+  { name: "An assistant that shows its plan", text: "Describe an experiment. It proposes how to do it, runs the code once you agree, and a second AI checks the result.", on: "Android" },
+  { name: "A server for heavy work", text: "PyTorch, R, Julia, C++ and GPU code run on a server when a cell needs one.", on: "Android" },
+  { name: "Yours to take", text: "Save to your own GitHub, or share a read-only link. Export as a Jupyter notebook, a web page or Markdown.", on: "Android" },
 ];
 
 /** What is sent from each app, and where. */
 const LEAVES = [
-  { what: "Your notes", windows: "Stay on your computer", android: "On your phone, with a copy in your account" },
-  { what: "Python cells", windows: "Run on your computer", android: "Run on your phone" },
-  { what: "GPU and other languages", windows: "Not on Windows yet", android: "Run on our server, on a machine deleted afterwards" },
-  { what: "The Assistant", windows: "Not on Windows yet", android: "Sends what an answer needs to Anthropic" },
-  { what: "Account", windows: "None", android: "Needed" },
+  { what: "Your notes", windows: "Stay on your computer", android: "Stay on your phone, with a private copy in your account" },
+  { what: "Python", windows: "Run on your computer", android: "Run on your phone" },
+  { what: "GPU work and other languages", windows: "Not on Windows yet", android: "Run on our server, on a machine that is deleted afterwards" },
+  { what: "The Assistant", windows: "Not on Windows yet", android: "Sends Anthropic only what an answer needs" },
+  { what: "An account", windows: "Not needed", android: "Needed" },
 ] as const;
 
 const APPS = [
@@ -64,7 +65,7 @@ export default function Home() {
             device.
           </h1>
           <div className="pt-6 lg:order-3 lg:col-span-5 lg:pt-11">
-            <p className="max-w-[31rem] text-[17px] leading-relaxed text-muted lg:text-[19px] lg:leading-[1.55]">Write the question, run the code and keep the result, on your phone or computer. It works offline.</p>
+            <p className="max-w-[31rem] text-[17px] leading-relaxed text-muted lg:text-[19px] lg:leading-[1.55]">Write what you expect, run the code and keep what happened. On your phone or computer, with or without a connection.</p>
             <div className="mt-7 flex flex-col gap-3 sm:flex-row">
               {/* The one for the device in hand leads. */}
               <ButtonLink href={ANDROID_APK_URL} download className="pointer-fine:order-2 pointer-fine:text-fg pointer-fine:[--edge:var(--line)] pointer-fine:[--face:var(--tint)] pointer-fine:hover:[--edge:var(--faint)]">
@@ -100,7 +101,7 @@ export default function Home() {
         </figure>
 
         <section aria-labelledby="what" className="pt-24 lg:pt-36">
-          <h2 id="what" className={TITLE}>In the app</h2>
+          <h2 id="what" className={TITLE}>What it does</h2>
           <dl className="mt-10 border-b border-line lg:mt-14">
             {PARTS.map((p) => (
               <div key={p.name} className={ROW}>
@@ -137,13 +138,13 @@ export default function Home() {
             </tbody>
           </table>
           <p className="mt-5 max-w-[42rem] text-[15px] leading-relaxed text-muted">
-            Next on Android: notes that need no account. More in <Link href="/security" className="link">Security</Link> and <Link href="/privacy" className="link">Privacy</Link>.
+            Next on Android: notes without an account. The details are in <Link href="/security" className="link">Security</Link> and <Link href="/privacy" className="link">Privacy</Link>.
           </p>
         </section>
 
         <section id="download" aria-labelledby="get" className="scroll-mt-6 pb-24 pt-24 lg:pb-36 lg:pt-36">
           <h2 id="get" className={TITLE}>Download</h2>
-          <p className="mt-4 text-[16px] leading-relaxed text-muted">Free, with no card. Mac and Linux come later.</p>
+          <p className="mt-4 text-[16px] leading-relaxed text-muted">Free, with no card. Mac and Linux will follow.</p>
           <ul className="mt-10 border-b border-line lg:mt-14">
             {APPS.map((a) => (
               <li key={a.name} className={`${ROW} items-center`}>

@@ -1,12 +1,12 @@
 import { LegalPage, LimitsTable, Section, Topic } from "@/components/app/legal-page";
 import { AI, GPU_RUNS } from "@/config/app";
 
-export const metadata = { title: "Free plan" };
+export const metadata = { title: "Free plan", description: "What is free in Pervestiga: everything on your own device, without limits, and servers and AI up to a daily limit. No card." };
 
 // What is free: the device first, then the servers' limits as a table, then what each covers.
 export default function FreePage() {
   return (
-    <LegalPage path="/free" title="Free plan" lead="What runs on your own device is free, without limits. Servers and the Assistant are free too, up to these limits, with no card.">
+    <LegalPage path="/free" title="Free plan" lead="Everything on your own device is free and unlimited. The servers and the Assistant are free up to the limits below, with no card.">
       <LimitsTable
         rows={[
           { what: "Notes, cells and the terminal on your phone or computer", limit: "Unlimited", refills: "—" },
@@ -18,7 +18,7 @@ export default function FreePage() {
           { what: "Data library", limit: "50 MB a file, 250 MB in all", refills: "—" },
         ]}
       />
-      <p className="max-w-[42rem] text-[15px] leading-relaxed text-muted">Servers, the Assistant and the Data library are in the Android app. The Windows app works on your computer alone.</p>
+      <p className="max-w-[42rem] text-[15px] leading-relaxed text-muted">The Android app has the servers, the Assistant and the Data library. The Windows app runs everything on your computer, so it has no limits.</p>
       <Section title="What each covers">
         <Topic title="On your device">
           <p>As many notes, projects and runs as you like, and a terminal that installs and runs anything your device can.</p>
@@ -30,13 +30,13 @@ export default function FreePage() {
           <p>With a GPU, it runs for up to 12 hours at a time, and each hour counts as one GPU run.</p>
         </Topic>
         <Topic title="AI requests and credits">
-          <p>Each step of the Assistant, fix or look at a figure is one request. A credit is one cent of what it cost. Haiku uses far fewer than Sonnet.</p>
+          <p>Each step the Assistant takes, each fix and each look at a figure is one request. A credit is one cent of what it cost us; Haiku uses far fewer than Sonnet.</p>
         </Topic>
         <Topic title="Models">
           <p>Each hour: 60 lab refreshes, 10 download links, 20 gets and 20 pushes. A get copies up to 15 GB. Trying a model uses one GPU run.</p>
         </Topic>
         <Topic title="Your own Hugging Face account">
-          <p>Optional, and the one thing that costs money. Hugging Face bills you for the minutes a run takes; Pervestiga adds nothing. You see the most it can cost, and say yes, before it starts.</p>
+          <p>Optional, and the only thing here that costs money. Hugging Face bills you for the minutes a run takes, and Pervestiga adds nothing. You see the most a run can cost and agree to it before it starts.</p>
         </Topic>
         <Topic title="How the limits refill">
           <p>Requests and GPU runs come back 24 hours after you used them, credits on the 1st. Failed runs and requests aren’t counted. Settings → Usage shows where you stand.</p>

@@ -79,7 +79,7 @@ export function cleanStream(text: string): string {
 /** Where and how long a run ran, in one line ("Ran on a T4 GPU · 10:11"), from its record. */
 export function runSummary(r: LastRun): string {
   const gpu = r.stderr.match(/\[Pervestiga\] Ran on an? (\S+) GPU/)?.[1];
-  const where = r.where === "browser" ? "in the browser" : gpu ? `on a ${gpu} GPU` : "on the server's CPU";
+  const where = r.where === "browser" ? "on the device" : gpu ? `on a ${gpu} GPU` : "on the server's CPU";
   const said = r.stderr.match(/(?:your code ran for|· runtime) (\d+:\d+|[\d.]+ s)/)?.[1];
   const secs = r.ms / 1000;
   const took = said ?? (secs >= 60 ? `${Math.floor(secs / 60)}:${String(Math.round(secs % 60)).padStart(2, "0")}` : `${secs.toFixed(secs < 10 ? 2 : 1)} s`);

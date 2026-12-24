@@ -28,7 +28,7 @@ describe("note export", () => {
     expect(cleanStream("epoch 1 loss 0.5\n1875/1875 [====] - 3s\n")).toBe("epoch 1 loss 0.5\n1875/1875 [====] - 3s\n"); // the code's own log stays
     const run = { outcome: "ok" as const, stdout: "", stderr: err, error_line: null, line: null, ms: 611108, where: "server" as const, code_hash: "h", ran_at: "2026-11-18T10:00:00.000Z" };
     expect(runSummary(run)).toBe("Ran on a T4 GPU · 10:11");
-    expect(runSummary({ ...run, where: "browser", stderr: "", ms: 1234 })).toBe("Ran in the browser · 1.23 s");
+    expect(runSummary({ ...run, where: "browser", stderr: "", ms: 1234 })).toBe("Ran on the device · 1.23 s");
     expect(runSummary({ ...run, stderr: "", ms: 75_000 })).toBe("Ran on the server's CPU · 1:15");
   });
 

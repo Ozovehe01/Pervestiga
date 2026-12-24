@@ -8,7 +8,7 @@ export const metadata = { title: "Android app", description: "Pervestiga for And
 // The Android app: the download (always the newest build), then how to install it. The address to share.
 export default function AndroidPage() {
   return (
-    <LegalPage path="/android" title="Pervestiga for Android" lead="Your lab notebook on your phone. Notes, Python and a terminal all work on it, without a connection.">
+    <LegalPage path="/android" title="Pervestiga for Android" lead="Your lab notebook on your phone. Notes, Python and a terminal, with or without a connection.">
       <section aria-label="Download">
         <ButtonLink href={ANDROID_APK_URL} download className="max-sm:w-full">
           <IconDownload />
@@ -34,7 +34,7 @@ export default function AndroidPage() {
           <p>On your phone, with a copy in your account, so a new phone has them too. Each is also saved as Markdown in <code>Documents/Pervestiga</code>, for any other app to open.</p>
         </Topic>
         <Topic title="What runs where">
-          <p>Python runs on the phone. PyTorch, R, Julia, C++ and other heavy work go to a server, with a GPU when the code needs one.</p>
+          <p>Python runs on the phone. PyTorch, R, Julia, C++ and other heavy work run on a server, with a GPU when the code needs one.</p>
         </Topic>
         <Topic title="Your phone’s files">
           <p>Under a note’s cells, <strong>Terminal</strong> opens a Linux terminal in your phone’s files, once you allow it. In the <strong>Assistant</strong>, <strong>Phone files</strong> gives it one folder to work in, and <strong>Undo</strong> puts back what it changed.</p>

@@ -8,7 +8,7 @@ export const metadata = { title: "Windows app", description: "Pervestiga for Win
 // The Windows app: the download (always the newest build), how to install it, and what it doesn't have yet. The address to share.
 export default function WindowsPage() {
   return (
-    <LegalPage path="/windows" title="Pervestiga for Windows" lead="Your lab notebook on your computer. Each note is a folder, and its cells and terminal work in it. Nothing is sent to us.">
+    <LegalPage path="/windows" title="Pervestiga for Windows" lead="Your lab notebook on your computer. Each note is a folder, with its cells and a terminal at work in it. Nothing is sent to us.">
       <section aria-label="Download">
         <ButtonLink href={WINDOWS_URL} download className="max-sm:w-full">
           <IconDownload />

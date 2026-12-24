@@ -47,20 +47,23 @@ export default function GuidePage() {
       </Section>
 
       <Section title="On Android">
+        <Topic title="Your notes as files">
+          <p>Your notes are on the phone and open offline. Each is also saved as Markdown in <code>Documents/Pervestiga</code>, for any other app to open. Your account keeps a private copy, so a new phone has them too.</p>
+        </Topic>
         <Topic title="Where code runs">
-          <p>Python runs on your phone, offline, with NumPy, pandas, SciPy, scikit-learn and matplotlib. PyTorch, TensorFlow, R, Julia, MATLAB, C, C++ and Fortran go to a server by themselves, with a GPU when needed.</p>
+          <p>Python runs on your phone, offline, with NumPy, pandas, SciPy, scikit-learn and matplotlib. PyTorch, TensorFlow, R, Julia, MATLAB, C, C++ and Fortran run on a server, with a GPU when the code needs one. You don’t have to choose.</p>
           <ul>
             <li><strong>Length:</strong> up to an hour. Ask for more with <code># timeout: 6h</code>, up to nearly a day.</li>
             <li><strong>GPU:</strong> {GPU_RUNS.perDay} runs a day; each hour counts as one. Pick a bigger one with <code># gpu: H100</code>, <code>A100-80GB</code> or <code>L40S</code>.</li>
             <li><strong>Files:</strong> what a run saves in <code>/lab</code> stays for your next runs.</li>
-            <li><strong>Choose yourself:</strong> <strong>Where it runs</strong>, in a cell’s menu, picks the machine and the time limit.</li>
+            <li><strong>To choose:</strong> <strong>Where it runs</strong>, in a cell’s menu, picks the machine and the time limit.</li>
           </ul>
           <p>A server run whose loss turns into NaN or infinity and stays that way is stopped. If the loss climbs, the GPU sits idle or the output goes quiet, the cell tells you.</p>
         </Topic>
         <Topic title="The terminal under the cells">
-          <p>Run any command, install anything, answer a program that asks. <strong>Phone</strong> is a Linux inside the app, in your phone’s own files. <strong>Cloud</strong> is a bigger machine with a folder for the note. Switch at the top.</p>
+          <p>Run any command and install what you need. <strong>Phone</strong> is a Linux inside the app, in your phone’s own files. <strong>Cloud</strong> is a bigger machine with a folder for the note. Switch at the top.</p>
           <ul>
-            <li><strong>Your files:</strong> Android asks you to allow it once. Then <code>ls</code> lists your folders, <code>cd Documents</code> goes into one and <code>open photo.jpg</code> opens a file in another app. The whole of it is at <code>/sdcard</code>. Changes there can’t be undone.</li>
+            <li><strong>Your files:</strong> Android asks you to allow it once. Then <code>ls</code> lists your folders, <code>cd Documents</code> goes into one and <code>open photo.jpg</code> opens a file in another app. The whole of it is at <code>/sdcard</code>. Changes made there can’t be undone.</li>
             <li><strong>Signing in:</strong> when a program needs your browser, its page opens by itself. Each note keeps its own sign-ins.</li>
             <li><strong>Local pages:</strong> a server you start on the phone, such as <code>python -m http.server</code>, gets a line with its address. <strong>Open page</strong> shows it over the app.</li>
             <li><strong>Keys:</strong> the rows above your keyboard have the ones it lacks. Tap <strong>ctrl</strong>, <strong>alt</strong> or <strong>shift</strong>, then the other key; tap it twice to hold it.</li>
@@ -104,10 +107,10 @@ export default function GuidePage() {
 
       <Section title="The Assistant, on Android">
         <Topic title="Ask it">
-          <p>Ask about your note, or ask it to do the work: write and run code, find data, models and papers, read your figures.</p>
+          <p>Ask about your note, or hand it the work: it writes and runs code, finds data, models and papers, and reads your figures.</p>
           <ul>
-            <li><strong>Clear instructions</strong> (“run cell 2”) it just does.</li>
-            <li><strong>New work</strong> it proposes first, with a plan and a GPU budget. Nothing starts until you say go, and runs past the budget are refused.</li>
+            <li><strong>A clear instruction</strong>, such as “run cell 2”, it carries out at once.</li>
+            <li><strong>New work</strong> it proposes first, with a plan and a GPU budget. Nothing starts until you agree, and runs past the budget are refused.</li>
             <li><strong>To change its course</strong>, write to it while it works.</li>
             <li><strong>Stop</strong> ends it. <strong>Undo</strong> reverses it.</li>
           </ul>
