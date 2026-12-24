@@ -16,7 +16,7 @@ export default function AndroidPage() {
           Download for Android
         </ButtonLink>
         <p className="mt-3 text-[13px] leading-relaxed text-muted">
-          Free. Android 8 or later, about 140 MB, so Wi-Fi is best. Older 32-bit phone? <a href={ANDROID_APK_32_URL} download className={LINK}>Get the 32-bit version</a>.
+          Free. Android 8 or later, about 185 MB, so Wi-Fi is best. Older 32-bit phone? <a href={ANDROID_APK_32_URL} download className={LINK}>Get the 32-bit version</a>.
         </p>
       </section>
       <Section title="Install it">
