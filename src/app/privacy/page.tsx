@@ -5,7 +5,7 @@ export const metadata = { title: "Privacy policy", description: "What Pervestiga
 // What Pervestiga stores and why: the answer up front, then each topic in full.
 export default function PrivacyPage() {
   return (
-    <LegalPage path="/privacy" title="Privacy policy" updated="24 December 2026" lead="The Windows app sends us nothing. The Android app keeps a copy of your notes in your account. That copy is what we hold, and we never sell it.">
+    <LegalPage path="/privacy" title="Privacy policy" updated="24 December 2026" lead="On Windows your notes stay on your computer. The Android app keeps a copy of them in your account. We never sell your data.">
       <Glance
         items={[
           { value: "No ads", label: "and no tracking or analytics" },
@@ -16,10 +16,11 @@ export default function PrivacyPage() {
       />
       <Section title="What we collect">
         <Topic title="The Windows app">
-          <p>It has no account, and nothing about you or your notes reaches us. When it starts, it asks GitHub whether there is a newer version. Python and the packages you install come from their own sites. Like any site you visit, those see your internet address.</p>
+          <p>It works without an account, and then nothing about you or your notes reaches us. If you sign in and run a cell in the cloud, we get that cell’s code and what it printed and made. The app deletes our copy of the output once it is saved on your computer.</p>
+          <p>When it starts, it asks GitHub whether there is a newer version. Python and the packages you install come from their own sites. Like any site you visit, those see your internet address.</p>
         </Topic>
         <Topic title="Your account">
-          <p>Only for an account, which the Android app uses:</p>
+          <p>Only if you have one. The Android app needs an account; the Windows app uses one only for the cloud.</p>
           <ul>
             <li><strong>Account:</strong> your email and username. With Google sign-in, also your Google name.</li>
             <li><strong>Your work:</strong> notes, code (with the exact code of each run), run output, projects, the Runs table and your Data library files. Only you can read them.</li>

@@ -24,9 +24,9 @@ const ANDROID_PARTS = [
 const LEAVES = [
   { what: "Your notes", windows: "Stay on your computer", android: "Stay on your phone, with a private copy in your account" },
   { what: "Python", windows: "Runs on your computer", android: "Runs on your phone" },
-  { what: "GPU work and other languages", windows: "Run on your computer, if it has them", android: "Run on our server, on a machine that is deleted afterwards" },
+  { what: "GPU work and other languages", windows: "Run in the cloud, on a machine that is deleted afterwards", android: "Run in the cloud, on a machine that is deleted afterwards" },
   { what: "The Assistant", windows: "Not in the Windows app", android: "Sends Anthropic only what an answer needs" },
-  { what: "An account", windows: "Not needed", android: "Needed" },
+  { what: "An account", windows: "Only for the cloud", android: "Needed" },
 ] as const;
 
 const APPS = [

@@ -10,7 +10,7 @@ export default function GuidePage() {
     <LegalPage path="/guide" title="Guide" lead="One note for each experiment: what you expect, the code, and what happened.">
       <Section title="Get started">
         <Topic title="Get the app">
-          <p>For <Link href="/android">Android</Link> or <Link href="/windows">Windows</Link>. Windows needs no account; Android asks you to make one.</p>
+          <p>For <Link href="/android">Android</Link> or <Link href="/windows">Windows</Link>. Android asks you to make an account. Windows asks only when you run a cell in the cloud.</p>
           <p>If you used Pervestiga in a browser: sign in to the Android app with the same account and your notes are in it. <Link href="/account">Your account</Link> gives you a copy of everything.</p>
         </Topic>
         <Topic title="Write a note">
@@ -41,6 +41,9 @@ export default function GuidePage() {
         </Topic>
         <Topic title="The terminal beside the note">
           <p>It is PowerShell, open in the note’s folder with the note’s own Python. What you <code>pip install</code> there, its cells can import.</p>
+        </Topic>
+        <Topic title="Run a cell in the cloud">
+          <p>Open the cell’s menu and choose <strong>Run in cloud</strong>. Pick a machine and a time limit; you see what the run counts as before it starts. It goes on if you close the app, and its results are in the note when you come back.</p>
         </Topic>
         <Topic title="Keyboard shortcuts">
           <Keys

@@ -13,7 +13,7 @@ export default function TermsPage() {
           <p>Don’t use Pervestiga to break the law, attack other systems, mine cryptocurrency, or overload the service. Accounts that do may be suspended.</p>
         </Topic>
         <Topic title="Your account">
-          <p>You need to be 13 or older (or the minimum age in your country) to use Pervestiga. The Windows app needs no account. An account is for one person; keep your password to yourself.</p>
+          <p>You need to be 13 or older (or the minimum age in your country) to use Pervestiga. The Windows app needs an account only for the cloud. An account is for one person; keep your password to yourself.</p>
         </Topic>
         <Topic title="AI results">
           <p>The Assistant, the Referee and Fix are AI and can be wrong: code with bugs, a weak method, a mistaken number or a source misread. The Referee’s review lowers that risk but doesn’t remove it. Check results before you publish them or rely on them for decisions, especially in health, money or safety.</p>
