@@ -381,6 +381,45 @@ open("said", "w").write(repr([ask(q) for q in [[E+"[c"], [E+"[>c"], [E+"[?2026$p
         lost = subprocess.run(["bash", "-c", of + 'for n in "$@"; do of "$n" >/dev/null || echo "$n"; done', "-", *known], capture_output=True, text=True, check=True).stdout
         self.assertEqual(lost, "")
 
+    def test_half_of_debians_lists_isnt_taken_for_all_of_them(self):
+        # A Debian of our own: its second list comes only from the [comes]-th time on, and git needs it.
+        bin_, lists, at = (os.path.join(self.d, n) for n in ("bin", "lists", "tools"))
+        for d in (bin_, lists):
+            os.makedirs(d)
+        with open(os.path.join(bin_, "apt-get"), "w") as f:
+            f.write(f"""#!/bin/bash
+echo "$1" >> {self.d}/log
+if [ "$1" = update ]; then
+  touch {lists}/main_Packages
+  [ $(grep -c update {self.d}/log) -ge $(cat {self.d}/comes) ] && touch {lists}/security_Packages || exit 100
+elif [ -e {lists}/security_Packages ]; then printf '#!/bin/sh\\necho real git\\n' > {bin_}/git; chmod +x {bin_}/git
+else echo "Reached two conflicting decisions" >&2; exit 100; fi
+""")
+        os.chmod(os.path.join(bin_, "apt-get"), 0o755)
+        subprocess.run(["bash", os.path.join(os.path.dirname(PROGRAM), "pv_get.sh"), "--setup", at], check=True)
+        plain = os.path.join(self.d, "plain")  # this machine's own programs, without its git
+        os.makedirs(plain)
+        for n in ("bash", "sh", "cat", "grep", "find", "touch", "chmod", "mktemp", "flock", "readlink", "dirname", "tail", "rm", "sleep"):
+            os.symlink(shutil.which(n), os.path.join(plain, n))
+
+        def git(comes):
+            with open(os.path.join(self.d, "comes"), "w") as f:
+                f.write(str(comes))
+            open(os.path.join(self.d, "log"), "w").close()
+            r = subprocess.run([os.path.join(at, "git")], env={"PATH": f"{bin_}:{plain}:{at}", "PV_LISTS": lists, "PV_WAIT": "0"}, capture_output=True, text=True)
+            with open(os.path.join(self.d, "log")) as f:
+                return r, f.read().split()
+
+        r, did = git(9)
+        self.assertEqual((r.returncode, did), (127, ["update", "install"] * 2))
+        self.assertIn("Try again in a few minutes", r.stderr)
+        # The next time they are asked for again, not taken as they are for a week.
+        r, did = git(2)
+        self.assertEqual((r.stdout, did), ("real git\n", ["update", "install"] * 2), r.stderr)
+        # All there: nothing more is asked for.
+        os.remove(os.path.join(bin_, "git"))
+        self.assertEqual(git(1)[1], ["install"])
+
     def test_a_program_goes_on_through_an_update_and_one_of_a_machine_gone_is_over(self):
         mine = os.path.join(self.d, "opt")
         os.makedirs(mine)
