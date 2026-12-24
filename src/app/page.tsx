@@ -5,22 +5,26 @@ import { SiteHeader } from "@/components/app/site-header";
 import { ButtonLink, IconDownload } from "@/components/ui";
 import { ANDROID_APK_URL, APP_SIZE, WINDOWS_URL } from "@/config/app";
 
-/** What is in it, a sentence each, and which of the two apps has it today. */
-const PARTS: readonly { name: string; text: string; on: "Android and Windows" | "Android" }[] = [
-  { name: "The whole experiment", text: "Write what you expect before a run and what happened after it. The code and its figures stay beside it. Failed ideas are kept too.", on: "Android and Windows" },
-  { name: "Your own device", text: "Python runs on your phone or computer, and your notes open without a connection.", on: "Android and Windows" },
-  { name: "A real terminal", text: "Install and run any other program right beside your cells.", on: "Android and Windows" },
-  { name: "Plain files", text: "On Windows each note is a folder that your editor, git or an AI coding tool can open. Android also saves every note as Markdown.", on: "Android and Windows" },
-  { name: "An assistant that shows its plan", text: "Describe an experiment. It proposes how to do it, runs the code once you agree, and a second AI checks the result.", on: "Android" },
-  { name: "A server for heavy work", text: "PyTorch, R, Julia, C++ and GPU code run on a server when a cell needs one.", on: "Android" },
-  { name: "Yours to take", text: "Save to your own GitHub, or share a read-only link. Export as a Jupyter notebook, a web page or Markdown.", on: "Android" },
-];
+/** What both apps do, a sentence each. */
+const PARTS = [
+  { name: "The whole experiment", text: "Write what you expect before a run and what happened after it. The code and its figures stay beside it. Failed ideas are kept too." },
+  { name: "Your own device", text: "Python runs on your phone or computer, and your notes open without a connection." },
+  { name: "A real terminal", text: "Install and run any other program right beside your cells." },
+  { name: "Plain files", text: "On Windows each note is a folder that your editor, git or an AI coding tool can open. Android also saves every note as Markdown." },
+] as const;
+
+/** What only the Android app has: each needs an account or a server. */
+const ANDROID_PARTS = [
+  { name: "An assistant that shows its plan", text: "Describe an experiment. It proposes how to do it, runs the code once you agree, and a second AI checks the result." },
+  { name: "A server for heavy work", text: "PyTorch, R, Julia, C++ and GPU code are too heavy for most phones, so those cells run on a server." },
+  { name: "Yours to take", text: "Save to your own GitHub, or share a read-only link. Export as a Jupyter notebook, a web page or Markdown." },
+] as const;
 
 /** What is sent from each app, and where. */
 const LEAVES = [
   { what: "Your notes", windows: "Stay on your computer", android: "Stay on your phone, with a private copy in your account" },
-  { what: "Python", windows: "Run on your computer", android: "Run on your phone" },
-  { what: "GPU work and other languages", windows: "Not on Windows yet", android: "Run on our server, on a machine that is deleted afterwards" },
+  { what: "Python", windows: "Runs on your computer", android: "Runs on your phone" },
+  { what: "GPU work and other languages", windows: "Run on your computer, if it has them", android: "Run on our server, on a machine that is deleted afterwards" },
   { what: "The Assistant", windows: "Not on Windows yet", android: "Sends Anthropic only what an answer needs" },
   { what: "An account", windows: "Not needed", android: "Needed" },
 ] as const;
@@ -33,6 +37,15 @@ const APPS = [
 const TITLE = "mighty text-[30px] leading-[1.02] lg:text-[44px]";
 /** A row of the lists: a name, what is said of it, and a fact or an action at the end, on the page's own columns. */
 const ROW = "grid gap-x-6 gap-y-2 border-t border-line py-6 lg:grid-cols-12 lg:py-7";
+
+function Part({ name, text }: { name: string; text: string }) {
+  return (
+    <div className={ROW}>
+      <dt className="text-[19px] font-semibold leading-snug tracking-[-0.01em] lg:col-span-4">{name}</dt>
+      <dd className="max-w-[36rem] text-[16px] leading-relaxed text-muted lg:col-span-6">{text}</dd>
+    </div>
+  );
+}
 
 /** The app as it looks, in the page's own theme: the whole window, and on a phone its note alone, large enough to read. */
 function Screen({ theme, className }: { theme: "light" | "dark"; className: string }) {
@@ -103,13 +116,11 @@ export default function Home() {
         <section aria-labelledby="what" className="pt-24 lg:pt-36">
           <h2 id="what" className={TITLE}>What it does</h2>
           <dl className="mt-10 border-b border-line lg:mt-14">
-            {PARTS.map((p) => (
-              <div key={p.name} className={ROW}>
-                <dt className="text-[19px] font-semibold leading-snug tracking-[-0.01em] lg:col-span-4">{p.name}</dt>
-                <dd className="max-w-[36rem] text-[16px] leading-relaxed text-muted lg:col-span-5">{p.text}</dd>
-                <dd className="text-[14px] leading-relaxed text-faint lg:col-span-3 lg:text-right">{p.on}</dd>
-              </div>
-            ))}
+            {PARTS.map((p) => <Part key={p.name} {...p} />)}
+          </dl>
+          <h3 className="mt-14 text-[22px] font-semibold tracking-[-0.01em] lg:mt-20 lg:text-[26px]">Also on Android</h3>
+          <dl className="mt-6 border-b border-line lg:mt-8">
+            {ANDROID_PARTS.map((p) => <Part key={p.name} {...p} />)}
           </dl>
         </section>
 
@@ -138,7 +149,7 @@ export default function Home() {
             </tbody>
           </table>
           <p className="mt-5 max-w-[42rem] text-[15px] leading-relaxed text-muted">
-            Next on Android: notes without an account. The details are in <Link href="/security" className="link">Security</Link> and <Link href="/privacy" className="link">Privacy</Link>.
+            More in <Link href="/security" className="link">Security</Link> and <Link href="/privacy" className="link">Privacy</Link>.
           </p>
         </section>
 
