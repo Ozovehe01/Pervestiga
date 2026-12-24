@@ -62,4 +62,4 @@ export const ANDROID_RELEASES_URL = "https://github.com/Ozovehe01/pervestiga-and
 /** The Windows app: always the newest installer (its repository puts each one at this address). */
 export const WINDOWS_URL = "https://github.com/Ozovehe01/pervestiga-desktop/releases/download/windows/Pervestiga-Setup.exe";
 /** What a download of each takes, as the pages say it. */
-export const APP_SIZE = { android: "185 MB", windows: "87 MB" } as const;
+export const APP_SIZE = { android: "114 MB", windows: "87 MB" } as const;
