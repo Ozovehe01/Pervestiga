@@ -56,4 +56,4 @@ Each provider sits behind a few modules; `tests/boundaries.test.ts` fails if any
 - Server-only code lives in `lib/server/` and imports nothing from components.
 - Limits and plan rules are enforced on the server and in the database (RLS, SQL functions); the UI only shows them.
 - Text shown to users comes from `lib/ui/user-message.ts` (errors) or the component itself; provider messages never reach the screen.
-- Files the Android app copies keep their paths: `public/workers/pv_capture.py`, `tests/fixtures/`. The landing's example note (`src/lib/sample-note.ts`, `src/lib/sample-run.json`, `public/sample-outputs/<cell>/`) has two cells, each cell's outputs in its own folder; the Android app copies it in that shape.
+- Files the Android app copies keep their paths: `public/workers/pv_capture.py`, `tests/fixtures/`. The tests' example note (`sample-note.ts`, `sample-run.json` and `sample-outputs/<cell>/`, in that folder) has two cells, each cell's outputs in its own folder.
