@@ -5,7 +5,7 @@ import { outputText, type Chunk } from "@/lib/run/last-run";
 import { laidOut, layoutPrinted, sortMessages } from "@/lib/run/printed";
 import type { RunResult } from "@/lib/run/types";
 import { PrintedBlocks, RunMessages, TallOutput } from "./printed-output";
-import { MoreMenu, Notice, Arc } from "../ui";
+import { MoreMenu, Notice, Busy } from "../ui";
 
 function summary(result: RunResult | null, running: boolean, status: string): string {
   if (running) return status || "Running…";
@@ -89,7 +89,7 @@ export function RunOutput({
       )}
       <div className="flex items-center justify-between gap-4">
         <span className="flex min-h-8 items-center gap-2 font-mono text-xs text-faint">
-          {running && <Arc className="size-3.5 text-muted" />}
+          {running && <Busy className="size-3.5 text-muted" />}
           <span role="status" aria-label="Run status">
             {summary(result, running, status)}
           </span>

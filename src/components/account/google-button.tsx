@@ -64,7 +64,7 @@ export function GoogleButton(props: {
           ux_mode: "popup",
           itp_support: true,
           callback: async ({ credential }: { credential?: string }) => {
-            if (!credential) return handlers.current.onError("Google sign-in didn't finish. Try again.");
+            if (!credential) return handlers.current.onError("Google sign-in didn’t finish. Try again.");
             const { error } = await signInWithGoogleToken(credential, nonce);
             if (error) handlers.current.onError(userMessage(error, "sign_in"));
             else handlers.current.onSignedIn();

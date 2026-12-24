@@ -4,7 +4,7 @@ import Link from "next/link";
 import { APP_NAME } from "@/config/app";
 import { MARK, NAME } from "@/lib/ui/brand";
 import { cn } from "@/lib/ui/format";
-import { Arc } from "./charge";
+import { Busy } from "./busy";
 
 /** The name (or, `compact`, just its hammer P), linking home. The same drawing the icons are made from, in the text colour. */
 export function Logo({ compact = false, tall = 16 }: { compact?: boolean; /** The capitals' height in px. */ tall?: number }) {
@@ -54,6 +54,8 @@ const filledTone = {
   soft: "text-fg [--edge:var(--line)] [--face:var(--tint)] hover:[--edge:var(--faint)]",
   // Stop-style toggles: outlined.
   neutral: "text-fg [--edge:var(--faint)] [--face:var(--bg)] hover:[--face:var(--tint)]",
+  // What can't be undone.
+  danger: "text-bg [--face:var(--fail)] hover:[--face:color-mix(in_srgb,var(--fail)_88%,var(--bg))]",
 } as const;
 
 /** A text field: a lightly filled box that clears to the page colour while typing. */
@@ -63,11 +65,11 @@ export const FIELD =
 type Strong = { strong?: boolean };
 type Variant = { variant?: keyof typeof filledTone; size?: keyof typeof filledSize };
 
-/** Work in progress, said in words: an arc and a label ("Thinking…"), announced politely. */
+/** Work in progress, said in words: the mark and a label ("Thinking…"), announced politely. */
 export function Working({ label, detail, className }: { label: string; detail?: string; className?: string }) {
   return (
     <div role="status" aria-live="polite" className={cn("flex min-h-8 items-center gap-2.5 text-sm", className)}>
-      <Arc />
+      <Busy />
       <span className="min-w-0 truncate">{label}</span>
       {detail && <span className="shrink-0 font-mono text-xs text-faint">{detail}</span>}
     </div>
@@ -85,12 +87,12 @@ export function TextLink({ className, strong, ...rest }: React.ComponentProps<ty
 
 /**
  * The one primary action on a screen (filled frost on iron); `soft` for the action beside it,
- * `neutral` (outlined) for a stop-style toggle. `loading` shows an arc and holds the button.
+ * `neutral` (outlined) for a stop-style toggle. `danger` for what can't be undone. `loading` shows it is working and holds the button.
  */
 export function Button({ className, variant = "primary", size = "md", type = "button", loading, disabled, children, ...rest }: React.ComponentProps<"button"> & Variant & { loading?: boolean }) {
   return (
     <button type={type} aria-busy={loading || undefined} disabled={disabled || loading} className={cn(filledBase, filledSize[size], filledTone[variant], loading && "disabled:opacity-80", className)} {...rest}>
-      {loading && <Arc />}
+      {loading && <Busy />}
       {children}
     </button>
   );
@@ -174,6 +176,6 @@ export function MoreMenu({ items, label = "More" }: { items: MenuItem[]; label?:
   );
 }
 
-export { Arc } from "./charge";
+export { Busy } from "./busy";
 export { Notice, type NoticeAction } from "./notice";
 export * from "./icons";

@@ -272,13 +272,10 @@
 :is(a, button, label, summary)[class*="transition"] { transition-duration: 420ms; transition-timing-function: cubic-bezier(0.2, 0.7, 0.2, 1); }
 :is(a, button, label, summary)[class*="transition"]:is(:hover, :active, :focus-visible) { transition-duration: 0ms; }
 
-/* An arc (ui/charge.tsx): three paths over the same gap, one after another, each at its brightest at once. */
-.arc path { opacity: 0; animation: arc 1.5s linear infinite; }
-.arc path:nth-child(2) { animation-delay: 0.5s; }
-.arc path:nth-child(3) { animation-delay: 1s; }
-@keyframes arc { 0% { opacity: 1; } 12% { opacity: 0.55; } 33% { opacity: 0.12; } 34%, 100% { opacity: 0; } }
+/* Work in progress (ui/busy.tsx): the lit stretch goes round. */
+.busy path + path { animation: busy 1.1s linear infinite; }
+@keyframes busy { to { stroke-dashoffset: -100; } }
 
 @media (prefers-reduced-motion: reduce) {
-  .arc path { animation: none; }
-  .arc path:first-child { opacity: 1; }
+  .busy path + path { animation: none; }
 }

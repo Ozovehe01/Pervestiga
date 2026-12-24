@@ -6,7 +6,7 @@ import { useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { signOut } from "@/lib/account/auth";
 import { userMessage } from "@/lib/ui/user-message";
-import { FIELD, Notice, TextButton } from "../ui";
+import { Button, FIELD, Notice, TextButton } from "../ui";
 
 export function DeleteAccount({ name }: { /** What must be typed: the username, or the email when there is none. */ name: string }) {
   const router = useRouter();
@@ -44,13 +44,9 @@ export function DeleteAccount({ name }: { /** What must be typed: the username, 
     <>
       <div className="space-y-3">
         <p>Your notes, data, models and account, for good, here and in the app.</p>
-        <button
-          type="button"
-          onClick={open}
-          className="inline-flex min-h-10 items-center rounded-lg border border-fail/40 px-4 text-sm text-fail transition-colors hover:bg-fail/10"
-        >
+        <Button variant="neutral" size="sm" onClick={open}>
           Delete account
-        </button>
+        </Button>
       </div>
 
       <dialog
@@ -93,14 +89,9 @@ export function DeleteAccount({ name }: { /** What must be typed: the username, 
             <TextButton onClick={() => dialog.current?.close()} disabled={busy}>
               Cancel
             </TextButton>
-            <button
-              type="submit"
-              disabled={!matches || busy}
-              aria-busy={busy || undefined}
-              className="inline-flex min-h-11 items-center rounded-lg bg-fail px-5 text-sm font-medium text-white transition-opacity disabled:opacity-40"
-            >
+            <Button type="submit" variant="danger" disabled={!matches} loading={busy}>
               {busy ? "Deleting…" : "Delete account"}
-            </button>
+            </Button>
           </div>
         </form>
       </dialog>

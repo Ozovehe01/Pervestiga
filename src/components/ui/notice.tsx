@@ -1,6 +1,6 @@
 "use client";
-// How the app says something went wrong (or needs attention) in place: a soft panel with a mark,
-// the message in plain words (lib/ui/user-message.ts), and the next step as buttons (Try again,
+// How the app says something went wrong (or needs attention) in place: a line down the left edge, as a
+// cell's says how it went, the message in plain words (lib/ui/user-message.ts), and the next step as buttons (Try again,
 // Sign in, Dismiss). Announced to screen readers: errors at once, information politely.
 import { cn } from "@/lib/ui/format";
 
@@ -18,7 +18,7 @@ export function Notice({
   tone?: "error" | "info";
   actions?: readonly NoticeAction[];
   onDismiss?: () => void;
-  /** One line inside a row (no panel), for tight places such as a note's settings rows. */
+  /** One line inside a row, with a mark in place of the edge, for tight places such as a note's settings rows. */
   compact?: boolean;
   className?: string;
 }) {
@@ -26,7 +26,7 @@ export function Notice({
   if (compact)
     return (
       <span role={role} className={cn("inline-flex items-center gap-1.5 text-sm text-fg", className)}>
-        <Mark tone={tone} small />
+        <Mark tone={tone} />
         {children}
       </span>
     );
@@ -34,13 +34,12 @@ export function Notice({
     <div
       role={role}
       className={cn(
-        "flex gap-3 rounded-xl border px-4 py-3 text-sm leading-relaxed",
-        tone === "error" ? "border-fail/35 bg-fail/[0.07] text-fg" : "border-line bg-tint/60 text-fg",
+        "border-l-[3px] py-1 pl-4 text-sm leading-relaxed text-fg",
+        tone === "error" ? "border-fail" : "border-faint",
         className,
       )}
     >
-      <Mark tone={tone} />
-      <div className="min-w-0 flex-1">
+      <div className="min-w-0">
         <div className="break-words">{children}</div>
         {(actions.length > 0 || onDismiss) && (
           <div className="mt-1.5 flex flex-wrap items-center gap-x-4">
@@ -69,21 +68,11 @@ export function Notice({
   );
 }
 
-function Mark({ tone, small }: { tone: "error" | "info"; small?: boolean }) {
+function Mark({ tone }: { tone: "error" | "info" }) {
   return (
-    <svg aria-hidden viewBox="0 0 20 20" className={cn("shrink-0", small ? "size-4" : "mt-0.5 size-[18px]", tone === "error" ? "text-fail" : "text-muted")} fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round">
-      <circle cx="10" cy="10" r="7.5" />
-      {tone === "error" ? (
-        <>
-          <path d="M10 6.2v4.6" />
-          <circle cx="10" cy="13.6" r="0.4" fill="currentColor" />
-        </>
-      ) : (
-        <>
-          <path d="M10 9v4.8" />
-          <circle cx="10" cy="6.4" r="0.4" fill="currentColor" />
-        </>
-      )}
+    <svg aria-hidden viewBox="0 0 20 20" className={cn("size-4 shrink-0", tone === "error" ? "text-fail" : "text-muted")} fill="none" stroke="currentColor" strokeWidth="1.7">
+      <path d="M6.9 2.5h6.2l4.4 4.4v6.2l-4.4 4.4H6.9l-4.4-4.4V6.9Z" />
+      <path d={tone === "error" ? "M10 6v5M10 13v1.7" : "M10 9v5M10 5.3V7"} />
     </svg>
   );
 }
