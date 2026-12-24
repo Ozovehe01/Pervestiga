@@ -16,11 +16,11 @@ export default function PrivacyPage() {
       />
       <Section title="What we collect">
         <Topic title="The Windows app">
-          <p>It works without an account, and then nothing about you or your notes reaches us. If you sign in and run a cell in the cloud, we get that cell’s code and what it printed and made. The app deletes our copy of the output once it is saved on your computer. If you sync a note, we keep its text, cells and results in your account until you delete them; the files in its data folder aren’t sent.</p>
+          <p>It works without an account, and then nothing about you or your notes reaches us. If you sign in and run a cell in the cloud, we get that cell’s code and what it printed and made. The app deletes our copy of the output once it is saved on your computer. If you use the Assistant, each request brings us what it reads of the note and its folder, to pass on to our AI provider; the conversation is kept on your computer, not by us. If you sync a note, we keep its text, cells and results in your account until you delete them; the files in its data folder aren’t sent.</p>
           <p>When it starts, it asks GitHub whether there is a newer version. Python and the packages you install come from their own sites. Like any site you visit, those see your internet address.</p>
         </Topic>
         <Topic title="Your account">
-          <p>Only if you have one. The Android app needs an account; the Windows app uses one only for the cloud and sync.</p>
+          <p>Only if you have one. The Android app needs an account; the Windows app uses one only for the Assistant, the cloud and sync.</p>
           <ul>
             <li><strong>Account:</strong> your email and username. With Google sign-in, also your Google name.</li>
             <li><strong>Your work:</strong> notes, code (with the exact code of each run), run output, projects, the Runs table and your Data library files. Only you can read them.</li>
@@ -30,7 +30,7 @@ export default function PrivacyPage() {
             <li><strong>The Assistant’s files:</strong> what it makes on a note’s cloud machine, kept with your lab files so that it is there next time.</li>
             <li><strong>Usage counts:</strong> how many AI requests and server runs, and their credit cost. Never what was in them. See them in Settings → Usage.</li>
             <li><strong>Search index</strong> of your notes, so the Assistant can find related ones. Only you can search it.</li>
-            <li><strong>Assistant records</strong> for a note: its plans and whether you approved them, what you asked for and whether it was delivered, short descriptions of figures it looked at, and the note’s Assistant memory.</li>
+            <li><strong>Assistant records</strong> for a note, on Android: its plans and whether you approved them, what you asked for and whether it was delivered, short descriptions of figures it looked at, and the note’s Assistant memory.</li>
           </ul>
           <p>Nothing else.</p>
         </Topic>
@@ -47,6 +47,7 @@ export default function PrivacyPage() {
           <ul>
             <li><strong>What is sent:</strong> only what a request needs: the note, its figures, or another of your notes when the request calls for it.</li>
             <li><strong>Files on your phone:</strong> from a folder you chose, or from anywhere on the phone if you allowed the terminal all your files. Only the files a request reads are sent. Programs you run in the terminal follow their own privacy terms: an AI coding tool, for example, sends what it reads to its provider under your account. Pervestiga keeps no copy unless you add one to your Data library; what the Assistant read stays in the chat like the rest of it.</li>
+            <li><strong>Files on your computer:</strong> those in the note’s folder that a request needs. It asks you before it opens any other.</li>
             <li><strong>Its commands:</strong> what they print, and the files it reads with them, wherever they run.</li>
             <li><strong>When:</strong> only for a request you made: a message to the Assistant, or Suggest a fix.</li>
             <li><strong>Training:</strong> Anthropic doesn’t train its models on it.</li>
@@ -80,7 +81,7 @@ export default function PrivacyPage() {
         <Topic title="Retention">
           <ul>
             <li><strong>Account and notes:</strong> until you delete them.</li>
-            <li><strong>Assistant chat on a note:</strong> 30 days, then a short summary until you clear it.</li>
+            <li><strong>Assistant chat on a note, on Android:</strong> 30 days, then a short summary until you clear it.</li>
             <li><strong>An Assistant request in progress:</strong> until it ends, so it can keep going when you close the app. Your sign-in is never stored with it.</li>
             <li><strong>AI request counts:</strong> until the month after next.</li>
             <li><strong>Search index, figure notes, plans:</strong> removed with the note.</li>

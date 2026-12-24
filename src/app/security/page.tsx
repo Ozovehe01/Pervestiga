@@ -18,7 +18,7 @@ export default function SecurityPage() {
       />
       <Section title="On your device">
         <Topic title="The Windows app">
-          <p>Your notes are ordinary files in your user folder, as safe as the rest of your computer. The app goes online for Python, the packages you install, news of a newer version, the cells you run in the cloud and the notes you sync. If you sign in, Windows encrypts the sign-in so that only your Windows account can read it. Cells and the terminal run as you, so they can do whatever a program you start can.</p>
+          <p>Your notes are ordinary files in your user folder, as safe as the rest of your computer. The app goes online for Python, the packages you install, news of a newer version, the Assistant, the cells you run in the cloud and the notes you sync. If you sign in, Windows encrypts the sign-in so that only your Windows account can read it. Cells and the terminal run as you, so they can do whatever a program you start can.</p>
         </Topic>
         <Topic title="The Android app">
           <p>Python and a small Linux run inside the app, without root. They see the app’s own files and the folders you choose.</p>
@@ -51,7 +51,10 @@ export default function SecurityPage() {
           <p>New work starts only after you approve its plan, and the server refuses any run past the plan’s budget. Stop halts it and Undo reverses it. Your other notes change only when you tap Apply.</p>
           <p>It can’t start runs on your own Hugging Face account: the server refuses them.</p>
         </Topic>
-        <Topic title="Folders you connect">
+        <Topic title="On your computer">
+          <p>The Assistant works in the note’s folder. Until you turn it off for a note, it asks before each command and each cell it runs on your computer, and it always asks before it opens a file outside the folder. A command you allow can do whatever a program you start can, and Undo covers only the note’s folder.</p>
+        </Topic>
+        <Topic title="Folders you connect on Android">
           <p>The Assistant works in the folder you choose, and you can disconnect it at any time. The app keeps the originals of what a request changed there, so Undo puts them back.</p>
         </Topic>
         <Topic title="Usage data">

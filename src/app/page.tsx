@@ -11,12 +11,12 @@ const PARTS = [
   { name: "Your own device", text: "Python runs on your phone or computer, and your notes open without a connection." },
   { name: "A real terminal", text: "Install and run any other program right beside your cells." },
   { name: "Plain files", text: "On Windows each note is a folder that your editor, git or an AI coding tool can open. Android also saves every note as Markdown." },
+  { name: "An assistant that shows its plan", text: "Describe an experiment. It proposes how to do it, runs the code once you agree, and a second AI checks the result." },
+  { name: "A GPU when you need one", text: "Work that is too heavy for your device runs in the cloud: training on a GPU, or code in R, Julia, MATLAB, C, C++ or Fortran." },
 ] as const;
 
-/** What only the Android app has: each needs an account or a server. */
+/** What only the Android app has. */
 const ANDROID_PARTS = [
-  { name: "An assistant that shows its plan", text: "Describe an experiment. It proposes how to do it, runs the code once you agree, and a second AI checks the result." },
-  { name: "A server for heavy work", text: "PyTorch, R, Julia, C++ and GPU code are too heavy for most phones, so those cells run on a server." },
   { name: "Yours to take", text: "Save to your own GitHub, or share a read-only link. Export as a Jupyter notebook, a web page or Markdown." },
 ] as const;
 
@@ -25,8 +25,8 @@ const LEAVES = [
   { what: "Your notes", windows: "Stay on your computer, unless you sync them", android: "Stay on your phone, with a private copy in your account" },
   { what: "Python", windows: "Runs on your computer", android: "Runs on your phone" },
   { what: "GPU work and other languages", windows: "Run in the cloud, on a machine that is deleted afterwards", android: "Run in the cloud, on a machine that is deleted afterwards" },
-  { what: "The Assistant", windows: "Not in the Windows app", android: "Sends Anthropic only what an answer needs" },
-  { what: "An account", windows: "Only for the cloud and sync", android: "Needed" },
+  { what: "The Assistant", windows: "Sends Anthropic only what an answer needs", android: "Sends Anthropic only what an answer needs" },
+  { what: "An account", windows: "Only for the Assistant, the cloud and sync", android: "Needed" },
 ] as const;
 
 const APPS = [

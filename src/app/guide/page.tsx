@@ -42,6 +42,16 @@ export default function GuidePage() {
         <Topic title="The terminal beside the note">
           <p>It is PowerShell, open in the note’s folder with the note’s own Python. What you <code>pip install</code> there, its cells can import.</p>
         </Topic>
+        <Topic title="The Assistant beside the note">
+          <p>Choose <strong>Assistant</strong> at the top of the note. It runs its commands in the note’s folder, in PowerShell.</p>
+          <ul>
+            <li><strong>Before it runs a command or a cell</strong> on your computer, you see it and choose. <strong>Always run in this note</strong> stops the question there. A file outside the note’s folder it asks for every time.</li>
+            <li><strong>A program that needs you</strong>, such as a sign-in, opens in a tab of the terminal, where you can type too.</li>
+            <li><strong>Undo</strong> puts back the note and the files in its folder. What a command did elsewhere on your computer stays.</li>
+            <li><strong>To tell it something for good</strong>, choose <strong>Edit what it remembers</strong> in its menu. It is <code>AGENTS.md</code> in the note’s folder.</li>
+            <li><strong>If you close the app</strong> while it works, it goes on when you open the note again within 6 hours.</li>
+          </ul>
+        </Topic>
         <Topic title="Run a cell in the cloud">
           <p>Open the cell’s menu and choose <strong>Run in cloud</strong>. Pick a machine and a time limit; you see what the run counts as before it starts. It goes on if you close the app, and its results are in the note when you come back.</p>
         </Topic>
@@ -58,6 +68,7 @@ export default function GuidePage() {
               { keys: "Ctrl Shift F", does: "Search your notes" },
               { keys: "Ctrl F", does: "Find in the cell" },
               { keys: "Ctrl `", does: "Go to the terminal, and back" },
+              { keys: "Ctrl Shift I", does: "Open or close the Assistant" },
             ]}
           />
         </Topic>
@@ -122,7 +133,7 @@ export default function GuidePage() {
         </Topic>
       </Section>
 
-      <Section title="The Assistant, on Android">
+      <Section title="The Assistant">
         <Topic title="Ask the Assistant">
           <p>Ask about your note, or hand it the work: it writes and runs code, finds data, models and papers, and reads your figures.</p>
           <ul>
@@ -131,19 +142,19 @@ export default function GuidePage() {
             <li><strong>To change its course</strong>, write to it while it works.</li>
             <li><strong>Stop</strong> ends it. <strong>Undo</strong> reverses it.</li>
           </ul>
-          <p>You can close the app. It keeps going for up to about an hour, then waits for you to open the note again.</p>
+          <p>On Android you can close the app: it keeps going for up to about an hour, then waits for you to open the note again.</p>
         </Topic>
         <Topic title="Let it use your phone’s files">
-          <p>Tap <strong>Phone files</strong> under the chat box and choose a folder. It can then read, create and change files there, and <strong>Undo</strong> puts back what it changed. In Settings, <strong>Where the Assistant works</strong> keeps it to the cloud only.</p>
+          <p>Tap <strong>Phone files</strong> under the chat box and choose a folder. It can then read, create and change files there, and <strong>Undo</strong> puts back what it changed. In Settings, <strong>Where the Assistant works</strong> keeps it to the cloud only. This is on Android; on Windows it has the note’s folder.</p>
         </Topic>
         <Topic title="The Referee">
           <p>A second AI that reviews serious work. It looks up the standard to beat, with sources, and passes the result at 85 out of 100. Otherwise it sends it back; after three tries, it tells you what’s missing.</p>
         </Topic>
         <Topic title="Assistant memory">
-          <p>Each experiment keeps a sub-note of what worked, what failed and the standard to beat. The Assistant reads it every time. Edit or delete anything in it.</p>
+          <p>On Android, each experiment keeps a sub-note of what worked, what failed and the standard to beat. The Assistant reads it every time. Edit or delete anything in it.</p>
         </Topic>
         <Topic title="Fix a failed cell">
-          <p>When a cell fails, <strong>Suggest a fix</strong> shows the change. Nothing changes until you accept it.</p>
+          <p>On Android, when a cell fails, <strong>Suggest a fix</strong> shows the change. Nothing changes until you accept it.</p>
         </Topic>
       </Section>
 
