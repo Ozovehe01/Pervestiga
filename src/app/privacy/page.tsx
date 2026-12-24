@@ -16,17 +16,17 @@ export default function PrivacyPage() {
       />
       <Section title="What we collect">
         <Topic title="The Windows app">
-          <p>It works without an account, and then nothing about you or your notes reaches us. If you sign in and run a cell in the cloud, we get that cell’s code and what it printed and made. The app deletes our copy of the output once it is saved on your computer. If you use the Assistant, each request brings us what it reads of the note and its folder, to pass on to our AI provider; the conversation is kept on your computer, not by us. If you sync a note, we keep its text, cells and results in your account until you delete them; the files in its data folder aren’t sent.</p>
+          <p>It works without an account, and then nothing about you or your notes reaches us. If you sign in and run a cell in the cloud, we get that cell’s code and what it printed and made. The app deletes our copy of the output once it is saved on your computer. If you use the Assistant, each request brings us what it reads of the note and its folder, to pass on to our AI provider; the conversation is kept on your computer, not by us. If you sync a note, we keep its text, cells and results in your account until you delete them; the files in its data folder aren’t sent. If you save a note to GitHub, it goes there straight from your computer, and your GitHub sign-in stays on your computer.</p>
           <p>When it starts, it asks GitHub whether there is a newer version. Python and the packages you install come from their own sites. Like any site you visit, those see your internet address.</p>
         </Topic>
         <Topic title="Your account">
-          <p>Only if you have one. The Android app needs an account; the Windows app uses one only for the Assistant, the cloud and sync.</p>
+          <p>Only if you have one. The Android app needs an account; the Windows app uses one only for the Assistant, the cloud, sync and sharing.</p>
           <ul>
             <li><strong>Account:</strong> your email and username. With Google sign-in, also your Google name.</li>
             <li><strong>Your work:</strong> notes, code (with the exact code of each run), run output, projects, the Runs table and your Data library files. Only you can read them.</li>
             <li><strong>Hugging Face key</strong>, if you connect it: encrypted, never shown again, used only for your requests.</li>
             <li><strong>Permission to run on your Hugging Face account</strong>, if you allow it: kept apart from that key, encrypted the same way, used only to start, follow and stop your runs.</li>
-            <li><strong>GitHub key</strong>, if you connect it: encrypted, with your GitHub username and the repositories you said yes to. Used only to open and save repositories when you or the Assistant ask.</li>
+            <li><strong>GitHub key</strong>, if you connect it on Android: encrypted, with your GitHub username and the repositories you said yes to. Used only to open and save repositories when you or the Assistant ask.</li>
             <li><strong>The Assistant’s files:</strong> what it makes on a note’s cloud machine, kept with your lab files so that it is there next time.</li>
             <li><strong>Usage counts:</strong> how many AI requests and server runs, and their credit cost. Never what was in them. See them in Settings → Usage.</li>
             <li><strong>Search index</strong> of your notes, so the Assistant can find related ones. Only you can search it.</li>

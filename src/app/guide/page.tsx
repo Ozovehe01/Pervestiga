@@ -58,6 +58,13 @@ export default function GuidePage() {
         <Topic title="Sync a note">
           <p>Choose <strong>Sync this note</strong> at the top of it. If the same text was changed on two devices, both versions are kept: the other one becomes a note marked “Conflicted copy”. When you turn sync off, the note stays on your computer and you choose whether to delete the copy in your account.</p>
         </Topic>
+        <Topic title="Share a note">
+          <p>Choose <strong>Share</strong> at the top of it. Add people by username, or choose <strong>Anyone with the link</strong> and copy the link. Readers see the copy in your account, so the note is synced first. They can’t change it, and <strong>Stop sharing</strong> ends it at once.</p>
+        </Topic>
+        <Topic title="Save a note to GitHub">
+          <p>Choose <strong>Save to GitHub…</strong> in the note’s menu, connect your GitHub account and name a repository; a new one is made if it isn’t there. The note’s folder goes straight from your computer to GitHub, so you need no Pervestiga account.</p>
+          <p>Packages, password and key files such as <code>.env</code>, and files over 100 MB are left out. If the same lines changed on GitHub and here, nothing is sent and you’re told.</p>
+        </Topic>
         <Topic title="Export a note">
           <p>Choose <strong>Export…</strong> in the note’s menu: a Jupyter notebook, a web page, or Markdown with its files. Each has the note’s figures and results in it.</p>
         </Topic>

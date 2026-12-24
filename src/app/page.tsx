@@ -13,10 +13,6 @@ const PARTS = [
   { name: "Plain files", text: "On Windows each note is a folder that your editor, git or an AI coding tool can open. Android also saves every note as Markdown. Export as a Jupyter notebook, a web page or Markdown." },
   { name: "An assistant that shows its plan", text: "Describe an experiment. It proposes how to do it, runs the code once you agree, and a second AI checks the result." },
   { name: "A GPU when you need one", text: "Work that is too heavy for your device runs in the cloud: training on a GPU, or code in R, Julia, MATLAB, C, C++ or Fortran." },
-] as const;
-
-/** What only the Android app has. */
-const ANDROID_PARTS = [
   { name: "Yours to share", text: "Save to your own GitHub, or share a read-only link that anyone can open in a browser." },
 ] as const;
 
@@ -26,7 +22,7 @@ const LEAVES = [
   { what: "Python", windows: "Runs on your computer", android: "Runs on your phone" },
   { what: "GPU work and other languages", windows: "Run in the cloud, on a machine that is deleted afterwards", android: "Run in the cloud, on a machine that is deleted afterwards" },
   { what: "The Assistant", windows: "Sends Anthropic only what an answer needs", android: "Sends Anthropic only what an answer needs" },
-  { what: "An account", windows: "Only for the Assistant, the cloud and sync", android: "Needed" },
+  { what: "An account", windows: "Only for the Assistant, the cloud, sync and sharing", android: "Needed" },
 ] as const;
 
 const APPS = [
@@ -117,10 +113,6 @@ export default function Home() {
           <h2 id="what" className={TITLE}>What it does</h2>
           <dl className="mt-10 border-b border-line lg:mt-14">
             {PARTS.map((p) => <Part key={p.name} {...p} />)}
-          </dl>
-          <h3 className="mt-14 text-[22px] font-semibold tracking-[-0.01em] lg:mt-20 lg:text-[26px]">Also on Android</h3>
-          <dl className="mt-6 border-b border-line lg:mt-8">
-            {ANDROID_PARTS.map((p) => <Part key={p.name} {...p} />)}
           </dl>
         </section>
 

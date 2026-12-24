@@ -13,7 +13,7 @@ export default function WindowsPage() {
           <IconDownload />
           Download for Windows
         </ButtonLink>
-        <p className="mt-4 max-w-[40rem] text-[15px] leading-relaxed text-muted">Free. Sign in only to use the Assistant, run cells in the cloud or sync notes.</p>
+        <p className="mt-4 max-w-[40rem] text-[15px] leading-relaxed text-muted">Free. Sign in only to use the Assistant, run cells in the cloud, or sync and share notes.</p>
       </section>
       <Section title="System requirements">
         <ul>
@@ -41,6 +41,9 @@ export default function WindowsPage() {
         </Topic>
         <Topic title="Syncing notes">
           <p>Choose <strong>Sync this note</strong> at the top of a note, or sync all of them from <strong>Settings</strong>. A synced note’s text, cells and results are kept in your account and stay the same on your other devices. The files in its data folder stay on your computer. In <strong>Settings → Sync</strong> you can also download the notes in your account.</p>
+        </Topic>
+        <Topic title="Sharing and saving elsewhere">
+          <p><strong>Share</strong> gives people you add, or anyone with the link, a synced note to read. <strong>Save to GitHub…</strong> and <strong>Export…</strong> are in the note’s menu, and need no Pervestiga account.</p>
         </Topic>
       </Section>
       <Section title="Update">
