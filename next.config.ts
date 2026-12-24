@@ -42,8 +42,6 @@ const nextConfig: NextConfig = {
   poweredByHeader: false,
   // Files the routes read as they run: what is sent to a machine along with the code.
   outputFileTracingIncludes: {
-    // The landing shows part of the file its experiment ran.
-    "/": ["./scripts/tour/train.py"],
     "/api/machine": ["./src/lib/server/pv_machine.py", "./src/lib/server/pv_shell.sh", "./src/lib/server/pv_get.sh", "./src/lib/server/pv_complete.sh"],
     "/api/lab/try": ["./public/workers/pv_capture.py", "./src/lib/server/pv_get.sh"],
     "/api/run": ["./public/workers/pv_capture.py", "./src/lib/server/pv_get.sh", "./public/workers/pypi-names.json"],

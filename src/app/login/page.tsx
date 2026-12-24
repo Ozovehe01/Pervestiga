@@ -9,7 +9,6 @@ import { looksLikeEmail, normalizeUsername } from "@/lib/account/username";
 import { Button, Logo, Notice, TextButton, FIELD } from "@/components/ui";
 import { GoogleButton } from "@/components/account/google-button";
 import { userMessage, type ErrorAction } from "@/lib/ui/user-message";
-import { Strike } from "@/components/ui/strike";
 
 const email = z.email("Enter a valid email.");
 const password = z.string().min(8, "Password needs at least 8 characters.");
@@ -99,7 +98,7 @@ function LoginForm() {
           <Notice tone="info">Your account and everything in it were deleted.</Notice>
         </div>
       )}
-      <h1 data-stands className="mb-7 mighty text-[38px] leading-none">Sign in</h1>
+      <h1 className="mb-7 mighty text-[38px] leading-none">Sign in</h1>
       <p className="-mt-3 mb-7 text-[15px] leading-relaxed text-muted">For the notes you made on this site, or one shared with you. To write notes, <Link href="/android" className="text-fg underline underline-offset-4">get the app</Link>.</p>
       <GoogleButton
         disabled={loading}
@@ -155,16 +154,14 @@ function LoginForm() {
   );
 }
 
-/** The page around the form. The strike waits for the form: it grows around the words that are there, and draws the title. */
+/** The page around the form. */
 function Front({ children }: { children?: React.ReactNode }) {
   return (
-    <div className="relative isolate min-h-dvh overflow-clip px-5">
-      {/* As tall as the screen ever is: a phone's address bar coming and going doesn't redraw it. */}
-      {children && <Strike at={0.9} seed={4} spread={0.42} className="h-full min-h-lvh" />}
-      <header className="mx-auto flex h-16 w-full max-w-[1400px] items-center lg:px-5">
-        <span data-insulator><Logo /></span>
+    <div className="min-h-dvh px-5">
+      <header className="mx-auto flex h-16 w-full max-w-[1240px] items-center lg:px-5">
+        <Logo />
       </header>
-      <main data-insulator className="mx-auto w-full max-w-[400px] pt-[8vh]">{children}</main>
+      <main className="mx-auto w-full max-w-[400px] pt-[8vh]">{children}</main>
     </div>
   );
 }

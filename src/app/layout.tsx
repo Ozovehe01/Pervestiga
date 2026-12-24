@@ -6,7 +6,6 @@ import { APP_DESCRIPTION, APP_NAME } from "@/config/app";
 import { BRAND } from "@/lib/ui/brand";
 import "katex/dist/katex.min.css";
 import "./globals.css";
-import { Press } from "@/components/ui/press";
 
 export const metadata: Metadata = {
   title: { default: `${APP_NAME} · ${APP_DESCRIPTION}`, template: `%s · ${APP_NAME}` },
@@ -34,8 +33,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
   return (
     <html lang="en" suppressHydrationWarning className={`${sans.variable} ${mono.variable} ${signs.variable}`} style={{ "--iron": BRAND.iron, "--frost": BRAND.frost } as React.CSSProperties}>
       <body className="min-h-dvh font-sans text-[15px] leading-normal antialiased">
-        <Providers>{children}
-        <Press /></Providers>
+        <Providers>{children}</Providers>
       </body>
     </html>
   );

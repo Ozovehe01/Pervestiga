@@ -29,14 +29,13 @@ export function Logo({ compact = false, tall = 15 }: { compact?: boolean; /** Th
   );
 }
 
-/** Header: logo (optionally followed by a breadcrumb) on the left, actions on the right. Inside the
- *  app shell on desktop the sidebar carries the logo, so it hides here (`shell-hide`, globals.css). */
+/** Header: logo (optionally followed by a breadcrumb) on the left, actions on the right. */
 export function TopBar({ left, right, compact }: { left?: React.ReactNode; right?: React.ReactNode; compact?: boolean }) {
   return (
     <header className="flex h-16 items-center justify-between gap-2 text-sm sm:gap-3">
       <div className="flex min-w-0 items-center gap-2">
         {/* With a back link, a phone shows only the back chevron there (as phone apps do); the logo returns from sm up. */}
-        <span className={left ? "shell-hide hidden sm:block" : "shell-hide"}>
+        <span className={left ? "hidden sm:block" : undefined}>
           <Logo compact={compact ?? Boolean(left)} />
         </span>
         {left && <span className="min-w-11 truncate">{left}</span>}
@@ -95,7 +94,7 @@ export function TextLink({ className, strong, ...rest }: React.ComponentProps<ty
  */
 export function Button({ className, variant = "primary", size = "md", type = "button", loading, disabled, children, ...rest }: React.ComponentProps<"button"> & Variant & { loading?: boolean }) {
   return (
-    <button data-charge type={type} aria-busy={loading || undefined} disabled={disabled || loading} className={cn(filledBase, filledSize[size], filledTone[variant], loading && "disabled:opacity-80", className)} {...rest}>
+    <button type={type} aria-busy={loading || undefined} disabled={disabled || loading} className={cn(filledBase, filledSize[size], filledTone[variant], loading && "disabled:opacity-80", className)} {...rest}>
       {loading && <Arc />}
       {children}
     </button>
@@ -103,7 +102,7 @@ export function Button({ className, variant = "primary", size = "md", type = "bu
 }
 
 export function ButtonLink({ className, variant = "primary", size = "md", ...rest }: React.ComponentProps<typeof Link> & Variant) {
-  return <Link data-charge className={cn(filledBase, filledSize[size], filledTone[variant], className)} {...rest} />;
+  return <Link className={cn(filledBase, filledSize[size], filledTone[variant], className)} {...rest} />;
 }
 
 /** A segmented control (one choice of a few): a hairline track, the chosen one raised on a tint. */
@@ -180,6 +179,6 @@ export function MoreMenu({ items, label = "More" }: { items: MenuItem[]; label?:
   );
 }
 
-export { Arc, Channel, Mark } from "./charge";
+export { Arc } from "./charge";
 export { Notice, type NoticeAction } from "./notice";
 export * from "./icons";

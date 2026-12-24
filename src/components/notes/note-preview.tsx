@@ -3,8 +3,7 @@
 // the saved output panel and its figures, tables and charts, and each cell's notes
 // ("Note before run" above, "Note after run" below its output; empty ones show nothing). No inputs, no Run, no
 // data access; it renders on the server, so it ships no editor or runtime code.
-// Each cell's outputs come from its own `outputs` note (bundled files for the landing). Parts carry
-// data-cell / data-part so the landing's tour can point at them. Tables show all their rows.
+// Each cell's outputs come from its own `outputs`. Tables show all their rows.
 import { LANGUAGES } from "@/lib/code/languages";
 import { OUTCOME_LABEL } from "@/lib/notes/outcome";
 import { fromLastRun } from "@/lib/run/last-run";
@@ -20,7 +19,7 @@ import { CellHeader } from "../code/cell-header";
 import { CopyCode } from "../code/copy-code";
 import { StaticCode } from "../code/static-code";
 
-// Cell notes are optional so a note without them (the landing's sample) needs no empty fields.
+// Cell notes are optional, so a note without them needs no empty fields.
 type PreviewCell = Pick<Cell, "id" | "filename" | "language" | "content" | "last_run"> & Partial<Pick<Cell, "note_before" | "note_after">>;
 type Outputs = { urls: Readonly<Record<string, string>>; hrefs: readonly string[] | null };
 

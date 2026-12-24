@@ -8,14 +8,12 @@ import { highlightSpans } from "@/components/code/static-code";
 import { FOLD_LINES, lineCount } from "@/lib/code/code-fold";
 import { codeHash } from "@/lib/run/last-run";
 import { outputLabel } from "@/lib/run/outputs";
-import { SAMPLE_CELL_IDS, SAMPLE_NOTE, SAMPLE_OUTPUT_URLS, SAMPLE_OUTPUTS_BASE, SAMPLE_CELLS, SAMPLE_USED_GPU } from "./fixtures/sample-note";
-import recorded from "@/lib/tour/spirals.json";
+import { SAMPLE_CELL_IDS, SAMPLE_NOTE, SAMPLE_OUTPUT_URLS, SAMPLE_OUTPUTS_BASE, SAMPLE_CELLS } from "./fixtures/sample-note";
 import { lastRun } from "@/lib/notes/schemas";
 
 const outputs = SAMPLE_CELLS.map((s, cell) => ({ urls: SAMPLE_OUTPUT_URLS[cell]!, hrefs: s.last_run!.outputs!.items.map((_, i) => `/out/${cell}/${i}`) }));
 const html = renderToStaticMarkup(<NotePreview note={SAMPLE_NOTE} cells={SAMPLE_CELLS} outputs={outputs} />);
 const page = readFileSync(new URL("../src/app/page.tsx", import.meta.url), "utf8");
-const tour = readFileSync(new URL("../src/components/app/tour.tsx", import.meta.url), "utf8");
 const [balls, digits] = SAMPLE_CELLS;
 
 describe("a note shown read-only", () => {
@@ -49,35 +47,29 @@ describe("a note shown read-only", () => {
       }
   });
 
-  it("marks the parts the tour points at", () => {
+  it("marks each of its parts", () => {
     for (const part of ["question", "before", "code", "run", "outputs", "after"]) expect(html).toContain(`data-part="${part}"`);
     for (const cell of SAMPLE_CELLS.keys()) expect(html).toContain(`data-cell="${cell}"`);
     expect(html).toContain('data-part="outcome"');
   });
 
-  it("the landing's tour is the app's own parts and a real experiment: no pictures", () => {
-    expect(page).not.toMatch(/\.(webp|png|jpe?g)|next\/image/);
-    expect(page).toContain("<Tour code={");
-    expect(existsSync(new URL("../public/showcase", import.meta.url))).toBe(false);
-    for (const part of ["PlanList", "TerminalBlock", "AttemptRow", "RefereeReview"]) expect(tour).toContain(`<${part}`);
-    expect(tour).toContain("prefers-reduced-motion: reduce");
-    // The scores in the text are the recorded ones, and each is what the file printed.
-    const said = [...tour.matchAll(/score: (0\.\d+)/g)].map((m) => Number(m[1]));
-    expect(said).toEqual(recorded.attempts.map((a) => a.accuracy));
-    for (const a of recorded.attempts) {
-      expect(a.said).toBe(`right on ${(a.accuracy * 100).toFixed(1)}% of 1,000 new points`);
-      for (const f of a.fields) expect(f).toMatch(new RegExp(`^[0-9a-f]{${recorded.grid ** 2}}$`));
-    }
-    expect(recorded.attempts.at(-1)!.fields).toHaveLength(recorded.snaps.length);
-    expect(tour).toContain(recorded.attempts[0]!.said);
-    expect(readFileSync(new URL("../scripts/tour/train.py", import.meta.url), "utf8")).toContain("\nsizes, lr = [32, 32, 32], 0.01");
-    expect(SAMPLE_USED_GPU).toEqual([false, true]);
+  it("the front page shows the app itself, light and dark, whole and for a phone, and each picture is the size it says", () => {
+    const said = [...page.matchAll(/width=\{(\d+)\}\s+height=\{(\d+)\}/g)].map((m) => [Number(m[1]), Number(m[2])]);
+    expect(said).toHaveLength(2);
+    for (const theme of ["light", "dark"])
+      for (const [i, end] of ["-phone", ""].entries()) {
+        // A WebP's first frame says its size: 14 bits each, after the VP8 start code.
+        const b = readFileSync(new URL(`../public/app/note-${theme}${end}.webp`, import.meta.url));
+        expect(b.toString("latin1", 12, 16)).toBe("VP8 ");
+        expect([b.readUInt16LE(26) & 0x3fff, b.readUInt16LE(28) & 0x3fff], `${theme}${end}`).toEqual(said[i]);
+        expect(b.length).toBeLessThan(200_000);
+      }
   });
 
-  it("the front page downloads the newest Android build in one tap; /android has it too, with how to install it", () => {
+  it("the front page downloads the newest build of either app in one tap; /android has it too, with how to install it", () => {
     const android = readFileSync(new URL("../src/app/android/page.tsx", import.meta.url), "utf8");
-    expect(page).toContain("href={ANDROID_APK_URL} download");
-    expect(page).toContain('href="/android"');
+    for (const url of ["ANDROID_APK_URL", "WINDOWS_URL"]) expect(page).toContain(`href={${url}} download`);
+    for (const p of ["/android", "/windows"]) expect(page).toContain(`page: "${p}"`);
     expect(ANDROID_APK_URL).toBe("https://github.com/Ozovehe01/pervestiga-android/releases/latest/download/pervestiga.apk");
     for (const url of ["ANDROID_APK_URL", "ANDROID_APK_32_URL"]) expect(android).toContain(`href={${url}} download`);
   });
@@ -100,7 +92,7 @@ describe("a note shown read-only", () => {
   });
 
   it("imports nothing that talks to the network", () => {
-    const files = ["notes/note-preview.tsx", "code/static-code.tsx", "notes/note-parts.tsx", "outputs/run-outputs.tsx", "outputs/output-view.tsx", "code/folded-code.tsx", "app/tour.tsx", "app/net-figure.tsx"].map((f) => `../src/components/${f}`);
+    const files = ["notes/note-preview.tsx", "code/static-code.tsx", "notes/note-parts.tsx", "outputs/run-outputs.tsx", "outputs/output-view.tsx", "code/folded-code.tsx"].map((f) => `../src/components/${f}`);
     for (const f of files)
       expect(readFileSync(new URL(f, import.meta.url), "utf8"), f).not.toMatch(/supabase|lib\/data|lib\/server/);
   });

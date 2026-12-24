@@ -2,10 +2,10 @@
 
 @custom-variant dark (&:where(.dark, .dark *));
 
-/* The palette, in one place. Dark is the default: storm-dark iron, cold white text. Light is the same
-   storm by day. --iron and --frost come from src/lib/ui/brand.ts (set on <html>). There is no accent
-   for decoration: colour only means something. Green worked, red failed, and the cold blue of a
-   discharge is whatever is live right now. */
+/* The palette, in one place. Dark is the default: near-black iron, cold white text. Light is the same
+   two the other way around. --iron and --frost come from src/lib/ui/brand.ts (set on <html>). There is no accent
+   for decoration: colour only means something. Green worked, red failed, and
+   cold blue is whatever is live right now. */
 :root,
 .dark {
   --bg: var(--iron);
@@ -25,7 +25,7 @@
   --hl-type: #b2bdc3;
   /* Depth: a raised surface; only menus and dialogs cast a shadow. */
   --raise: #12161a;
-  /* A terminal's sixteen colours, from the same storm. */
+  /* A terminal's sixteen colours, from the same palette. */
   --t0: #3a444a; --t1: #ea7466; --t2: #5cc48c; --t3: #d8b566; --t4: #8fc1ff; --t5: #c9a3dc; --t6: #7fc9d2; --t7: #c9d1d5;
   --t8: #828d94; --t9: #ff9384; --t10: #7fdba8; --t11: #ecd08a; --t12: #b3d5ff; --t13: #dcbfea; --t14: #a3dfe6; --t15: #f3f6f7;
   --shell: #080a0b; /* the sidebar: a step below the work, so the note leads */
@@ -92,7 +92,7 @@
   --color-shell: var(--shell);
   --color-raise: var(--raise);
   --shadow-float: var(--shadow-float);
-  /* Struck, not moulded: corners are cut, as the hammer's head is (--cut-*, below). */
+  /* Corners are cut straight, as in the mark (--cut-*, above). */
   --radius-sm: var(--cut-sm);
   --radius-md: var(--cut-md);
   --radius-lg: var(--cut-lg);
@@ -175,33 +175,9 @@
 .prose-notes hr { border-color: var(--line); }
 .prose-notes .katex-display { overflow-x: auto; overflow-y: hidden; }
 
-/* ------------------------------------------------------------ codemirror */
-.cm-editor { font-size: 13.5px; }
-.cm-editor.cm-focused { outline: none; }
-.cm-scroller { font-family: var(--font-mono) !important; line-height: 1.65 !important; }
-.cm-errorLine { background: color-mix(in srgb, var(--fg) 7%, transparent); }
-.cm-lintRange-error,
-.cm-lintRange-warning,
-.cm-lintRange-info { background-image: none !important; text-decoration: underline dotted; text-decoration-thickness: 1px; text-underline-offset: 3px; }
-.cm-lintRange-error { text-decoration-color: var(--fg); }
-.cm-lintRange-warning,
-.cm-lintRange-info { text-decoration-color: var(--faint); }
-.cm-diagnostic { padding: 4px 8px; border-left: none !important; font-size: 12px; }
-
 /* ------------------------------------------------------------ note links */
 .prose-notes a.note-link { text-decoration-style: solid; text-decoration-color: var(--muted); }
 .prose-notes .note-link-missing { color: var(--faint); text-decoration: underline dotted; text-underline-offset: 3px; cursor: default; }
-
-/* ------------------------------------------------------------ app shell */
-/* On desktop the shell's sidebar has the logo and the main links; pages hide their copies. */
-@media (min-width: 64rem) {
-  [data-shell] .shell-hide { display: none; }
-}
-/* The phone's tab bar (components/app/tab-bar.tsx): pages leave room for it; full-height pages subtract it. */
-.has-tabs { --tabbar: calc(3.5rem + env(safe-area-inset-bottom)); padding-bottom: var(--tabbar); }
-@media (min-width: 64rem) {
-  .has-tabs { --tabbar: 0px; }
-}
 
 /* ------------------------------------------------------------ surfaces and labels */
 /* A title: the interface's own letters at their widest and heaviest, set tight. */
@@ -211,10 +187,6 @@
   font-weight: 780;
   letter-spacing: -0.035em;
   text-wrap: balance;
-}
-/* A title cut from solid (ui/strike.tsx): once the light draws it, the page's own letters step back, still there to select and to read aloud. */
-[data-lit] [data-stands] {
-  color: transparent;
 }
 /* A part of the page of its own: a hairline above and below. Never a box. */
 @utility card {
@@ -227,8 +199,8 @@
   color: var(--muted);
 }
 
-/* ------------------------------------------------------------ charge: motion and live parts */
-/* Everything answers the way lightning does: at once, and then it dies away. */
+/* ------------------------------------------------------------ motion */
+/* What is pointed at answers at once, and then settles. */
 :is(a, button, label, summary)[class*="transition"] { transition-duration: 420ms; transition-timing-function: cubic-bezier(0.2, 0.7, 0.2, 1); }
 :is(a, button, label, summary)[class*="transition"]:is(:hover, :active, :focus-visible) { transition-duration: 0ms; }
 
@@ -238,63 +210,7 @@
 .arc path:nth-child(3) { animation-delay: 1s; }
 @keyframes arc { 0% { opacity: 1; } 12% { opacity: 0.55; } 33% { opacity: 0.12; } 34%, 100% { opacity: 0; } }
 
-/* A channel: the colour of its text, as jagged as the real ones. Lit, it runs along a progress line. */
-.channel-x { background: currentColor; mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='360' height='12' fill='none' stroke='%23000' stroke-linejoin='bevel'%3E%3Cpath d='M0 6 5.6 5.5 11.2 5.3 16.9 5.3 22.5 5.7 28.1 6.4 33.8 6.7 39.4 6.9 45 6.9 50.6 6.7 56.2 7.1 61.9 7 67.5 6.9 73.1 7 78.8 6.4 84.4 6.2 90 6.7 95.6 6.6 101.2 6.7 106.9 6.3 112.5 6.1 118.1 6.3 123.8 7.1 129.4 6.9 135 7.3 140.6 7 146.2 7.3 151.9 7.7 157.5 7.4 163.1 6.9 168.8 7.1 174.4 6.4 180 5.8 185.6 5.6 191.2 5.1 196.9 4.9 202.5 5.3 208.1 5.1 213.8 4.4 219.4 4.3 225 4.3 230.6 4.2 236.2 4.2 241.9 4 247.5 4 253.1 3.9 258.8 3.4 264.4 4.1 270 4 275.6 4.2 281.2 4.6 286.9 5.2 292.5 5.6 298.1 5.6 303.8 6.3 309.4 6.2 315 6.5 320.6 6.6 326.2 6.3 331.9 6.1 337.5 6 343.1 6 348.8 5.4 354.4 5.7 360 6' stroke-width='1.8'/%3E%3Cpath d='M39.4 6.9 44.4 3.9 48.4 2.9M95.6 6.6 100.6 3.6 104.6 2.6M146.2 7.3 151.2 4.3 155.2 3.3M213.8 4.4 218.8 7.4 222.8 8.4M275.6 4.2 280.6 7.2 284.6 8.2' stroke-width='.7'/%3E%3C/svg%3E") 0 50% / 360px 12px repeat-x; }
-/* A cell's edge (code/cell-edge.tsx): straight and still, in the colour of how its last run ended. While the
-   cell runs it is a channel, with the charge going down it; as it ends it is struck once, then settles. */
-.cell-live { background: linear-gradient(transparent, var(--fg), transparent) 0 -60% / 100% 45% no-repeat, var(--run); mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='360' fill='none' stroke='%23000' stroke-linejoin='bevel'%3E%3Cpath d='M6 0 5.5 5.6 5.3 11.2 5.3 16.9 5.7 22.5 6.4 28.1 6.7 33.8 6.9 39.4 6.9 45 6.7 50.6 7.1 56.2 7 61.9 6.9 67.5 7 73.1 6.4 78.8 6.2 84.4 6.7 90 6.6 95.6 6.7 101.2 6.3 106.9 6.1 112.5 6.3 118.1 7.1 123.8 6.9 129.4 7.3 135 7 140.6 7.3 146.2 7.7 151.9 7.4 157.5 6.9 163.1 7.1 168.8 6.4 174.4 5.8 180 5.6 185.6 5.1 191.2 4.9 196.9 5.3 202.5 5.1 208.1 4.4 213.8 4.3 219.4 4.3 225 4.2 230.6 4.2 236.2 4 241.9 4 247.5 3.9 253.1 3.4 258.8 4.1 264.4 4 270 4.2 275.6 4.6 281.2 5.2 286.9 5.6 292.5 5.6 298.1 6.3 303.8 6.2 309.4 6.5 315 6.6 320.6 6.3 326.2 6.1 331.9 6 337.5 6 343.1 5.4 348.8 5.7 354.4 6 360' stroke-width='2.2'/%3E%3C/svg%3E") 50% 0 / 12px 360px repeat-y; animation: cell-live 1.4s linear infinite; }
-@keyframes cell-live { from { background-position: 0 -90%, 0 0; } to { background-position: 0 190%, 0 0; } }
-.cell-struck { animation: cell-struck 1.5s cubic-bezier(0.05, 0.8, 0.2, 1); }
-@keyframes cell-struck { 0%, 5% { background-color: var(--fg); transform: scaleX(2.6); } }
-/* A slider on a channel: lit up to where it stands (--at). */
-.charge-range { appearance: none; height: 32px; background: transparent; cursor: ew-resize; }
-.charge-range::-webkit-slider-runnable-track { height: 2px; background: linear-gradient(90deg, var(--fg) var(--at), var(--line) var(--at)); }
-.charge-range::-moz-range-track { height: 2px; background: linear-gradient(90deg, var(--fg) var(--at), var(--line) var(--at)); }
-.charge-range::-webkit-slider-thumb { appearance: none; width: 14px; height: 26px; margin-top: -12px; border-radius: 5px; background: var(--fg); }
-.charge-range::-moz-range-thumb { width: 14px; height: 26px; border: 0; border-radius: 3px; background: var(--fg); }
-
-/* The conductor's charge (ui/conductor.tsx): down to what is pointed at, at once, and then away. */
-.conductor-hot { stroke-dasharray: 1; animation: conductor-hot 170ms cubic-bezier(0.5, 0, 0.9, 0.6) both; }
-@keyframes conductor-hot { from { stroke-dashoffset: 1; } to { stroke-dashoffset: 0; } }
-.conductor-away { opacity: 0; animation: conductor-away 520ms cubic-bezier(0.1, 0.7, 0.2, 1); }
-@keyframes conductor-away { from { opacity: 0.85; } }
-.conductor-live { stroke-dasharray: 0.16 1; animation: conductor-live 1.3s cubic-bezier(0.55, 0, 0.9, 0.7) infinite; }
-@keyframes conductor-live { from { stroke-dashoffset: 0.16; } to { stroke-dashoffset: -1; } }
-.conductor-struck { opacity: 0; animation: conductor-struck 1.5s cubic-bezier(0.05, 0.8, 0.2, 1); }
-@keyframes conductor-struck { 0%, 5% { opacity: 1; stroke: var(--fg); stroke-width: 6; } 100% { stroke-width: 2; } }
-
-/* Where something is still loading: its shape, with light far off behind it. */
-.skeleton { background: var(--tint); animation: skeleton 3.2s linear infinite; }
-@keyframes skeleton { 0%, 58%, 100% { background-color: var(--tint); } 60% { background-color: var(--line); } 70% { background-color: var(--tint); } 74% { background-color: color-mix(in srgb, var(--line) 80%, var(--fg) 6%); } }
-
 @media (prefers-reduced-motion: reduce) {
-  .arc path, .skeleton { animation: none; }
+  .arc path { animation: none; }
   .arc path:first-child { opacity: 1; }
-  .conductor-hot, .conductor-away, .conductor-struck { animation: none; }
-  .conductor-live { animation: none; stroke-dasharray: none; }
-  .cell-live, .cell-struck { animation: none; }
 }
-
-/* The assistant beside the note on a wide screen (assistant-panel.tsx): the page makes room for it
-   once there is room for sidebar + note + panel without crushing the note; below xl it overlays. */
-@media (min-width: 1280px) {
-  .assistant-open [data-shell] { padding-right: clamp(340px, 32vw, 440px); transition: padding-right 200ms ease; }
-}
-
-/* The terminal under the cells (terminal-dock.tsx): the note scrolls above it, and it stops where the Assistant's panel starts. */
-.terminal-open { scroll-padding-bottom: var(--dock, 0px); }
-.terminal-tall { overflow: hidden; }
-.terminal-open [data-shell] { padding-bottom: var(--dock, 0px); }
-@media (min-width: 640px) {
-  .assistant-open .terminal-dock { right: clamp(340px, 32vw, 440px); }
-}
-
-/* The Assistant below full height on a phone: the page's end can scroll above the sheet. */
-@media (max-width: 639px) {
-  .assistant-part [data-shell] { padding-bottom: calc(var(--assistant, 55dvh) + 3dvh); }
-}
-
-/* The Assistant's question pop-out (assistant-parts.tsx AskPrompt). */
-@keyframes pop-in { from { opacity: 0; transform: translateY(10px) scale(0.98); } to { opacity: 1; transform: none; } }
-.pop-in { animation: pop-in 0.2s ease-out both; }
-@media (prefers-reduced-motion: reduce) { .pop-in { animation: none; } }

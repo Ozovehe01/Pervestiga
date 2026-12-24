@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { LegalPage, Section, Topic } from "@/components/app/legal-page";
 import { ButtonLink, IconDownload } from "@/components/ui";
-import { WINDOWS_URL } from "@/config/app";
+import { APP_SIZE, WINDOWS_URL } from "@/config/app";
 
 export const metadata = { title: "Windows app", description: "Download Pervestiga for Windows: a research notebook in folders on your computer." };
 
@@ -14,7 +14,7 @@ export default function WindowsPage() {
           <IconDownload className="size-[18px]" />
           Download for Windows
         </ButtonLink>
-        <p className="mt-3 text-[13px] leading-relaxed text-muted">Free, no account. Windows 10 or 11 (64-bit), about 87 MB.</p>
+        <p className="mt-3 text-[13px] leading-relaxed text-muted">Free, no account. Windows 10 or 11 (64-bit), about {APP_SIZE.windows}.</p>
       </section>
       <Section title="Install it">
         <Topic title="1. Open the file">

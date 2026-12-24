@@ -47,12 +47,10 @@ describe.each([
   });
 });
 
-describe("the assistant's parts use only tested tokens", () => {
-  it("text tokens are fg, muted or faint, ok and fail only for the marks; tint only behind fg", () => {
-    const panel = ["assistant-parts", "referee-card"].map((f) => readFileSync(new URL(`../src/components/notes/${f}.tsx`, import.meta.url), "utf8")).join("\n");
-    const used = new Set([...panel.matchAll(/\btext-(fg|muted|faint|bg|ok|fail)\b/g)].map((m) => m[1]));
-    expect([...used].sort()).toEqual(["fail", "faint", "fg", "muted", "ok"]);
-    for (const m of panel.matchAll(/text-(ok|fail)\b/g)) expect(panel.slice(m.index! - 80, m.index!)).toMatch(/Icon(Check|X)|<Mark /);
-    for (const m of panel.matchAll(/className="([^"]*\bbg-tint\b[^"]*)"/g)) if (!m[1]!.includes("hover:bg-tint")) expect(m[1]).toContain("text-fg");
+describe("the front page uses only tested tokens", () => {
+  it("its text is fg, muted or faint", () => {
+    const page = readFileSync(new URL("../src/app/page.tsx", import.meta.url), "utf8");
+    const used = new Set([...page.matchAll(/\btext-(?!\[)([a-z]+)\b/g)].map((m) => m[1]));
+    expect([...used].sort()).toEqual(["faint", "fg", "muted"]);
   });
 });

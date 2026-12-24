@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { LegalPage, Section, Topic } from "@/components/app/legal-page";
 import { ButtonLink, IconDownload } from "@/components/ui";
-import { ANDROID_APK_32_URL, ANDROID_APK_URL, ANDROID_RELEASES_URL } from "@/config/app";
+import { ANDROID_APK_32_URL, ANDROID_APK_URL, ANDROID_RELEASES_URL, APP_SIZE } from "@/config/app";
 
 export const metadata = { title: "Android app", description: "Download Pervestiga for Android: a research notebook on your phone, offline too." };
 
@@ -17,7 +17,7 @@ export default function AndroidPage() {
           Download for Android
         </ButtonLink>
         <p className="mt-3 text-[13px] leading-relaxed text-muted">
-          Free. Android 8 or later, about 185 MB, so Wi-Fi is best. Older 32-bit phone? <a href={ANDROID_APK_32_URL} download className={LINK}>Get the 32-bit version</a>. On a computer? <Link href="/windows" className={LINK}>Pervestiga for Windows</Link>.
+          Free. Android 8 or later, about {APP_SIZE.android}, so Wi-Fi is best. Older 32-bit phone? <a href={ANDROID_APK_32_URL} download className={LINK}>Get the 32-bit version</a>. On a computer? <Link href="/windows" className={LINK}>Pervestiga for Windows</Link>.
         </p>
       </section>
       <Section title="Install it">

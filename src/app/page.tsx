@@ -1,113 +1,113 @@
-import { readFileSync } from "node:fs";
-import { join } from "node:path";
 import Link from "next/link";
 import { SiteFooter } from "@/components/app/site-footer";
-import { Strike } from "@/components/ui/strike";
-import { Tour } from "@/components/app/tour";
-import { StaticCode } from "@/components/code/static-code";
 import { ButtonLink, IconDownload, Logo, TextLink } from "@/components/ui";
-import { ANDROID_APK_URL, WINDOWS_URL } from "@/config/app";
+import { ANDROID_APK_URL, APP_SIZE, WINDOWS_URL } from "@/config/app";
 
-/** What else is in the app, after the tour's one experiment. */
-const REST: readonly { name: string; text: string }[] = [
-  { name: "Runs", text: "End a cell with log(accuracy=acc) and every run joins a table and a chart. Tick two to see what changed." },
-  { name: "Research map", text: "Notes, sub-notes and attempts drawn as one map, by what led to what." },
-  { name: "Figures", text: "Every plot from every note, searchable. Save one as PNG, JPG, WebP, SVG or PDF." },
-  { name: "Data", text: "Search Hugging Face, Zenodo, OpenML, Harvard Dataverse and figshare at once. A cell opens what you keep by its name." },
-  { name: "Models", text: "Find a model on Hugging Face, train it, try it with a prompt, and push it back." },
-  { name: "Languages", text: "Python runs on your phone, offline. PyTorch, R, C, C++, Fortran, Julia and MATLAB run on a server." },
-  { name: "Terminal", text: "A Linux computer inside the phone. Install anything, use git, and work on your phone's own files." },
-  { name: "Sharing", text: "Share by username or link, with or without the code. Export as a Jupyter notebook, a web page or Markdown." },
+/** What it does, each in a sentence or two. `only` names the one app that has it, while the other doesn't. */
+const PARTS: readonly { name: string; text: string; only?: string }[] = [
+  { name: "Notes", text: "Write what you expect above a cell and what happened below it. The code, the output and the figures stay between them." },
+  { name: "Your own device", text: "Python runs on your phone or computer, offline too. On Windows, each note is a folder of plain files, and none of it is sent to us." },
+  { name: "Terminal", text: "Install packages, use git and run any other command without leaving the note." },
+  { name: "Servers and GPUs", only: "Android", text: "PyTorch, R, Julia, MATLAB, C, C++ and Fortran run on a server, with a GPU when the code needs one." },
+  { name: "Assistant", only: "Android", text: "Ask for an experiment. It proposes a plan, then writes the code and runs it. A second AI, the Referee, reviews the result." },
+  { name: "Sharing", only: "Android", text: "Send a note by username or link. Export as a Jupyter notebook, a web page or Markdown." },
 ];
 
-const TRAIN = readFileSync(join(process.cwd(), "scripts/tour/train.py"), "utf8").trimEnd().split("\n");
-/** The file from where the attempt is set: what each one changes, and what it prints. */
-const FIRST = TRAIN.findIndex((l) => l.startsWith("sizes, lr"));
+const LINK = "underline underline-offset-4 hover:text-fg";
 
-/** The app for each system: always its newest build. */
-function Downloads({ className }: { className: string }) {
+/** The app as it looks, in the page's own theme: the whole window, and on a phone its note alone, large enough to read. */
+function Screen({ theme, className }: { theme: "light" | "dark"; className: string }) {
   return (
-    <div data-insulator className={`flex flex-col gap-3 sm:flex-row ${className}`}>
-      <ButtonLink href={ANDROID_APK_URL} download className="w-full sm:w-auto">
-        <IconDownload className="size-[18px]" />
-        Download for Android
-      </ButtonLink>
-      <ButtonLink href={WINDOWS_URL} download variant="soft" className="w-full sm:w-auto">
-        <IconDownload className="size-[18px]" />
-        Download for Windows
-      </ButtonLink>
-    </div>
+    <picture className={className}>
+      <source media="(max-width: 639px)" srcSet={`/app/note-${theme}-phone.webp`} width={1194} height={1990} />
+      <img
+        src={`/app/note-${theme}.webp`}
+        width={2400}
+        height={1712}
+        loading="lazy"
+        alt="A note in Pervestiga: the question, what was expected, the code, its scores and figure, and what was found, with a terminal beside it."
+        className="h-auto w-full"
+      />
+    </picture>
   );
 }
 
-// The front page: the product, and the app to download. A promise, one experiment followed through the
-// app's own parts (components/app/tour.tsx), and what else there is. The notebook itself is the app.
+// The front page: what Pervestiga is, how it looks, what it does, and the downloads. The notebook itself is the app.
 export default function Home() {
   return (
-    <div className="overflow-x-clip">
-      {/* The first screen is one strike: it comes down past the words and leaves its mark around them. */}
-      <div className="relative isolate">
-        <Strike />
-        <div className="mx-auto w-full max-w-[1400px] px-5 lg:px-10">
-          <header className="flex h-16 items-center justify-between">
-            <span data-insulator>
-              <Logo />
-            </span>
-            <nav aria-label="Site" data-insulator className="flex items-center gap-5">
-              <TextLink href="#tour" className="max-sm:hidden">Tour</TextLink>
-              <TextLink href="/guide">Guide</TextLink>
-              <TextLink href="/android" strong>Get the app</TextLink>
-            </nav>
-          </header>
-          <section className="pb-20 pt-[clamp(3rem,8vh,7rem)] lg:pb-28">
-            <h1 data-insulator data-stands className="mighty text-[clamp(3rem,min(10.2vw,14.6vh),9.25rem)] leading-[0.9] tracking-[-0.05em]">
-              Run the
-              <br />
-              experiment.
-              <br />
-              Keep what
-              <br />
-              happened.
-            </h1>
-            <p data-insulator className="mt-10 max-w-[33rem] text-[17px] leading-relaxed text-muted lg:text-[19px]">
-              Write what you expect, run your code on your phone or on a GPU, and keep every run, figure and result in one note. Ask the Assistant to do the work, and the Referee reviews it.
-            </p>
-            <Downloads className="mt-9 sm:w-fit" />
-            <p data-insulator className="mt-5 text-[13px] text-faint sm:w-fit">
-              Free, no card. How to install it: <Link href="/android" className="underline underline-offset-4 hover:text-muted">Android</Link>, <Link href="/windows" className="underline underline-offset-4 hover:text-muted">Windows</Link>. Mac and Linux come later.
-            </p>
-          </section>
-        </div>
-      </div>
+    <div className="mx-auto w-full max-w-[1240px] px-5 lg:px-10">
+      <header className="flex h-16 items-center justify-between">
+        <Logo />
+        <nav aria-label="Site" className="flex items-center gap-5">
+          <TextLink href="/guide">Guide</TextLink>
+          <TextLink href="#download" strong>Get the app</TextLink>
+        </nav>
+      </header>
 
-      <div className="mx-auto w-full max-w-[1400px] px-5 lg:px-10">
-        <main>
-          <section id="tour" aria-labelledby="tour-title" className="scroll-mt-8 pt-16 lg:pt-24">
-            <h2 id="tour-title" className="sr-only">One experiment, from the question to the result</h2>
-            <Tour code={<StaticCode code={TRAIN.slice(FIRST).join("\n")} first={FIRST + 1} language="python" label="train.py, from where the attempt is set" />} />
-            <p className="mt-2 pl-9 text-[13px] leading-relaxed text-faint lg:pl-20">The code, the scores and the training are from a real run. The conversation was written for this page.</p>
-          </section>
+      <main>
+        <section className="grid gap-x-16 gap-y-7 pb-12 pt-10 lg:grid-cols-[minmax(0,7fr)_minmax(0,5fr)] lg:items-end lg:pb-14 lg:pt-20">
+          <h1 className="mighty text-[38px] leading-[1.02] lg:text-[60px]">A research notebook that runs your code.</h1>
+          <div>
+            <p className="max-w-[34rem] text-[17px] leading-relaxed text-muted">Write what you expect, run the experiment, and keep the code, the figures and the result in one note.</p>
+            <div className="mt-6 flex flex-col gap-3 sm:flex-row">
+              <ButtonLink href={ANDROID_APK_URL} download>
+                <IconDownload className="size-[18px]" />
+                Download for Android
+              </ButtonLink>
+              <ButtonLink href={WINDOWS_URL} download variant="soft">
+                <IconDownload className="size-[18px]" />
+                Download for Windows
+              </ButtonLink>
+            </div>
+          </div>
+        </section>
 
-          <section aria-labelledby="rest" className="mt-28 lg:mt-44">
-            <h2 id="rest" className="mighty max-w-[14ch] text-[38px] leading-[0.98] lg:text-[64px]">Everything around the experiment.</h2>
-            <dl className="mt-10 lg:mt-14">
-              {REST.map((r) => (
-                <div key={r.name} className="grid gap-x-16 gap-y-1.5 border-t border-line py-5 lg:grid-cols-[minmax(0,5fr)_minmax(0,6fr)] lg:py-6">
-                  <dt className="mighty text-[22px] leading-tight lg:text-[28px]">{r.name}</dt>
-                  <dd className="text-[15px] leading-relaxed text-muted lg:text-[16px]">{r.text}</dd>
-                </div>
-              ))}
-            </dl>
-          </section>
+        {/* On a phone the picture has the screen's full width. */}
+        <figure>
+          <div className="border-y border-line max-sm:-mx-5 sm:border">
+            <Screen theme="dark" className="hidden dark:block" />
+            <Screen theme="light" className="block dark:hidden" />
+          </div>
+          <figcaption className="mt-3 text-[13px] text-faint">A note in the Windows app. The code, the scores and the figure are from a real run.</figcaption>
+        </figure>
 
-          <section aria-labelledby="start" className="mt-28 border-t border-line pb-24 pt-16 lg:mt-40 lg:pb-32 lg:pt-24">
-            <h2 id="start" className="mighty max-w-[12ch] text-[clamp(2.75rem,8vw,7rem)] leading-[0.92] tracking-[-0.045em]">What will you find out?</h2>
-            <Downloads className="mt-10" />
-          </section>
-        </main>
+        <section aria-labelledby="what" className="pt-20 lg:pt-28">
+          <h2 id="what" className="mighty text-[26px] leading-tight lg:text-[32px]">What it does</h2>
+          <dl className="mt-8 grid gap-x-12 gap-y-9 sm:grid-cols-2 lg:mt-10 lg:grid-cols-3 lg:gap-y-12">
+            {PARTS.map((p) => (
+              <div key={p.name}>
+                <dt className="text-[17px] font-semibold leading-snug">
+                  {p.name}
+                  {p.only && <span className="ml-2 text-[13px] font-normal text-faint">{p.only}</span>}
+                </dt>
+                <dd className="mt-2 text-[15px] leading-relaxed text-muted">{p.text}</dd>
+              </div>
+            ))}
+          </dl>
+        </section>
 
-        <SiteFooter />
-      </div>
+        <section id="download" aria-labelledby="get" className="scroll-mt-6 pb-20 pt-20 lg:pb-28 lg:pt-28">
+          <h2 id="get" className="mighty text-[26px] leading-tight lg:text-[32px]">Download</h2>
+          <p className="mt-3 text-[15px] leading-relaxed text-muted">Free, no card. Mac and Linux come later.</p>
+          <div className="mt-8 grid gap-x-12 gap-y-8 border-t border-line pt-8 sm:grid-cols-2">
+            {[
+              { name: "Android", href: ANDROID_APK_URL, needs: `Android 8 or later, about ${APP_SIZE.android}.`, page: "/android" },
+              { name: "Windows", href: WINDOWS_URL, needs: `Windows 10 or 11 (64-bit), about ${APP_SIZE.windows}. No account.`, page: "/windows" },
+            ].map((a) => (
+              <div key={a.name}>
+                <h3 className="text-[17px] font-semibold leading-snug">{a.name}</h3>
+                <p className="mt-2 text-[15px] leading-relaxed text-muted">{a.needs}</p>
+                <p className="mt-3 flex gap-6 text-[15px]">
+                  <Link href={a.href} download aria-label={`Download for ${a.name}`} className={LINK}>Download</Link>
+                  <Link href={a.page} className={`${LINK} text-muted`}>How to install it</Link>
+                </p>
+              </div>
+            ))}
+          </div>
+        </section>
+      </main>
+
+      <SiteFooter />
     </div>
   );
 }

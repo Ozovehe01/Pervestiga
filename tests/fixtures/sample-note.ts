@@ -31,9 +31,6 @@ type SampleCell = (typeof run.cells)[number];
 /** The run's own messages, without the app's bracketed notes about the machine it ran on then. */
 const ownOutput = (stderr: string) => stderr.replace(/^\[Pervestiga\][^\n]*\n/gm, "");
 
-/** Whether each cell's run used a GPU (from the run's record), in the same order as SAMPLE_CELLS. */
-export const SAMPLE_USED_GPU: readonly boolean[] = run.cells.map((c: SampleCell) => /Ran on an? \w+ GPU/.test(c.last_run.stderr));
-
 /** The note's code cells, in order, shaped like saved cells. */
 export const SAMPLE_CELLS: Pick<Cell, "id" | "filename" | "language" | "content" | "last_run" | "note_before" | "note_after">[] = run.cells.map((c: SampleCell) => ({
   id: `sample-${c.id}`,

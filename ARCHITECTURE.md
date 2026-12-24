@@ -31,7 +31,7 @@ tests/            vitest (TypeScript), unittest (Python), PGlite (SQL).
 | `web/` | Web plumbing: env, safe redirects, CSP reports |
 | `server/` | Server-only: sessions, the signed-in account, run admission, sandbox and model access |
 
-`components/` mirrors it: `ui/` (primitives), `app/` (the tour, the reading pages, errors), `notes/`, `code/`, `outputs/` and `share/` (a shared note), `account/`.
+`components/` mirrors it: `ui/` (primitives), `app/` (the reading pages, errors), `notes/`, `code/`, `outputs/` and `share/` (a shared note), `account/`.
 
 ## Providers and how to move off one
 

@@ -1,6 +1,4 @@
-// The small parts of the storm, for everything the big one (storm.tsx) is too much for. Each says
-// something: an arc means it is working right now, a channel is lit as far as it has got, and a mark
-// says how something ended. Shapes only; the timing is in globals.css ("charge").
+// Work in progress: an arc. The shape only; its timing is in globals.css ("motion").
 import { cn } from "@/lib/ui/format";
 
 /** The same gap, crossed three different ways: no two sparks take the same path. */
@@ -12,24 +10,5 @@ export function Arc({ className }: { className?: string }) {
     <svg aria-hidden viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinejoin="bevel" className={cn("arc size-4 shrink-0", className)}>
       {ARCS.map((d) => <path key={d} d={d} />)}
     </svg>
-  );
-}
-
-/** How something ended: it reached the ground, it broke off on the way, or nobody has said yet. */
-export function Mark({ worked, className }: { worked: boolean | null; className?: string }) {
-  return (
-    <svg aria-hidden viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinejoin="bevel" className={cn("size-3.5 shrink-0", className)}>
-      {worked === null ? <path d="M8 3.6 12.4 8 8 12.4 3.6 8Z" /> : worked ? <path d="M9.6 1 5.2 7.6h5.4L7 14.4M2.6 14.6h10.8" /> : <path d="M9.6 1 6.4 5.8M4.4 8.2h3.2M9.8 10.2 8.2 12.8" />}
-    </svg>
-  );
-}
-
-/** How far something has got: a channel, lit as far as it has reached. The numbers beside it say it in words. */
-export function Channel({ part, tone = "fg", className, ...rest }: { part: number; tone?: "fg" | "fail" | "run" } & Omit<React.ComponentProps<"div">, "part">) {
-  return (
-    <div className={cn("relative h-3", className)} {...rest}>
-      <div className="channel-x absolute inset-0 text-line" />
-      <div className={cn("channel-x absolute inset-0", { fg: "text-fg", fail: "text-fail", run: "text-run" }[tone])} style={{ clipPath: `inset(0 ${100 - Math.min(100, Math.max(0, part * 100))}% 0 0)` }} />
-    </div>
   );
 }
