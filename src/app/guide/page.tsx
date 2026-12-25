@@ -23,6 +23,7 @@ export default function GuidePage() {
         </Topic>
         <Topic title="Run a cell">
           <p>Cells run Python on your device. The line down a cell’s side is its last run: green worked, red failed, blue is running, dashed means that the code changed since.</p>
+          <p>Once you have run a cell in a note, its results keep up: change a cell’s code, or a file that it uses, and the cell runs again by itself, even when another program made the change. This happens on your device only, never in the cloud. Auto run turns it off for a note.</p>
           <p>Jupyter’s commands work as they do there: <code>!git clone …</code>, <code>%pip install …</code>, <code>%timeit</code>, and a whole <code>%%bash</code> cell on Android. Any other command belongs in the terminal, and the cell offers to run it there.</p>
         </Topic>
       </Section>
