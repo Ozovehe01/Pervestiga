@@ -22,7 +22,7 @@ export default function SecurityPage() {
         </Topic>
         <Topic title="The Android app">
           <p>Python and a small Linux run inside the app, without root. They see the app’s own files and the folders you choose.</p>
-          <p>Your notes, with their conversations, are also in <code>Documents/Pervestiga</code>, so that they outlive the app. An app you allow to see all your files can read them there. <strong>Notes folder</strong> in Settings turns this off.</p>
+          <p>Your notes, with their conversations, are also in <code>Documents/Pervestiga</code>, so that they outlive the app. An app you allow to see all your files can read them there.</p>
           <p>If you allow it when Android asks, they see all your phone’s files. The Assistant and every program you run in the terminal can then change and delete them, and Undo doesn’t cover that. To take it back, turn off access to all files for Pervestiga in the phone’s Settings.</p>
         </Topic>
       </Section>
