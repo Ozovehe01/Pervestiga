@@ -18,7 +18,7 @@ export default function SecurityPage() {
       />
       <Section title="On your device">
         <Topic title="The Windows app">
-          <p>Your notes are ordinary files in your user folder, as safe as the rest of your computer. The app goes online for Python, the packages you install, news of a newer version, the Assistant, the cells you run in the cloud and the notes you sync. If you sign in, Windows encrypts the sign-in so that only your Windows account can read it. Cells and the terminal run as you, so they can do whatever a program you start can.</p>
+          <p>Your notes are ordinary files in your user folder, as safe as the rest of your computer. The app goes online for Python, the packages you install, its own updates, the Assistant, the cells you run in the cloud and the notes you sync. If you sign in, Windows encrypts the sign-in so that only your Windows account can read it. Cells and the terminal run as you, so they can do whatever a program you start can.</p>
         </Topic>
         <Topic title="The Android app">
           <p>Python and a small Linux run inside the app, without root. They see the app’s own files and the folders you choose.</p>

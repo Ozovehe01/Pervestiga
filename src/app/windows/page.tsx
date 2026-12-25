@@ -26,7 +26,7 @@ export default function WindowsPage() {
         <Steps>
           <p>Download Pervestiga, then open <code>Pervestiga-Setup.exe</code>.</p>
           <p>If Windows says that it protected your PC, choose <strong>More info</strong>, then <strong>Run anyway</strong>. It says so because the installer isn’t signed.</p>
-          <p>Open Pervestiga, start a note and run a cell.</p>
+          <p>Pervestiga opens when setup is done. Start a note and run a cell.</p>
         </Steps>
       </Section>
       <Section title="About the app">
@@ -46,8 +46,9 @@ export default function WindowsPage() {
           <p><strong>Share</strong> gives people you add, or anyone with the link, a synced note to read. <strong>Save to GitHub…</strong> and <strong>Export…</strong> are in the note’s menu, and need no Pervestiga account.</p>
         </Topic>
       </Section>
-      <Section title="Update">
-        <p>The app tells you when a newer version is out. Install it over the old one: your notes stay.</p>
+      <Section title="Update or uninstall">
+        <p>The app downloads a new version by itself and tells you when it is ready. Choose <strong>Restart</strong> to install it.</p>
+        <p>To uninstall it, open <strong>Settings → Apps</strong> in Windows. Your notes stay in the <code>Pervestiga</code> folder.</p>
       </Section>
     </LegalPage>
   );

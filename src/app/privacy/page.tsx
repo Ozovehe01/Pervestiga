@@ -17,7 +17,7 @@ export default function PrivacyPage() {
       <Section title="What we collect">
         <Topic title="The Windows app">
           <p>It works without an account, and then nothing about you or your notes reaches us. If you sign in and run a cell in the cloud, we get that cell’s code and what it printed and made. The app deletes our copy of the output once it is saved on your computer. If you use the Assistant, each request brings us what it reads of the note and its folder, to pass on to our AI provider; the conversation is kept on your computer, not by us. If you sync a note, we keep its text, cells and results in your account until you delete them; the files in its data folder aren’t sent. If you save a note to GitHub, it goes there straight from your computer, and your GitHub sign-in stays on your computer.</p>
-          <p>When it starts, it asks GitHub whether there is a newer version. Python and the packages you install come from their own sites. Like any site you visit, those see your internet address.</p>
+          <p>While it is open, it asks GitHub for a newer version and downloads it. You can turn the download off in Settings. Python and the packages you install come from their own sites. Like any site you visit, those see your internet address.</p>
         </Topic>
         <Topic title="The Android app">
           <p>It works without an account, and then nothing about you or your notes reaches us. If you sign in, the same holds as on Windows: we get the code of the cells you run in the cloud, what the Assistant reads for each request, and the notes you sync. For a note you don’t sync, the conversation is kept on your phone, and our copy of a cloud run’s output is cleared once the app has saved it.</p>
