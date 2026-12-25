@@ -275,7 +275,7 @@ describe("the server's side", () => {
   it("starts one when there is none, as often as it takes", async () => {
     const log: string[] = [];
     await askMachine(USER, ask({ op: "read", path: "x" }), deps({ find: none, start: async () => fake(log) })).catch((e: unknown) => expect(e).toBeInstanceOf(MachineSaid));
-    expect(log).toEqual(["put /opt/pv/pv_shell.sh", "put /opt/pv/pv_complete.sh", "put /opt/pv/pv_get.sh", "put /opt/pv/machine.py", "place", "read"]);
+    expect(log).toEqual(["put /opt/pv/pv_shell.sh", "put /opt/pv/pv_complete.sh", "put /opt/pv/pv_get.sh", "put /opt/pv/pv_gh.py", "put /opt/pv/machine.py", "place", "read"]);
   });
   it("a deploy's new program is given to the machine that runs, which goes on; its name doesn't change", async () => {
     const log: string[] = [];

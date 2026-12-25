@@ -71,6 +71,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 SHELL = os.path.join(HERE, "pv_shell.sh")
 COMPLETE = os.path.join(HERE, "pv_complete.sh")
 GET = os.path.join(HERE, "pv_get.sh")
+GH = os.path.join(HERE, "pv_gh.py")
 TOOLS = os.path.join(ROOT, "tools")
 # What is installed for a note stays in the user's storage: pip's and npm's packages, and the home folder's settings and sign-ins.
 ENVS = os.environ.get("PV_ENVS", "")
@@ -873,6 +874,11 @@ def tools():
     if not os.path.exists(GET):
         return
     subprocess.run(["bash", GET, "--setup", TOOLS], check=False)
+    # GitHub's own program, by the user's connection.
+    if os.path.exists(GH):
+        with open(GH) as f:
+            put(os.path.join(TOOLS, ".open", "gh"), f.read())
+        os.chmod(os.path.join(TOOLS, ".open", "gh"), 0o755)
     # They stand for a machine only at the start of a line (lib/server/machine.ts reads them there).
     for name in ("gpu", "on"):
         put(os.path.join(TOOLS, name), f"#!/bin/sh\necho 'Put {name} first on the line, before everything else in it.' >&2\nexit 2\n")

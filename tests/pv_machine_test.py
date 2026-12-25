@@ -450,7 +450,7 @@ else echo "Reached two conflicting decisions" >&2; exit 100; fi
     def test_a_program_goes_on_through_an_update_and_one_of_a_machine_gone_is_over(self):
         mine = os.path.join(self.d, "opt")
         os.makedirs(mine)
-        for name in ("pv_machine.py", "pv_shell.sh", "pv_complete.sh", "pv_get.sh"):
+        for name in ("pv_machine.py", "pv_shell.sh", "pv_complete.sh", "pv_get.sh", "pv_gh.py"):
             shutil.copy(os.path.join(os.path.dirname(PROGRAM), name), mine)
         s = subprocess.Popen([sys.executable, os.path.join(mine, "pv_machine.py"), "serve"], env=self.env, cwd=self.d)
         self.addCleanup(s.kill)
@@ -461,6 +461,7 @@ else echo "Reached two conflicting decisions" >&2; exit 100; fi
             f.write("# newer\n")
         subprocess.run([sys.executable, os.path.join(mine, "pv_machine.py"), "update"], env=self.env, check=True)
         self.assertTrue(open(got).read().endswith("# newer\n"))  # noqa: SIM115
+        self.assertTrue(os.access(os.path.join(self.env["PV_MACHINE"], "tools", ".open", "gh"), os.X_OK))
         self.ask("type", job=job, text="it\r")
         self.assertIn("got it", self.ask("poll", job=job, at=0, wait=5)["text"] + self.ask("poll", job=job, at=4, wait=5)["text"])
         # Read from before, and not here: it ended with its machine. One never read from is only a wrong number.

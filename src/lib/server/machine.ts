@@ -19,7 +19,7 @@ const VERSION = "/opt/pv/version";
 /** What the program is told: where the storage is. */
 const MACHINE_ENV = { PV_LAB: LAB_DIR, PV_WORK: `${LAB_DIR}/work`, PV_KEPT: `${LAB_DIR}/.kept`, PV_VOLUME: LAB_DIR, PV_ENVS: `${LAB_DIR}/env`, PV_GITCONFIG: "/etc/gitconfig" };
 /** The program last: what waits for it finds the rest there. */
-const PARTS = [["/opt/pv/pv_shell.sh", "pv_shell.sh"], ["/opt/pv/pv_complete.sh", "pv_complete.sh"], ["/opt/pv/pv_get.sh", "pv_get.sh"], [PROGRAM, "pv_machine.py"]] as const;
+const PARTS = [["/opt/pv/pv_shell.sh", "pv_shell.sh"], ["/opt/pv/pv_complete.sh", "pv_complete.sh"], ["/opt/pv/pv_get.sh", "pv_get.sh"], ["/opt/pv/pv_gh.py", "pv_gh.py"], [PROGRAM, "pv_machine.py"]] as const;
 let sources: string[] | undefined;
 const parts = () => (sources ??= PARTS.map(([, file]) => readFileSync(join(process.cwd(), "src/lib/server", file), "utf8")));
 

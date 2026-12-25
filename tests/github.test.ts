@@ -8,7 +8,7 @@ import type { AddressInfo } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
-import { commandShown, gitAsk, gitConfig, openCommand, repoName, repoSlug, saveCommand, saveScript } from "@/lib/ai/github";
+import { commandShown, GIT_TICKET_HEADER, gitAsk, gitConfig, gitHubAsk, onlyReads, openCommand, repoName, repoSlug, saveCommand, saveScript } from "@/lib/ai/github";
 import { machineCall } from "@/lib/ai/agent-machine";
 import type { AgentUndo } from "@/lib/ai/agent";
 import type { Machine } from "@/lib/ai/machine";
@@ -36,6 +36,38 @@ describe("the gate", () => {
     expect(gitAsk("GET", "ada/notes.git/info/refs", "git-receive-pack")?.writes).toBe(true);
     expect(gitAsk("POST", "ada/notes/git-receive-pack", null)).toEqual({ repo: "ada/notes", to: "https://github.com/ada/notes.git/git-receive-pack", writes: true });
     for (const [m, p, s] of [["GET", "ada/notes/settings", null], ["GET", "ada/notes/info/refs", null], ["GET", "ada/notes/git-receive-pack", null], ["POST", "../../git-receive-pack", null], ["DELETE", "ada/notes/git-upload-pack", null]] as const) expect(gitAsk(m, p, s)).toBeNull();
+  });
+});
+
+describe("gh through the gate", () => {
+  it("tells reading from changing (the same words as the Android app's GitHubAskTest)", () => {
+    for (const q of ["{ viewer { login } }", "query { viewer { login } }", 'query A($n: Int = 3, $o: O = {a: 1}) @x { a(b: "mutation {") }\nfragment F on Repository { id }', "# mutation { x }\nquery{a}", "fragment F on R{id} query Q{...F}", '{ a(b: """} mutation { \\""" } mutation { """) }']) expect(onlyReads(q), q).toBe(true);
+    for (const q of ["mutation { a }", "query A { a } mutation B { b }", "subscription { a }", "", "#", "{ a } }", "{ a", "\uFEFFmutation{a}", ",,mutation{a}", "query A{a}#\nmutation B{b}", "query A{a}#\rmutation B{b}", '{a(b:"\\\\")} mutation {c}', '{a(b:"""x""")} mutation {c}', "extend type A{b:C}"]) expect(onlyReads(q), q).toBe(false);
+    for (const p of ["github.com/a/b", "api.github.com.evil.org/x", "ada/notes.git/info/refs", "api.github.com@evil.org/", ""]) expect(gitHubAsk(p)).toBeNull();
+  });
+
+  it("adds the key outside, lets the user do anything, and the Assistant only read", async () => {
+    process.env.KEY_ENCRYPTION_SECRET ??= "a".repeat(64);
+    const asked: { to: string; init: RequestInit }[] = [];
+    vi.stubGlobal("fetch", async (to: string, init: RequestInit) => (asked.push({ to, init }), new Response('{"login":"ada"}', { headers: { "content-type": "application/json", link: "<https://api.github.com/x?page=2>; rel=next", "x-oauth-scopes": "repo" } })));
+    const route = await import("@/app/api/git/[...path]/route");
+    const ask = (method: "GET" | "POST" | "DELETE" | "PATCH", path: string, own?: true, body?: string) =>
+      route[method](new Request(`https://app/api/git/api.github.com/${path}`, { method, body, headers: { [GIT_TICKET_HEADER]: seal(JSON.stringify({ a: KEY, repos: ["ada/notes"], x: Date.now() + 60_000, own })), authorization: "token connected-in-pervestiga" } }));
+    try {
+      const r = await ask("GET", "user/repos?page=1");
+      expect([r.status, r.headers.get("link"), await r.text()]).toEqual([200, "<https://api.github.com/x?page=2>; rel=next", '{"login":"ada"}']);
+      expect(asked[0]!.to).toBe("https://api.github.com/user/repos?page=1");
+      expect(new Headers(asked[0]!.init.headers).get("authorization")).toBe(`token ${KEY}`);
+      expect(new Headers(asked[0]!.init.headers).has(GIT_TICKET_HEADER)).toBe(false);
+      expect((await ask("POST", "graphql", undefined, '{"query":"query{a}","variables":{"n":1}}')).status).toBe(200);
+      const before = asked.length;
+      for (const [m, p, b] of [["DELETE", "repos/ada/notes", undefined], ["PATCH", "repos/ada/notes", "{}"], ["POST", "repos/ada/notes/issues", "{}"], ["POST", "graphql", '{"query":"mutation{a}"}'], ["POST", "graphql", "[]"]] as const) expect((await ask(m, p, undefined, b)).status).toBe(403);
+      expect(asked.length).toBe(before);
+      expect((await ask("DELETE", "repos/ada/notes", true)).status).toBe(200);
+      expect((await route.GET(new Request("https://app/api/git/api.github.com/user"))).status).toBe(403);
+    } finally {
+      vi.unstubAllGlobals();
+    }
   });
 });
 

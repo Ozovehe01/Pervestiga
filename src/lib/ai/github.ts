@@ -29,6 +29,52 @@ export function gitAsk(method: string, path: string, service: string | null): { 
   return { repo, to: `https://github.com/${repo}.git/${what}${what === "info/refs" ? `?service=${service}` : ""}`, writes: (what === "info/refs" ? service : what) === "git-receive-pack" };
 }
 
+const API_HOSTS = new Set(["api.github.com", "uploads.github.com"]);
+
+/** Where gh's question goes (pv_gh.py puts the host first); null when it isn't one for GitHub. */
+export function gitHubAsk(path: string): string | null {
+  const p = path.replace(/^\/+/, "");
+  return API_HOSTS.has(p.split("/")[0]!) ? `https://${p}` : null;
+}
+
+/** Whether a question put to GitHub's GraphQL can only read. What can't be told apart isn't taken for one. */
+export function onlyReads(query: string): boolean {
+  let depth = 0, start = true, any = false; // start: a definition starts here
+  for (let i = 0; i < query.length; i++) {
+    const c = query[i]!;
+    if (c === "#") {
+      while (i + 1 < query.length && !/[\n\r]/.test(query[i]!)) i++;
+    } else if (query.startsWith('"""', i)) {
+      i += 3;
+      while (i < query.length && !query.startsWith('"""', i)) i += query.startsWith('\\"""', i) ? 4 : 1;
+      i += 2;
+    } else if (c === '"') {
+      i++;
+      while (i < query.length && query[i] !== '"') i += query[i] === "\\" ? 2 : 1;
+    } else if ("{([".includes(c)) {
+      if (depth === 0 && start) {
+        if (c !== "{") return false;
+        any = true;
+        start = false;
+      }
+      depth++;
+    } else if ("})]".includes(c)) {
+      if (--depth < 0) return false;
+      if (depth === 0 && c === "}") start = true;
+    } else if (depth === 0 && start && /[\p{L}_]/u.test(c)) {
+      const word = /^[\p{L}\p{N}_]+/u.exec(query.slice(i))![0];
+      if (word !== "query" && word !== "fragment") return false;
+      any = true;
+      start = false;
+      i += word.length - 1;
+    }
+  }
+  return any && depth === 0;
+}
+
+/** Said to the Assistant where gh would change something on GitHub. */
+export const ONLY_READS = "Nothing was changed: with gh the Assistant only reads GitHub. It saves work there with save_to_github, or git push to a repository the user said yes to. Anything else the user runs in the terminal.";
+
 /** Said by git to whoever pushed where the user hasn't said yes. */
 export const notAllowed = (repo: string) => `Nothing was sent: the user hasn't said yet that Pervestiga may save to ${repo}. Tap GitHub in the Assistant and save there once; then git push works. (The Assistant asks with save_to_github.)`;
 

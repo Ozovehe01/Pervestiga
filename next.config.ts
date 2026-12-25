@@ -43,7 +43,7 @@ const nextConfig: NextConfig = {
   // Files the routes read as they run: what is sent to a machine along with the code, and a link's picture's letters.
   outputFileTracingIncludes: {
     "/s/*/opengraph-image*": ["./src/app/fonts/archivo-*.ttf"],
-    "/api/machine": ["./src/lib/server/pv_machine.py", "./src/lib/server/pv_shell.sh", "./src/lib/server/pv_get.sh", "./src/lib/server/pv_complete.sh"],
+    "/api/machine": ["./src/lib/server/pv_machine.py", "./src/lib/server/pv_shell.sh", "./src/lib/server/pv_get.sh", "./src/lib/server/pv_gh.py", "./src/lib/server/pv_complete.sh"],
     "/api/lab/try": ["./public/workers/pv_capture.py", "./src/lib/server/pv_get.sh"],
     "/api/run": ["./public/workers/pv_capture.py", "./src/lib/server/pv_get.sh", "./public/workers/pypi-names.json"],
     "/api/runs": ["./public/workers/pv_capture.py", "./src/lib/server/pv_get.sh", "./public/workers/pypi-names.json", "./src/lib/server/pv_job.py", "./src/lib/server/pv_own.py"],
