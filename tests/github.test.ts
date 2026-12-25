@@ -234,7 +234,7 @@ describe("saving a folder", () => {
     const settings = join(root, "alone");
     writeFileSync(settings, gitConfig(null));
     const fill = (host: string) => run(`printf 'protocol=https\\nhost=${host}\\n\\n' | GIT_TERMINAL_PROMPT=0 git credential fill`, root, { GIT_CONFIG_SYSTEM: settings });
-    expect((await fill("github.com")).out).toContain("Connect it in Pervestiga");
+    expect((await fill("github.com")).out).toContain("not connected yet");
     expect((await fill("example.com")).out).not.toContain("Pervestiga");
   });
 
