@@ -14,6 +14,7 @@
 // functions, so it is tested with fakes and shared by the Assistant panel.
 import { fileName, isMachineCall, MACHINE_FILE_TOOLS, machineCall, machineRule, machineTools, withShell, type OnLive } from "./agent-machine";
 import { computerAccess, computerParts, computerRule, computerTools, onComputer, type ComputerAccess } from "./agent-computer";
+import { MEMORY_MAX_CHARS } from "./memory";
 import type { Machine } from "./machine";
 import { CAN_CUT, cutShort, NOT_MADE, wholeRequest, wroteNote, type Steer } from "./steer";
 import { canTry, formatParams, KIND_LABEL, labSize, nameOf, repoNameFor, validRepoName, type FoundModel, type LabEntry } from "@/lib/lab/models";
@@ -233,6 +234,8 @@ export const agentRequest = z
     typing: z.boolean().optional(),
     /** The app on the user's own computer: the note is a folder there, and the shell is that computer's. The app says so instead of `machine`. */
     computer: computerAccess.optional(),
+    /** The app keeps the note itself (it is on the phone alone, not in the account), and so its memory: the memory as it is now. The reply says what it becomes. */
+    keeps: z.object({ memory: z.string().max(MEMORY_MAX_CHARS * 2).optional() }).optional(),
     title: z.string().max(200),
     note: z.string().max(ASSISTANT_LIMITS.maxContextChars, TOO_LONG),
     steps: z.array(agentStep).max(AGENT_LIMITS.steps),
@@ -615,6 +618,8 @@ export interface AgentReply {
   gpuOk?: boolean;
   /** The standard the Referee researched, for an app that keeps the note's memory itself (agentRequest.computer). */
   standards?: string;
+  /** The note's memory as it is after this step, when it changed and the app keeps it (agentRequest.keeps). */
+  memory?: string;
   /** Calls that couldn't be made as written (not a tool, the wrong language): told back to it, not thrown. */
   problems?: string[];
   /** The id of each call in `calls` (Claude's tool_use ids), so its result goes back to it. */

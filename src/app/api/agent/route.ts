@@ -21,9 +21,9 @@ import { NO_CONTRACT, applyDecision, loadContract, readFacts, recordGate, savePr
 import type { AgentReply } from "@/lib/ai/agent";
 import { REFEREE_ASK_RULES, REFEREE_RULES, MAX_REFEREE_ROUNDS, MENTOR_RULES, RESEARCH_RULES, REVIEW_ROUNDS, refereeDigest, refereeFeedback, refereeLine, refereeQuestion, refereeRounds, isSerious, readReferee, readStandards, researchLine, researchQuestion, standardsIn, type RefereeVerdict, type Standards } from "@/lib/ai/referee";
 import { computerMemory } from "@/lib/ai/agent-computer";
-import { memorySection } from "@/lib/ai/memory";
+import { editMemory, memorySection } from "@/lib/ai/memory";
 import { agentStatus } from "@/lib/server/agent-status";
-import { readMemory, saveStandards, updateMemory } from "@/lib/server/memory";
+import { memoryWithStandards, readMemory, saveStandards, updateMemory } from "@/lib/server/memory";
 
 /** The calls the server answers itself, in the same step: the app never sees them. */
 // ask_coach: the same tool before its rename (2026-12-12), still sent by apps not yet reloaded.
@@ -60,11 +60,12 @@ export async function POST(request: Request) {
   if (out.calls.length && asksGo(out.message)) out = { ...out, message: withoutGo(out.message) };
   // The app on a computer keeps the note's memory itself: what was researched goes there with the answer.
   if (ctx.standards) out = { ...out, standards: ctx.standards };
+  if (ctx.memory) out = { ...out, memory: ctx.memory };
   return out === reply ? res : NextResponse.json(out);
 }
 
 /** What the server decided about the request (lib/ai/contract.ts), and the contract it works under. */
-type ContractCtx = { contract: Contract; reading: Reading | null; decision: Decision; said: string; /** What the Referee researched in this step, when the app keeps it (input.computer). */ standards?: string };
+type ContractCtx = { contract: Contract; reading: Reading | null; decision: Decision; said: string; /** What the Referee researched in this step, when the app keeps it (input.computer). */ standards?: string; /** The memory as this step left it, when the app keeps it (input.keeps). */ memory?: string };
 
 /**
  * The contract for this step. On a request's first step the user's message is read by a small model
@@ -134,8 +135,10 @@ async function step(request: Request, session: Session, input: AgentInput, ctx: 
   const t0 = Date.now();
   // This experiment's memory (lib/ai/memory.ts), read on every step so an edit shows at once. It holds
   // the Referee's standards card once researched: the agent aims at it, the Referee grades against it.
-  // On the user's computer it is a file in the note's folder, and the app sends it.
-  const memory = input.computer ? (input.computer.memory ?? null) : await readMemory(session, input.noteId);
+  // On the user's computer it is a file in the note's folder, and the app sends it; so does the phone for a note on it alone.
+  const memory = input.computer ? (input.computer.memory ?? null) : input.keeps ? (input.keeps.memory ?? null) : await readMemory(session, input.noteId);
+  /** Whether what is learned of this note has somewhere to stay. */
+  const lasting = !!(input.noteId || input.computer || input.keeps);
   // Whether this request may use a GPU, said up front: runs it made without knowing were refused
   // ("the user hasn't agreed to GPU use") and cost a step each. Fixed for the request, so the
   // system prompt stays the same from step to step (and cached).
@@ -188,7 +191,7 @@ async function step(request: Request, session: Session, input: AgentInput, ctx: 
       return;
     }
     standards = found.card;
-    const kept = input.computer ? !!(ctx.standards = found.card) : await saveStandards(session, input.noteId, found.card);
+    const kept = input.computer ? !!(ctx.standards = found.card) : input.keeps ? !!(ctx.memory = memoryWithStandards(ctx.memory ?? memory, found.card) ?? ctx.memory) : await saveStandards(session, input.noteId, found.card);
     const target = /^- Target here: (.*)$/m.exec(found.card)?.[1] ?? "";
     shown.push(researchLine({ lookups: found.lookups, kept, target, sources: found.sources }));
   };
@@ -265,7 +268,12 @@ async function step(request: Request, session: Session, input: AgentInput, ctx: 
         for (const b of uses) {
           const args = (b.input ?? {}) as Record<string, unknown>;
           if (b.name === "update_memory") {
-            const said = await updateMemory(session, input.noteId, String(args.add ?? ""), String(args.remove ?? ""));
+            let said: string;
+            if (input.keeps) {
+              const edit = editMemory(ctx.memory ?? memory, String(args.add ?? ""), String(args.remove ?? ""));
+              if (edit.text !== null) ctx.memory = edit.text;
+              said = edit.said;
+            } else said = await updateMemory(session, input.noteId, String(args.add ?? ""), String(args.remove ?? ""));
             results.push({ id: String(b.id), text: said });
             if (/^(Added|Removed)/.test(said)) shown.push(`**Memory updated.** ${String(args.add ?? "").trim() || `Removed: ${String(args.remove ?? "").trim()}`}`);
           } else if (b.name === "ask_referee" || b.name === "ask_coach") {
@@ -282,7 +290,7 @@ async function step(request: Request, session: Session, input: AgentInput, ctx: 
             shown.push(`**Asked the Referee:** ${q}\n\n> ${text.slice(0, 700).replace(/\n+/g, "\n> ")}${text.length > 700 ? "…" : ""}`);
           } else results.push({ id: String(b.id), text: "Not run: ask_referee and update_memory were answered on their own in this step. Make this call again in your next step." });
         }
-      } else if (ends && budgetIn(reply.message).said && (input.noteId || input.computer)) {
+      } else if (ends && budgetIn(reply.message).said && lasting) {
         // It asks for more compute (its answer ends with a Budget line): that's a proposal for the user.
         return propose([...shown, reply.message].filter(Boolean).join("\n\n"), undefined);
       } else if (ends && askIn(reply.message)) {
@@ -332,7 +340,7 @@ async function step(request: Request, session: Session, input: AgentInput, ctx: 
       } else if (ends && round >= MAX_REFEREE_ROUNDS && isSerious(all, input.request)) {
         return NextResponse.json({ ...reply, message: [...shown, reply.message, `**Referee · still short after ${MAX_REFEREE_ROUNDS} rounds.** The last review's problems are above.`].filter(Boolean).join("\n\n") });
       }
-      if (!results && !standards && !researched && (input.noteId || input.computer) && !late && elapsed() < 90_000 && isSerious(all, input.request) && !ends) {
+      if (!results && !standards && !researched && lasting && !late && elapsed() < 90_000 && isSerious(all, input.request) && !ends) {
         // Serious work has started: the Referee researches the standard now, so the agent aims at it
         // from the start (it reads it in its memory from the next step) and the grade can come fast.
         await research(all, shown);

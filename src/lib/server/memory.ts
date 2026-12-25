@@ -49,6 +49,12 @@ async function projectOf(session: Session, noteId: string): Promise<string | nul
   return ((r.data as { project_id: string | null } | null)?.project_id) ?? null;
 }
 
+/** The memory with the Referee's standards card in it (in place of an older one); null when it would be too long. */
+export function memoryWithStandards(memory: string | null, card: string): string | null {
+  const text = withStandards(memory, card, MEMORY_INTRO);
+  return text.length > MEMORY_MAX_CHARS ? null : text;
+}
+
 /** Puts the Referee's standards card in the experiment's memory (replacing an older one); whether it was saved. */
 export async function saveStandards(session: Session, noteId: string | undefined, card: string): Promise<boolean> {
   if (!session.db.from || !noteId) {
@@ -57,8 +63,8 @@ export async function saveStandards(session: Session, noteId: string | undefined
   }
   try {
     const row = await find(session, noteId);
-    const text = withStandards(row?.notes ?? null, card, MEMORY_INTRO);
-    if (text.length > MEMORY_MAX_CHARS) return false;
+    const text = memoryWithStandards(row?.notes ?? null, card);
+    if (text === null) return false;
     const r = row
       ? await session.db.from("notes").update({ notes: text, updated_at: new Date().toISOString() }).eq("id", row.id)
       : await session.db.from("notes").insert({ title: MEMORY_TITLE, notes: text, parent_id: noteId, project_id: await projectOf(session, noteId) });
