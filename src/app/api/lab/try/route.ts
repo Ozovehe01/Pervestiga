@@ -4,11 +4,12 @@
 // environment variable, never as code.
 import { NextResponse } from "next/server";
 import { z } from "zod";
+import { cloudFailure } from "@/lib/server/cloud-failure";
 import { readReply, tryCode, validLabPath } from "@/lib/lab/models";
 import { SYNC_MAX_TIMEOUT_SEC, type Directives } from "@/lib/run/server-languages";
 import { refundGpuRun, runEnv, takeGpuRun } from "@/lib/server/run-prep";
 import { runAndWait } from "@/lib/server/sandbox";
-import { apiError, readBody, requireSession } from "@/lib/server/session";
+import { readBody, requireSession } from "@/lib/server/session";
 
 export const runtime = "nodejs";
 export const maxDuration = 300;
@@ -38,6 +39,6 @@ export async function POST(request: Request) {
   } catch (e) {
     await refundGpuRun(session, d);
     console.error("lab try failed", e);
-    return apiError("server", 502, "run_server");
+    return cloudFailure(e);
   }
 }

@@ -4,13 +4,14 @@
 // plus how many runs one user may have going (MAX_ACTIVE_RUNS). A run on the user's own Hugging Face
 // account (own-account.ts) also needs their permission there and their yes to the most it can cost.
 import { NextResponse } from "next/server";
+import { CLOUD_FULL, cloudFailure, cloudFull } from "@/lib/server/cloud-failure";
 import { appOrigin, newRunToken, overdue, toRunState, type RunMeta } from "@/lib/server/background-runs";
 import { hfJobsAccess } from "@/lib/server/hf-grant";
 import { mostItCosts, OWN_NOT_ALLOWED, OWN_SETUP_SEC, ownQuestion } from "@/lib/server/own-account";
 import { isRunning, startInBackground, startOnOwnAccount, stopRun } from "@/lib/server/sandbox";
 import { prepareRun, refundGpuRun, runEnv, takeGpuRun } from "@/lib/server/run-prep";
 import { apiError, jsonError, offerError } from "@/lib/server/session";
-import { errorFacts, FriendlyError, upstreamFailure } from "@/lib/ui/user-message";
+import { FriendlyError } from "@/lib/ui/user-message";
 import { codeHash } from "@/lib/run/last-run";
 import { MAX_ACTIVE_RUNS } from "@/lib/run/server-languages";
 
@@ -96,9 +97,8 @@ export async function POST(request: Request) {
     console.error("background run start failed", e);
     // It never started: not one of the day's GPU runs.
     await refundGpuRun(run.session, counted);
-    await from("server_runs").update({ status: "failed", error: "The server run couldn’t start. Run it again.", finished_at: new Date().toISOString() }).eq("id", row.id);
-    const f = upstreamFailure(errorFacts(e));
-    return apiError(f.kind, f.status, "run_server", f.retryAfter);
+    await from("server_runs").update({ status: "failed", error: cloudFull(e) ? CLOUD_FULL : "The server run couldn’t start. Run it again.", finished_at: new Date().toISOString() }).eq("id", row.id);
+    return cloudFailure(e, false);
   }
   return NextResponse.json(toRunState(row));
 }

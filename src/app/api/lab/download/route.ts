@@ -5,10 +5,11 @@
 import { randomBytes } from "node:crypto";
 import { NextResponse } from "next/server";
 import { z } from "zod";
+import { cloudFailure } from "@/lib/server/cloud-failure";
 import { SERVE_FILE, validLabPath } from "@/lib/lab/models";
 import { takeLab } from "@/lib/server/lab-limits";
 import { labDownload } from "@/lib/server/sandbox";
-import { apiError, jsonError, readBody, requireSession } from "@/lib/server/session";
+import { jsonError, readBody, requireSession } from "@/lib/server/session";
 
 export const runtime = "nodejs";
 export const maxDuration = 120;
@@ -32,6 +33,6 @@ export async function POST(request: Request) {
     return url ? NextResponse.json({ url, minutes: 30 }) : jsonError(502, "The download couldn't be prepared. Try again.");
   } catch (e) {
     console.error("lab download failed", e);
-    return apiError("server", 502, "run_server");
+    return cloudFailure(e);
   }
 }

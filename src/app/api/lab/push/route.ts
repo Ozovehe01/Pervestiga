@@ -5,13 +5,14 @@
 // counted; limited per hour (lab_take) since each holds a machine for up to five minutes.
 import { NextResponse } from "next/server";
 import { z } from "zod";
+import { cloudFailure } from "@/lib/server/cloud-failure";
 import { modelCard, PUSH_CODE, readPush, validLabPath, validRepoName, type ModelKind } from "@/lib/lab/models";
 import { SYNC_MAX_TIMEOUT_SEC, type Directives } from "@/lib/run/server-languages";
 import { appOrigin } from "@/lib/server/background-runs";
 import { hfRunToken } from "@/lib/server/hf-grant";
 import { takeLab } from "@/lib/server/lab-limits";
 import { runAndWait } from "@/lib/server/sandbox";
-import { apiError, readBody, requireSession } from "@/lib/server/session";
+import { readBody, requireSession } from "@/lib/server/session";
 
 export const runtime = "nodejs";
 export const maxDuration = 300;
@@ -54,6 +55,6 @@ export async function POST(request: Request) {
     return notice(502, "Push failed. Try again.");
   } catch (e) {
     console.error("lab push failed", e);
-    return apiError("server", 502, "run_server");
+    return cloudFailure(e);
   }
 }

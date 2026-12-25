@@ -2,10 +2,9 @@
 // SYNC_MAX_TIMEOUT_SEC): older Android builds. The web app and the Android app run every server
 // language as a background run instead (/api/runs). Checks shared with it: lib/server/run-prep.ts.
 import { NextResponse } from "next/server";
+import { cloudFailure } from "@/lib/server/cloud-failure";
 import { runAndWait } from "@/lib/server/sandbox";
 import { prepareRun, refundGpuRun, runEnv, takeGpuRun } from "@/lib/server/run-prep";
-import { apiError } from "@/lib/server/session";
-import { errorFacts, upstreamFailure } from "@/lib/ui/user-message";
 
 export const runtime = "nodejs";
 export const maxDuration = 300;
@@ -23,7 +22,6 @@ export async function POST(request: Request) {
     console.error("server run failed", e);
     // The server couldn't run it: not one of the day's GPU runs.
     await refundGpuRun(run.session, run.directives);
-    const f = upstreamFailure(errorFacts(e));
-    return apiError(f.kind, f.status, "run_server", f.retryAfter);
+    return cloudFailure(e, false);
   }
 }
