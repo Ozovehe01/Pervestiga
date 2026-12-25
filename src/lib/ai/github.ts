@@ -35,7 +35,7 @@ export const notAllowed = (repo: string) => `Nothing was sent: the user hasn't s
 export interface GitUser { login: string; id?: number }
 
 /** Said by git where it needs the user's account and has none. */
-export const NOT_CONNECTED = "GitHub is not connected. To connect it, tap GitHub in the Assistant, then run this again. To sign in here instead, use a GitHub token as the password.";
+export const NOT_CONNECTED = "GitHub is not connected yet. Connect it in Pervestiga to use it in every note, or run gh auth login to use it in this one. Then run the command again.";
 
 /** git's settings on a machine: github.com by way of the gate at `base`, and the user's own name on commits. Without a connection git is left to itself, and says how to connect before it asks who is there. */
 export function gitConfig(to: { base: string; ticket?: string; user: GitUser } | null): string {

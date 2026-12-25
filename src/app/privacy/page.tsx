@@ -30,7 +30,7 @@ export default function PrivacyPage() {
             <li><strong>Your work:</strong> the notes you save to Pervestiga cloud, with their code (and the exact code of each run), run output and projects, the Runs table and your Data library files. Only you can read them.</li>
             <li><strong>Hugging Face key</strong>, if you connect it: encrypted, never shown again, used only for your requests.</li>
             <li><strong>Permission to run on your Hugging Face account</strong>, if you allow it: kept apart from that key, encrypted the same way, used only to start, follow and stop your runs.</li>
-            <li><strong>GitHub key</strong>, if you connect it on Android: encrypted, with your GitHub username and the repositories you said yes to. Used only to open and save repositories when you or the Assistant ask.</li>
+            <li><strong>GitHub key</strong>, if you connect it on Android while signed in to Pervestiga, so the cloud can use it too: encrypted, with your GitHub username and the repositories you said yes to. Used only to open and save repositories when you or the Assistant ask.</li>
             <li><strong>The Assistant’s files:</strong> what it makes on a note’s cloud machine, kept with your lab files so that it is there next time.</li>
             <li><strong>Usage counts:</strong> how many AI requests and server runs, and their credit cost. Never what was in them. See them in Settings → Usage.</li>
             <li><strong>Search index</strong> of those notes, so the Assistant can find related ones. Only you can search it.</li>

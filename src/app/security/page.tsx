@@ -81,12 +81,12 @@ export default function SecurityPage() {
         </Topic>
         <Topic title="GitHub key">
           <ul>
-            <li><strong>Out of reach of what you run.</strong> When a program needs GitHub, Pervestiga adds the key outside the machine the program runs on, so neither your code nor the Assistant’s can read it. On the phone the app does this, and holds the key in memory only.</li>
+            <li><strong>Out of reach of what you run.</strong> When a program needs GitHub, Pervestiga adds the key outside the machine the program runs on, so neither your code nor the Assistant’s can read it. On the phone the app does this.</li>
             <li><strong>The Assistant saves only where you said yes.</strong> Its work is refused for any other repository. Commands you type yourself can save wherever your GitHub account can.</li>
             <li><strong>Sign-ins you make in the terminal,</strong> such as <code>gh auth login</code>, are different. They are kept in that note’s own files, and any command in the note can use them, the Assistant’s too. <code>gh auth logout</code> removes one.</li>
-            <li><strong>Encrypted</strong> on our server (AES-256-GCM) and never shown again.</li>
+            <li><strong>Kept encrypted on your phone,</strong> with a key held by Android. If you are signed in to Pervestiga, our server has it too, encrypted (AES-256-GCM), for the cloud’s terminal.</li>
             <li><strong>Yours to revoke:</strong> disconnect in Settings, or on GitHub under Applications.</li>
-            <li><strong>On Windows it never reaches us.</strong> The app keeps it on your computer, encrypted for your Windows account, and saves straight to GitHub. The Assistant isn’t given it. Its commands there use the sign-ins of your own git, and it is told to push only when you ask.</li>
+            <li><strong>On Windows it never reaches us.</strong> The app keeps it on your computer, encrypted for your Windows account, and saves straight to GitHub. Your own git, if installed, keeps it too, for the terminal. The Assistant isn’t given it. Its commands there use the sign-ins of your own git, and it is told to push only when you ask.</li>
           </ul>
         </Topic>
       </Section>
