@@ -42,6 +42,9 @@ export default function GuidePage() {
         <Topic title="The terminal beside the note">
           <p>It is PowerShell, open in the note’s folder with the note’s own Python. What you <code>pip install</code> there, its cells can import.</p>
         </Topic>
+        <Topic title="Arrange the window">
+          <p>Drag the line between two panels to resize them, or push it to the edge to close one. The notes list, the note, the terminal and the Assistant each have a button that closes them and one that opens them again. What runs in a closed panel goes on.</p>
+        </Topic>
         <Topic title="The Assistant beside the note">
           <p>Choose <strong>Assistant</strong> at the top of the note. It runs its commands in the note’s folder, in PowerShell.</p>
           <ul>
