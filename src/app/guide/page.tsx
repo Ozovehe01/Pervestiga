@@ -93,14 +93,14 @@ export default function GuidePage() {
           <p><strong>Sync this note</strong>, under a note’s title, keeps its text, cells and results in your account too, and the same on your other devices. <strong>Settings</strong> can sync them all. The files in a note’s data folder stay on your phone.</p>
         </Topic>
         <Topic title="Where code runs">
-          <p>Python runs on your phone, offline, with NumPy, pandas, SciPy, scikit-learn and matplotlib. PyTorch, TensorFlow, R, Julia, MATLAB, C, C++ and Fortran run on a server, with a GPU when the code needs one. You don’t have to choose.</p>
+          <p>Python runs on your phone, offline, with NumPy, pandas, SciPy, scikit-learn and matplotlib. PyTorch, TensorFlow, R, Julia, MATLAB, C, C++ and Fortran run in the cloud, with a GPU when the code needs one. Before a cell goes there, you see the machine, the time limit and what the run counts as, and choose.</p>
           <ul>
             <li><strong>Length:</strong> up to an hour. Ask for more with <code># timeout: 6h</code>, up to nearly a day.</li>
             <li><strong>GPU:</strong> {GPU_RUNS.perDay} runs a day; each hour counts as one. Pick a bigger one with <code># gpu: H100</code>, <code>A100-80GB</code> or <code>L40S</code>.</li>
             <li><strong>Files:</strong> what a run saves in <code>/lab</code> stays for your next runs.</li>
-            <li><strong>To choose:</strong> <strong>Where it runs</strong>, in a cell’s menu, picks the machine and the time limit.</li>
+            <li><strong>To choose for good:</strong> <strong>Where it runs</strong>, in a cell’s menu, keeps the machine and the time limit in the cell. <strong>Don’t ask again</strong> turns the question off; <strong>Run in cloud…</strong> in the same menu always asks.</li>
           </ul>
-          <p>A server run whose loss turns into NaN or infinity and stays that way is stopped. If the loss climbs, the GPU sits idle or the output goes quiet, the cell tells you.</p>
+          <p>A cloud run whose loss turns into NaN or infinity and stays that way is stopped. If the loss climbs, the GPU sits idle or the output goes quiet, the cell tells you.</p>
         </Topic>
         <Topic title="The terminal under the cells">
           <p>Run any command and install what you need. <strong>Phone</strong> is a Linux inside the app, in your phone’s own files. <strong>Cloud</strong> is a bigger machine with a folder for the note. Switch at the top.</p>

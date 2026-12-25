@@ -41,7 +41,7 @@ export default function AndroidPage() {
           <p>If you had an account before this version, or used Pervestiga in a browser, sign in: those notes are in it and stay synced until you turn sync off.</p>
         </Topic>
         <Topic title="What runs where">
-          <p>Python runs on the phone. PyTorch, R, Julia, C++ and other heavy work run on a server, with a GPU when the code needs one.</p>
+          <p>Python runs on the phone. PyTorch, R, Julia, C++ and other heavy work run in the cloud, with a GPU when the code needs one. You’re asked before a cell goes there.</p>
         </Topic>
         <Topic title="Your phone’s files">
           <p>Under a note’s cells, <strong>Terminal</strong> opens a Linux terminal in your phone’s files, once you allow it. In the <strong>Assistant</strong>, <strong>Phone files</strong> gives it one folder to work in, and <strong>Undo</strong> puts back what it changed.</p>
