@@ -68,7 +68,7 @@ export default function GuidePage() {
           <p>Choose <strong>Share</strong> at the top of it. Add people by username, or choose <strong>Anyone with the link</strong> and copy the link. Readers open it from Pervestiga cloud, so the note is saved there first. They can’t change it, and <strong>Stop sharing</strong> ends it at once.</p>
         </Topic>
         <Topic title="Save a note to GitHub">
-          <p>Choose <strong>Save to GitHub…</strong> in the note’s menu, connect GitHub on its own page and name a repository; a new one is made if it isn’t there. The note’s folder goes straight from your computer to GitHub, so you need no Pervestiga account.</p>
+          <p>Choose <strong>Save to GitHub…</strong> in the note’s menu, connect your GitHub account and name a repository; a new one is made if it isn’t there. The note’s folder goes straight from your computer to GitHub, so you need no Pervestiga account.</p>
           <p>Packages, password and key files such as <code>.env</code>, and files over 100 MB are left out. If the same lines changed on GitHub and here, nothing is sent and you’re told.</p>
         </Topic>
         <Topic title="Export a note">
@@ -141,7 +141,7 @@ export default function GuidePage() {
           </ul>
         </Topic>
         <Topic title="GitHub">
-          <p>Tap <strong>Connect GitHub</strong> in Settings and enter the code it shows on GitHub’s page. It then works in every note and terminal. In the Assistant’s ⋮ menu, <strong>GitHub</strong> opens a repository to work on, or saves a note’s files or a phone folder to one. Without connecting it, <code>gh auth login</code> in a terminal signs in for that note alone.</p>
+          <p>Tap <strong>GitHub</strong> in the Assistant’s ⋮ menu, sign in, and choose the repositories Pervestiga may open. Then open one to work on, or save a note’s files or a phone folder to it.</p>
           <p>Password and key files such as <code>.env</code> are left out. If the same lines changed on GitHub and here, nothing is sent and you’re told.</p>
         </Topic>
         <Topic title="Share or export a note">
