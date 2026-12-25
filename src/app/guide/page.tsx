@@ -37,8 +37,10 @@ export default function GuidePage() {
             <li><code>data</code>: its data. Drop files on the note to add them</li>
             <li><code>results</code>: what each cell’s last run printed and made</li>
             <li><code>.venv</code>: its own Python and packages</li>
+            <li>a folder for each of its sub-notes, with the same things in it</li>
           </ul>
           <p>Any program can work there, such as your editor, git or an AI coding tool. What it changes shows in the note.</p>
+          <p>To make a sub-note, choose <strong>New sub-note</strong> in the note’s menu or at its end, or put one note’s folder inside another’s. If you delete a note, its sub-notes stay.</p>
         </Topic>
         <Topic title="The terminal beside the note">
           <p>It is PowerShell, open in the note’s folder with the note’s own Python. What you <code>pip install</code> there, its cells can import.</p>
@@ -51,7 +53,7 @@ export default function GuidePage() {
           <ul>
             <li><strong>Before it runs a command or a cell</strong> on your computer, you see it and choose. <strong>Always run in this note</strong> stops the question there. A file outside the note’s folder it asks for every time.</li>
             <li><strong>A program that needs you</strong>, such as a sign-in, opens in a tab of the terminal, where you can type too.</li>
-            <li><strong>Undo</strong> puts back the note and the files in its folder. What a command did elsewhere on your computer stays.</li>
+            <li><strong>Undo</strong> puts back the note and the files in its folder. What a command did elsewhere on your computer, or in a sub-note’s folder, stays.</li>
             <li><strong>To tell it something for good</strong>, choose <strong>Edit what it remembers</strong> in its menu. It is <code>AGENTS.md</code> in the note’s folder.</li>
             <li><strong>If you close the app</strong> while it works, it goes on when you open the note again within 6 hours.</li>
           </ul>
@@ -90,12 +92,14 @@ export default function GuidePage() {
 
       <Section title="On Android">
         <Topic title="Your notes as files">
-          <p>Your notes are on the phone and open offline. Each has a folder in <code>Documents/Pervestiga</code>, with its code, data and results, and it stays there if you uninstall the app.</p>
+          <p>Your notes are on the phone and open offline. Each has a folder in <code>Documents/Pervestiga</code>, with its code, data and results, and it stays there if you uninstall the app. The app keeps these folders up to date from its own copy, so change files in the app or its terminal, not there.</p>
+          <p>A sub-note’s folder is inside its note’s. <strong>New sub-note</strong> is at the end of a note. If you delete a note, its sub-notes stay.</p>
           <p><strong>Save to cloud</strong>, under a note’s title, keeps its text, cells and results in Pervestiga cloud too, and the same on your other devices. <strong>Settings</strong> can save them all. The files in a note’s data folder stay on your phone.</p>
         </Topic>
         <Topic title="Where code runs">
           <p>Python runs on your phone, offline, with NumPy, pandas, SciPy, scikit-learn and matplotlib. PyTorch, TensorFlow, R, Julia, MATLAB, C, C++ and Fortran run in the cloud, with a GPU when the code needs one. Before a cell goes there, you see the machine, the time limit and what the run counts as, and choose.</p>
           <ul>
+            <li><strong>Leaving:</strong> a cell keeps running when you leave the note or the app, with a notification that can stop it.</li>
             <li><strong>Length:</strong> up to an hour. Ask for more with <code># timeout: 6h</code>, up to nearly a day.</li>
             <li><strong>GPU:</strong> {GPU_RUNS.perDay} runs a day; each hour counts as one. Pick a bigger one with <code># gpu: H100</code>, <code>A100-80GB</code> or <code>L40S</code>.</li>
             <li><strong>Files:</strong> what a run saves in <code>/lab</code> stays for your next runs.</li>
@@ -141,7 +145,7 @@ export default function GuidePage() {
           <p>Password and key files such as <code>.env</code> are left out. If the same lines changed on GitHub and here, nothing is sent and you’re told.</p>
         </Topic>
         <Topic title="Share or export a note">
-          <p><strong>Share</strong> adds people by username, or makes a link anyone can open in a browser. Stop sharing ends it at once. <strong>Export</strong>, at the end of a note, gives a Jupyter notebook, a web page or Markdown.</p>
+          <p><strong>Share</strong> adds people by username, or makes a link anyone can open in a browser. Stop sharing ends it at once. <strong>Export</strong>, at the end of a note, gives a Jupyter notebook, a web page or Markdown. What you download goes to your phone’s <code>Download</code> folder.</p>
         </Topic>
         <Topic title="Use your own Hugging Face account">
           <p>Python cells can also run on Hugging Face’s machines, billed to you by Hugging Face. Add credit there, then tap <strong>Allow</strong> beside <strong>Runs on your own account</strong>, in Data under Sources, and pick it in <strong>Where it runs</strong>. You see the most a run can cost before it starts.</p>

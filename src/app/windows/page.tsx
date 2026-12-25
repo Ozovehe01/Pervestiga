@@ -31,7 +31,7 @@ export default function WindowsPage() {
       </Section>
       <Section title="About the app">
         <Topic title="Where your notes are">
-          <p>In the <code>Pervestiga</code> folder in your user folder, each in a folder of its own: its text, code, data, results and Python packages. Notes you don’t save to the cloud are only there, so back them up as you do your other files.</p>
+          <p>In the <code>Pervestiga</code> folder in your user folder, each in a folder of its own: its text, code, data, results and Python packages. A sub-note’s folder is inside its note’s. Notes you don’t save to the cloud are only there, so back them up as you do your other files.</p>
         </Topic>
         <Topic title="The Assistant">
           <p>Choose <strong>Assistant</strong> at the top of a note and sign in. It works in the note’s folder: it writes cells and text, runs commands, and reads and changes files. It asks before it runs anything on your computer, until you say it needn’t. <strong>Undo</strong> puts back what it changed in the folder.</p>

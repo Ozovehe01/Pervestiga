@@ -22,7 +22,7 @@ describe("on the user's computer", () => {
 
   it.each(Object.keys(LIBRARIES))("the rules for %s never speak of a tool it doesn't have, or of a place the note isn't", (language) => {
     const rules = [rulesFor({ language, computer: on, cellNotes: true }), computerMemory(null), JSON.stringify(toolsFor({ computer: on, cellNotes: true }))].join("\n");
-    for (const gone of ["try_code", "list_data", "update_memory", "list_models", "push_model", "try_model", "save_to_github", "Data library", "this phone", "sub-note", "/lab/work"]) expect(rules).not.toContain(gone);
+    for (const gone of ["try_code", "list_data", "update_memory", "list_models", "push_model", "try_model", "save_to_github", "Data library", "this phone", "memory\" sub-note", "/lab/work"]) expect(rules).not.toContain(gone);
     expect(rules).toContain("PowerShell");
     expect(rules).toContain("AGENTS.md");
   });

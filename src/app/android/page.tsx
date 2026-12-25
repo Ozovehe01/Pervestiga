@@ -34,7 +34,7 @@ export default function AndroidPage() {
       </Section>
       <Section title="About the app">
         <Topic title="Where your notes are">
-          <p>On your phone, with a folder for each in <code>Documents/Pervestiga</code> that any other app can open. Notes you don’t save to the cloud are only there, so save or export the ones you want to keep if you lose the phone.</p>
+          <p>On your phone, with a folder for each in <code>Documents/Pervestiga</code> that other apps can read. A sub-note’s folder is inside its note’s. Notes you don’t save to the cloud are only there, so save or export the ones you want to keep if you lose the phone.</p>
         </Topic>
         <Topic title="Pervestiga cloud">
           <p>Sign up, then tap <strong>Save to cloud</strong> under a note’s title, or save all of them from <strong>Settings</strong>. Your projects and notes are kept there, with their text, cells and results, and are the same on your other devices. Only you can open them. It is free for now. The files in its data folder stay on your phone.</p>

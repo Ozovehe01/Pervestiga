@@ -10,7 +10,7 @@ const PARTS = [
   { name: "The whole experiment", text: "Write what you expect before a run and what happened after it. The code and its figures stay beside it. Failed ideas are kept too." },
   { name: "Your own device", text: "Python runs on your phone or computer, and your notes open without a connection." },
   { name: "A real terminal", text: "Install and run any other program right beside your cells." },
-  { name: "Plain files", text: "On Windows each note is a folder that your editor, git or an AI coding tool can open. Android also saves every note as Markdown. Export as a Jupyter notebook, a web page or Markdown." },
+  { name: "Plain files", text: "Each note is a folder with its text, code, data and results. On Windows your editor, git or an AI coding tool can work in it. Export as a Jupyter notebook, a web page or Markdown." },
   { name: "An assistant that shows its plan", text: "Describe an experiment. It proposes how to do it, runs the code once you agree, and a second AI checks the result." },
   { name: "A GPU when you need one", text: "Work that is too heavy for your device runs in the cloud: training on a GPU, or code in R, Julia, MATLAB, C, C++ or Fortran." },
   { name: "Yours to share", text: "Save to your own GitHub, or share a read-only link that anyone can open in a browser." },
