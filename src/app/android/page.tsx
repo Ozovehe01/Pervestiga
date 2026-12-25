@@ -47,7 +47,7 @@ export default function AndroidPage() {
           <p>Under a note’s cells, <strong>Terminal</strong> opens a Linux terminal in your phone’s files, once you allow it. In the <strong>Assistant</strong>, <strong>Phone files</strong> gives it one folder to work in, and <strong>Undo</strong> puts back what it changed.</p>
         </Topic>
         <Topic title="Back up to GitHub">
-          <p>Tap <strong>GitHub</strong> in the Assistant’s menu, sign in and choose a repository. It is yours, not ours.</p>
+          <p>Tap <strong>Connect GitHub</strong> in Settings and enter the code it shows on GitHub’s page. Every note, terminal and the Assistant can then open and save your repositories.</p>
         </Topic>
       </Section>
       <Section title="Update or uninstall">
