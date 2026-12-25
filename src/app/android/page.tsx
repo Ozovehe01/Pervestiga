@@ -22,7 +22,7 @@ export default function AndroidPage() {
         <ul>
           <li>Android 8 or later</li>
           <li>{APP_SIZE.android} to download, so Wi-Fi is best</li>
-          <li>A 64-bit phone, as almost all are. For an older one, <a href={ANDROID_APK_32_URL} download>download the 32-bit version</a></li>
+          <li>A 64-bit phone, as almost all are. For an older one, <a href={ANDROID_APK_32_URL} download>download the 32-bit version</a>, where the terminal runs only in the cloud</li>
         </ul>
       </Section>
       <Section title="Install on Android">
