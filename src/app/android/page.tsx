@@ -34,7 +34,7 @@ export default function AndroidPage() {
       </Section>
       <Section title="About the app">
         <Topic title="Where your notes are">
-          <p>On your phone. Each is also saved as Markdown in <code>Documents/Pervestiga</code>, for any other app to open. Notes you don’t sync are only there, so export or sync the ones you want to keep if you lose the phone.</p>
+          <p>On your phone, with a folder for each in <code>Documents/Pervestiga</code> that any other app can open. Notes you don’t sync are only there, so export or sync the ones you want to keep if you lose the phone.</p>
         </Topic>
         <Topic title="Syncing notes">
           <p>Tap <strong>Sync this note</strong> under a note’s title, or sync all of them from <strong>Settings</strong>. A synced note’s text, cells and results are kept in your account and stay the same on your other devices. The files in its data folder stay on your phone.</p>
@@ -50,8 +50,9 @@ export default function AndroidPage() {
           <p>Tap <strong>GitHub</strong> in the Assistant’s menu, sign in and choose a repository. It is yours, not ours.</p>
         </Topic>
       </Section>
-      <Section title="Update">
-        <p>Download it again from this page and install it over the old one, without uninstalling first. <a href={ANDROID_RELEASES_URL} target="_blank" rel="noreferrer noopener" className="link">Release notes</a>.</p>
+      <Section title="Update or uninstall">
+        <p>Download it again from this page and install it over the old one. <a href={ANDROID_RELEASES_URL} target="_blank" rel="noreferrer noopener" className="link">Release notes</a>.</p>
+        <p>If you uninstall it, your notes stay in <code>Documents/Pervestiga</code>. Install it again and it finds them by itself. Android asks you once to let it open them.</p>
       </Section>
     </LegalPage>
   );

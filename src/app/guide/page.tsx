@@ -89,7 +89,7 @@ export default function GuidePage() {
 
       <Section title="On Android">
         <Topic title="Your notes as files">
-          <p>Your notes are on the phone and open offline. Each is also saved as Markdown in <code>Documents/Pervestiga</code>, for any other app to open.</p>
+          <p>Your notes are on the phone and open offline. Each has a folder in <code>Documents/Pervestiga</code>, with its code, data and results, and it stays there if you uninstall the app.</p>
           <p><strong>Sync this note</strong>, under a note’s title, keeps its text, cells and results in your account too, and the same on your other devices. <strong>Settings</strong> can sync them all. The files in a note’s data folder stay on your phone.</p>
         </Topic>
         <Topic title="Where code runs">
