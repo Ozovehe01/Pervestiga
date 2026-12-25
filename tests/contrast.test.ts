@@ -48,10 +48,10 @@ describe.each([
 });
 
 describe("the front page uses only tested tokens", () => {
-  it("its text is fg, muted or faint", () => {
+  it("its text is fg or muted", () => {
     const page = readFileSync(new URL("../src/app/page.tsx", import.meta.url), "utf8");
     const used = new Set([...page.matchAll(/\btext-(?!\[)([a-z]+)\b/g)].map((m) => m[1]));
     for (const side of ["left", "right"]) used.delete(side); // sides, not colours
-    expect([...used].sort()).toEqual(["faint", "fg", "muted"]);
+    expect([...used].sort()).toEqual(["fg", "muted"]);
   });
 });

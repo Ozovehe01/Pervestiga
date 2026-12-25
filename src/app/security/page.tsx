@@ -7,11 +7,11 @@ export const metadata = { title: "Security", description: "How Pervestiga protec
 // does (lib/server/secret-box.ts, the private schema's own-row functions, tests/boundaries.test.ts).
 export default function SecurityPage() {
   return (
-    <LegalPage path="/security" title="Security" updated="24 December 2026" lead="Your notes are on your own device. On Windows they stay there unless you sync them. On Android a private copy is kept in your account.">
+    <LegalPage path="/security" title="Security" updated="25 December 2026" lead="Your notes are on your own device, and stay there unless you sync them.">
       <Glance
         items={[
-          { value: "On Windows", label: "only the code you run in the cloud and the notes you sync are sent to us" },
-          { value: "On Android", label: "the copy in your account is private until you share it" },
+          { value: "Your device", label: "is where your notes stay, unless you sync them" },
+          { value: "Synced notes", label: "are private to your account until you share them" },
           { value: "Keys", label: "encrypted before they are stored (AES-256)" },
           { value: "Server runs", label: "isolated, and the machine deleted afterwards" },
         ]}
@@ -27,7 +27,7 @@ export default function SecurityPage() {
       </Section>
       <Section title="In your account">
         <Topic title="Private notes">
-          <p>The Android app keeps a copy of every note, cell and output in your account; the Windows app, only of the notes you sync. The database itself checks who is asking, and lets only you read them.</p>
+          <p>Your account has only the notes you sync, with their cells and output. The database itself checks who is asking, and lets only you read them.</p>
         </Topic>
         <Topic title="Shared notes">
           <p>A link carries a random 128-bit code that can’t be guessed. Each time it is opened, the database checks who may read the note and whether the link has ended.</p>

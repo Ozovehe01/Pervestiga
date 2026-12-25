@@ -16,13 +16,13 @@ const PARTS = [
   { name: "Yours to share", text: "Save to your own GitHub, or share a read-only link that anyone can open in a browser." },
 ] as const;
 
-/** What is sent from each app, and where. */
+/** What is sent, and where: the same in both apps. */
 const LEAVES = [
-  { what: "Your notes", windows: "Stay on your computer, unless you sync them", android: "Stay on your phone, with a private copy in your account" },
-  { what: "Python", windows: "Runs on your computer", android: "Runs on your phone" },
-  { what: "GPU work and other languages", windows: "Run in the cloud, on a machine that is deleted afterwards", android: "Run in the cloud, on a machine that is deleted afterwards" },
-  { what: "The Assistant", windows: "Sends Anthropic only what an answer needs", android: "Sends Anthropic only what an answer needs" },
-  { what: "An account", windows: "Only for the Assistant, the cloud, sync and sharing", android: "Needed" },
+  { name: "Your notes", text: "Stay on your device, unless you sync them." },
+  { name: "Python", text: "Runs on your device." },
+  { name: "GPU work and other languages", text: "Run in the cloud, on a machine that is deleted afterwards." },
+  { name: "The Assistant", text: "Sends Anthropic only what an answer needs." },
+  { name: "An account", text: "Only for the Assistant, the cloud, sync and sharing." },
 ] as const;
 
 const APPS = [
@@ -118,28 +118,9 @@ export default function Home() {
 
         <section aria-labelledby="leaves" className="pt-24 lg:pt-36">
           <h2 id="leaves" className={TITLE}>What leaves your device</h2>
-          <table className="mt-10 w-full table-fixed border-collapse border-b border-line text-left text-[16px] leading-relaxed lg:mt-14">
-            <thead className="max-lg:sr-only">
-              <tr className="text-[13px] text-muted">
-                <th scope="col" className="w-[calc((100%+24px)/3)] pb-3 font-medium"><span className="sr-only">What</span></th>
-                <th scope="col" className="w-[calc((100%+24px)/3)] pb-3 font-medium">Windows</th>
-                <th scope="col" className="pb-3 font-medium">Android</th>
-              </tr>
-            </thead>
-            <tbody>
-              {LEAVES.map((l) => (
-                <tr key={l.what} className="border-t border-line align-top max-lg:block max-lg:py-5">
-                  <th scope="row" className="font-semibold max-lg:block max-lg:pb-1.5 max-lg:text-[19px] lg:py-5 lg:pr-6">{l.what}</th>
-                  {(["windows", "android"] as const).map((on) => (
-                    <td key={on} className="text-muted max-lg:grid max-lg:grid-cols-[5.5rem_1fr] lg:py-5 lg:pr-6">
-                      <span aria-hidden className="text-faint lg:hidden">{on === "windows" ? "Windows" : "Android"}</span>
-                      {l[on]}
-                    </td>
-                  ))}
-                </tr>
-              ))}
-            </tbody>
-          </table>
+          <dl className="mt-10 border-b border-line lg:mt-14">
+            {LEAVES.map((l) => <Part key={l.name} {...l} />)}
+          </dl>
           <p className="mt-5 max-w-[42rem] text-[15px] leading-relaxed text-muted">
             More in <Link href="/security" className="link">Security</Link> and <Link href="/privacy" className="link">Privacy</Link>.
           </p>

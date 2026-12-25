@@ -15,7 +15,7 @@ export default function AndroidPage() {
           Download for Android
         </ButtonLink>
         <p className="mt-4 max-w-[40rem] text-[15px] leading-relaxed text-muted">
-          Free. On a computer, get <Link href="/windows" className="link">Pervestiga for Windows</Link>.
+          Free. Sign in only to use the Assistant, run cells in the cloud, or sync and share notes. On a computer, get <Link href="/windows" className="link">Pervestiga for Windows</Link>.
         </p>
       </section>
       <Section title="System requirements">
@@ -29,12 +29,16 @@ export default function AndroidPage() {
         <Steps>
           <p>Download Pervestiga, then open <code>pervestiga.apk</code>.</p>
           <p>If Android asks, allow installs from your browser or Files app, then tap <strong>Install</strong>.</p>
-          <p>Open Pervestiga and make an account, or sign in to yours. Notes you made on this site are in it.</p>
+          <p>Open Pervestiga, start a note and run a cell.</p>
         </Steps>
       </Section>
       <Section title="About the app">
         <Topic title="Where your notes are">
-          <p>On your phone, with a copy in your account, so a new phone has them too. Each is also saved as Markdown in <code>Documents/Pervestiga</code>, for any other app to open.</p>
+          <p>On your phone. Each is also saved as Markdown in <code>Documents/Pervestiga</code>, for any other app to open. Notes you don’t sync are only there, so export or sync the ones you want to keep if you lose the phone.</p>
+        </Topic>
+        <Topic title="Syncing notes">
+          <p>Tap <strong>Sync this note</strong> under a note’s title, or sync all of them from <strong>Settings</strong>. A synced note’s text, cells and results are kept in your account and stay the same on your other devices. The files in its data folder stay on your phone.</p>
+          <p>If you had an account before this version, or used Pervestiga in a browser, sign in: those notes are in it and stay synced until you turn sync off.</p>
         </Topic>
         <Topic title="What runs where">
           <p>Python runs on the phone. PyTorch, R, Julia, C++ and other heavy work run on a server, with a GPU when the code needs one.</p>

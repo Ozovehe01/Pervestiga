@@ -10,8 +10,8 @@ export default function GuidePage() {
     <LegalPage path="/guide" title="Guide" lead="One note for each experiment: what you expect, the code, and what happened.">
       <Section title="Get started">
         <Topic title="Get the app">
-          <p>For <Link href="/android">Android</Link> or <Link href="/windows">Windows</Link>. Android asks you to make an account. Windows asks only when you run a cell in the cloud or sync a note.</p>
-          <p>If you used Pervestiga in a browser: sign in to the Android app with the same account and your notes are in it. <Link href="/account">Your account</Link> gives you a copy of everything.</p>
+          <p>For <Link href="/android">Android</Link> or <Link href="/windows">Windows</Link>. Both work without an account. You sign in only for the Assistant, the cloud, sync and sharing.</p>
+          <p>If you used Pervestiga in a browser: sign in to the app with the same account, and your notes are in it. <Link href="/account">Your account</Link> gives you a copy of everything.</p>
         </Topic>
         <Topic title="Write a note">
           <Steps>
@@ -86,7 +86,8 @@ export default function GuidePage() {
 
       <Section title="On Android">
         <Topic title="Your notes as files">
-          <p>Your notes are on the phone and open offline. Each is also saved as Markdown in <code>Documents/Pervestiga</code>, for any other app to open. Your account keeps a private copy, so a new phone has them too.</p>
+          <p>Your notes are on the phone and open offline. Each is also saved as Markdown in <code>Documents/Pervestiga</code>, for any other app to open.</p>
+          <p><strong>Sync this note</strong>, under a note’s title, keeps its text, cells and results in your account too, and the same on your other devices. <strong>Settings</strong> can sync them all. The files in a note’s data folder stay on your phone.</p>
         </Topic>
         <Topic title="Where code runs">
           <p>Python runs on your phone, offline, with NumPy, pandas, SciPy, scikit-learn and matplotlib. PyTorch, TensorFlow, R, Julia, MATLAB, C, C++ and Fortran run on a server, with a GPU when the code needs one. You don’t have to choose.</p>
