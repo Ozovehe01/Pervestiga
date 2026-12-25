@@ -18,7 +18,7 @@ export default function PricingPage() {
           { what: "Data library", limit: "50 MB a file, 250 MB in all", resets: "—" },
         ]}
       />
-      <p className="max-w-[42rem] text-[15px] leading-relaxed text-muted">The Android app has all of these. The Windows app has notes, cells, the terminal, the Assistant, server runs, sync, sharing and saving to GitHub.</p>
+      <p className="max-w-[42rem] text-[15px] leading-relaxed text-muted">The Android app has all of these. The Windows app has notes, cells, the terminal, the Assistant, server runs, Pervestiga cloud, sharing and saving to GitHub.</p>
       <Section title="What’s included">
         <Topic title="On your device">
           <p>As many notes, projects and runs as you like, and a terminal that installs and runs anything your device can.</p>

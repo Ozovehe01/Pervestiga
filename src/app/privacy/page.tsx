@@ -5,7 +5,7 @@ export const metadata = { title: "Privacy policy", description: "What Pervestiga
 // What Pervestiga stores and why: the answer up front, then each topic in full.
 export default function PrivacyPage() {
   return (
-    <LegalPage path="/privacy" title="Privacy policy" updated="25 December 2026" lead="Your notes stay on your phone or computer unless you sync them. We never sell your data.">
+    <LegalPage path="/privacy" title="Privacy policy" updated="25 December 2026" lead="Your notes stay on your phone or computer unless you save them to Pervestiga cloud. We never sell your data.">
       <Glance
         items={[
           { value: "No ads", label: "and no tracking or analytics" },
@@ -16,25 +16,25 @@ export default function PrivacyPage() {
       />
       <Section title="What we collect">
         <Topic title="The Windows app">
-          <p>It works without an account, and then nothing about you or your notes reaches us. If you sign in and run a cell in the cloud, we get that cell’s code and what it printed and made. The app deletes our copy of the output once it is saved on your computer. If you use the Assistant, each request brings us what it reads of the note and its folder, to pass on to our AI provider; the conversation is kept on your computer, not by us. If you sync a note, we keep its text, cells and results in your account until you delete them; the files in its data folder aren’t sent. If you save a note to GitHub, it goes there straight from your computer, and your GitHub sign-in stays on your computer.</p>
+          <p>It works without an account, and then nothing about you or your notes reaches us. If you sign in and run a cell in the cloud, we get that cell’s code and what it printed and made. The app deletes our copy of the output once it is saved on your computer. If you use the Assistant, each request brings us what it reads of the note and its folder, to pass on to our AI provider; the conversation is kept on your computer, not by us. If you save a note to Pervestiga cloud, we keep its text, cells and results in your account until you delete them; the files in its data folder aren’t sent. If you save a note to GitHub, it goes there straight from your computer, and your GitHub sign-in stays on your computer.</p>
           <p>While it is open, it asks GitHub for a newer version and downloads it. You can turn the download off in Settings. Python and the packages you install come from their own sites. Like any site you visit, those see your internet address.</p>
         </Topic>
         <Topic title="The Android app">
-          <p>It works without an account, and then nothing about you or your notes reaches us. If you sign in, the same holds as on Windows: we get the code of the cells you run in the cloud, what the Assistant reads for each request, and the notes you sync. For a note you don’t sync, the conversation is kept on your phone, and our copy of a cloud run’s output is cleared once the app has saved it.</p>
-          <p>Notes that were in your account before the version of 25 December 2026 stay synced until you turn sync off.</p>
+          <p>It works without an account, and then nothing about you or your notes reaches us. If you sign in, the same holds as on Windows: we get the code of the cells you run in the cloud, what the Assistant reads for each request, and the notes you save to Pervestiga cloud. For any other note, the conversation is kept on your phone, and our copy of a cloud run’s output is cleared once the app has saved it.</p>
+          <p>Notes that were in your account before the version of 25 December 2026 stay in Pervestiga cloud until you take them out.</p>
         </Topic>
         <Topic title="Your account">
-          <p>Only if you have one. The apps use it only for the Assistant, the cloud, sync and sharing.</p>
+          <p>Only if you have one. The apps use it only for Pervestiga cloud and the Assistant.</p>
           <ul>
             <li><strong>Account:</strong> your email and username. With Google sign-in, also your Google name.</li>
-            <li><strong>Your work:</strong> the notes you sync, with their code (and the exact code of each run), run output and projects, the Runs table and your Data library files. Only you can read them.</li>
+            <li><strong>Your work:</strong> the notes you save to Pervestiga cloud, with their code (and the exact code of each run), run output and projects, the Runs table and your Data library files. Only you can read them.</li>
             <li><strong>Hugging Face key</strong>, if you connect it: encrypted, never shown again, used only for your requests.</li>
             <li><strong>Permission to run on your Hugging Face account</strong>, if you allow it: kept apart from that key, encrypted the same way, used only to start, follow and stop your runs.</li>
             <li><strong>GitHub key</strong>, if you connect it on Android: encrypted, with your GitHub username and the repositories you said yes to. Used only to open and save repositories when you or the Assistant ask.</li>
             <li><strong>The Assistant’s files:</strong> what it makes on a note’s cloud machine, kept with your lab files so that it is there next time.</li>
             <li><strong>Usage counts:</strong> how many AI requests and server runs, and their credit cost. Never what was in them. See them in Settings → Usage.</li>
-            <li><strong>Search index</strong> of the notes you sync, so the Assistant can find related ones. Only you can search it.</li>
-            <li><strong>Assistant records</strong> for a synced note, on Android: its plans and whether you approved them, what you asked for and whether it was delivered, short descriptions of figures it looked at, and the note’s Assistant memory.</li>
+            <li><strong>Search index</strong> of those notes, so the Assistant can find related ones. Only you can search it.</li>
+            <li><strong>Assistant records</strong> for a note in the cloud, on Android: its plans and whether you approved them, what you asked for and whether it was delivered, short descriptions of figures it looked at, and the note’s Assistant memory.</li>
           </ul>
           <p>Nothing else.</p>
         </Topic>
@@ -85,7 +85,7 @@ export default function PrivacyPage() {
         <Topic title="Retention">
           <ul>
             <li><strong>Account and notes:</strong> until you delete them.</li>
-            <li><strong>Assistant chat on a synced note, on Android:</strong> 30 days, then a short summary until you clear it.</li>
+            <li><strong>Assistant chat on a note in the cloud, on Android:</strong> 30 days, then a short summary until you clear it.</li>
             <li><strong>An Assistant request in progress:</strong> until it ends, so it can keep going when you close the app. Your sign-in is never stored with it.</li>
             <li><strong>AI request counts:</strong> until the month after next.</li>
             <li><strong>Search index, figure notes, plans:</strong> removed with the note.</li>

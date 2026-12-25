@@ -7,18 +7,18 @@ export const metadata = { title: "Security", description: "How Pervestiga protec
 // does (lib/server/secret-box.ts, the private schema's own-row functions, tests/boundaries.test.ts).
 export default function SecurityPage() {
   return (
-    <LegalPage path="/security" title="Security" updated="25 December 2026" lead="Your notes are on your own device, and stay there unless you sync them.">
+    <LegalPage path="/security" title="Security" updated="25 December 2026" lead="Your notes are on your own device, and stay there unless you save them to Pervestiga cloud.">
       <Glance
         items={[
-          { value: "Your device", label: "is where your notes stay, unless you sync them" },
-          { value: "Synced notes", label: "are private to your account until you share them" },
+          { value: "Your device", label: "is where your notes stay, unless you save them to the cloud" },
+          { value: "Notes in the cloud", label: "are private to you until you share them" },
           { value: "Keys", label: "encrypted before they are stored (AES-256)" },
           { value: "Server runs", label: "isolated, and the machine deleted afterwards" },
         ]}
       />
       <Section title="On your device">
         <Topic title="The Windows app">
-          <p>Your notes are ordinary files in your user folder, as safe as the rest of your computer. The app goes online for Python, the packages you install, its own updates, the Assistant, the cells you run in the cloud and the notes you sync. If you sign in, Windows encrypts the sign-in so that only your Windows account can read it. Cells and the terminal run as you, so they can do whatever a program you start can.</p>
+          <p>Your notes are ordinary files in your user folder, as safe as the rest of your computer. The app goes online for Python, the packages you install, its own updates, the Assistant, the cells you run in the cloud and the notes you save to Pervestiga cloud. If you sign in, Windows encrypts the sign-in so that only your Windows account can read it. Cells and the terminal run as you, so they can do whatever a program you start can.</p>
         </Topic>
         <Topic title="The Android app">
           <p>Python and a small Linux run inside the app, without root. They see the app’s own files and the folders you choose.</p>
@@ -28,7 +28,7 @@ export default function SecurityPage() {
       </Section>
       <Section title="In your account">
         <Topic title="Private notes">
-          <p>Your account has only the notes you sync, with their cells and output. The database itself checks who is asking, and lets only you read them.</p>
+          <p>Pervestiga cloud has only the projects and notes you save there, with their cells and output, each under its owner. The database itself checks who is asking, and lets only you read them.</p>
         </Topic>
         <Topic title="Shared notes">
           <p>A link carries a random 128-bit code that can’t be guessed. Each time it is opened, the database checks who may read the note and whether the link has ended.</p>

@@ -18,11 +18,11 @@ const PARTS = [
 
 /** What is sent, and where: the same in both apps. */
 const LEAVES = [
-  { name: "Your notes", text: "Stay on your device, unless you sync them." },
+  { name: "Your notes", text: "Stay on your device, unless you save them to Pervestiga cloud." },
   { name: "Python", text: "Runs on your device." },
   { name: "GPU work and other languages", text: "Run in the cloud, on a machine that is deleted afterwards." },
   { name: "The Assistant", text: "Sends Anthropic only what an answer needs." },
-  { name: "An account", text: "Only for the Assistant, the cloud, sync and sharing." },
+  { name: "Pervestiga cloud", text: "Sign up to keep projects and notes there. Free for now." },
 ] as const;
 
 const APPS = [

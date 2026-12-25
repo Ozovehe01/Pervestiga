@@ -15,7 +15,7 @@ export default function AndroidPage() {
           Download for Android
         </ButtonLink>
         <p className="mt-4 max-w-[40rem] text-[15px] leading-relaxed text-muted">
-          Free. Sign in only to use the Assistant, run cells in the cloud, or sync and share notes. On a computer, get <Link href="/windows" className="link">Pervestiga for Windows</Link>.
+          Free. No account needed. Sign up only for Pervestiga cloud and the Assistant. On a computer, get <Link href="/windows" className="link">Pervestiga for Windows</Link>.
         </p>
       </section>
       <Section title="System requirements">
@@ -34,11 +34,11 @@ export default function AndroidPage() {
       </Section>
       <Section title="About the app">
         <Topic title="Where your notes are">
-          <p>On your phone, with a folder for each in <code>Documents/Pervestiga</code> that any other app can open. Notes you don’t sync are only there, so export or sync the ones you want to keep if you lose the phone.</p>
+          <p>On your phone, with a folder for each in <code>Documents/Pervestiga</code> that any other app can open. Notes you don’t save to the cloud are only there, so save or export the ones you want to keep if you lose the phone.</p>
         </Topic>
-        <Topic title="Syncing notes">
-          <p>Tap <strong>Sync this note</strong> under a note’s title, or sync all of them from <strong>Settings</strong>. A synced note’s text, cells and results are kept in your account and stay the same on your other devices. The files in its data folder stay on your phone.</p>
-          <p>If you had an account before this version, or used Pervestiga in a browser, sign in: those notes are in it and stay synced until you turn sync off.</p>
+        <Topic title="Pervestiga cloud">
+          <p>Sign up, then tap <strong>Save to cloud</strong> under a note’s title, or save all of them from <strong>Settings</strong>. Your projects and notes are kept there, with their text, cells and results, and are the same on your other devices. Only you can open them. It is free for now. The files in its data folder stay on your phone.</p>
+          <p>If you had an account before this version, or used Pervestiga in a browser, sign in: those notes are in the cloud and stay there until you take them out.</p>
         </Topic>
         <Topic title="What runs where">
           <p>Python runs on the phone. PyTorch, R, Julia, C++ and other heavy work run in the cloud, with a GPU when the code needs one. You’re asked before a cell goes there.</p>

@@ -10,7 +10,7 @@ export default function GuidePage() {
     <LegalPage path="/guide" title="Guide" lead="One note for each experiment: what you expect, the code, and what happened.">
       <Section title="Get started">
         <Topic title="Get the app">
-          <p>For <Link href="/android">Android</Link> or <Link href="/windows">Windows</Link>. Both work without an account. You sign in only for the Assistant, the cloud, sync and sharing.</p>
+          <p>For <Link href="/android">Android</Link> or <Link href="/windows">Windows</Link>. Both work without an account. You sign up only for Pervestiga cloud and the Assistant.</p>
           <p>If you used Pervestiga in a browser: sign in to the app with the same account, and your notes are in it. <Link href="/account">Your account</Link> gives you a copy of everything.</p>
         </Topic>
         <Topic title="Write a note">
@@ -59,11 +59,11 @@ export default function GuidePage() {
         <Topic title="Run a cell in the cloud">
           <p>Open the cell’s menu and choose <strong>Run in cloud</strong>. Pick a machine and a time limit; you see what the run counts as before it starts. It goes on if you close the app, and its results are in the note when you come back.</p>
         </Topic>
-        <Topic title="Sync a note">
-          <p>Choose <strong>Sync this note</strong> at the top of it. If the same text was changed on two devices, both versions are kept: the other one becomes a note marked “Conflicted copy”. When you turn sync off, the note stays on your computer and you choose whether to delete the copy in your account.</p>
+        <Topic title="Save a note to Pervestiga cloud">
+          <p>Sign up, then choose <strong>Save to cloud</strong> at the top of it. The cloud keeps your projects and notes as you have them, and it is free for now. If the same text was changed on two devices, both versions are kept: the other one becomes a note marked “Conflicted copy”. When you stop saving it there, the note stays on your computer and you choose whether to delete it from the cloud.</p>
         </Topic>
         <Topic title="Share a note">
-          <p>Choose <strong>Share</strong> at the top of it. Add people by username, or choose <strong>Anyone with the link</strong> and copy the link. Readers see the copy in your account, so the note is synced first. They can’t change it, and <strong>Stop sharing</strong> ends it at once.</p>
+          <p>Choose <strong>Share</strong> at the top of it. Add people by username, or choose <strong>Anyone with the link</strong> and copy the link. Readers open it from Pervestiga cloud, so the note is saved there first. They can’t change it, and <strong>Stop sharing</strong> ends it at once.</p>
         </Topic>
         <Topic title="Save a note to GitHub">
           <p>Choose <strong>Save to GitHub…</strong> in the note’s menu, connect your GitHub account and name a repository; a new one is made if it isn’t there. The note’s folder goes straight from your computer to GitHub, so you need no Pervestiga account.</p>
@@ -91,7 +91,7 @@ export default function GuidePage() {
       <Section title="On Android">
         <Topic title="Your notes as files">
           <p>Your notes are on the phone and open offline. Each has a folder in <code>Documents/Pervestiga</code>, with its code, data and results, and it stays there if you uninstall the app.</p>
-          <p><strong>Sync this note</strong>, under a note’s title, keeps its text, cells and results in your account too, and the same on your other devices. <strong>Settings</strong> can sync them all. The files in a note’s data folder stay on your phone.</p>
+          <p><strong>Save to cloud</strong>, under a note’s title, keeps its text, cells and results in Pervestiga cloud too, and the same on your other devices. <strong>Settings</strong> can save them all. The files in a note’s data folder stay on your phone.</p>
         </Topic>
         <Topic title="Where code runs">
           <p>Python runs on your phone, offline, with NumPy, pandas, SciPy, scikit-learn and matplotlib. PyTorch, TensorFlow, R, Julia, MATLAB, C, C++ and Fortran run in the cloud, with a GPU when the code needs one. Before a cell goes there, you see the machine, the time limit and what the run counts as, and choose.</p>
