@@ -44,8 +44,8 @@ afterEach(() => {
 });
 
 /** Steps 1–2: the app's link, opened in its browser tab; returns where the tab goes and its cookie. */
-async function begin(provider: "hf") {
-  const res = await link(post("/api/connect/app", { provider, nonce: NONCE }));
+async function begin(provider: "hf", port?: number) {
+  const res = await link(post("/api/connect/app", { provider, nonce: NONCE, port }));
   expect(res.status).toBe(200);
   const url = ((await res.json()) as { url: string }).url;
   expect(url.startsWith(`${SITE}/api/connect/start?t=`)).toBe(true);
@@ -78,7 +78,7 @@ describe("connecting from the app", () => {
     expect((await link(post("/api/connect/app", { provider: "hf", nonce: "short" }))).status).toBe(400);
     expect((await link(post("/api/connect/app", { provider: "ai", nonce: NONCE }))).status).toBe(400); // AI needs no connection now
     expect((await link(post("/api/connect/app", { provider: "gitlab", nonce: NONCE }))).status).toBe(400);
-    const old = appTicket("u1", "hf", NONCE, Date.now() - 11 * 60_000);
+    const old = appTicket("u1", "hf", NONCE, undefined, Date.now() - 11 * 60_000);
     expect((await start(new Request(`${SITE}/api/connect/start?t=${encodeURIComponent(old)}`))).status).toBe(400);
     expect((await start(new Request(`${SITE}/api/connect/start?t=enc%3Av1%3Aforged.x`))).status).toBe(400);
     // Plaintext JSON without a server seal must be refused even though secret-box.open keeps legacy plaintext for DB rows.
@@ -111,5 +111,15 @@ describe("connecting from the app", () => {
     net.mockResolvedValue(json({ error: "bad" }, 400));
     const failed = new URL(await appLink(await hfCallback(new Request(`${SITE}/api/hf/callback?code=x&state=${saved.state}`, { headers: { cookie } }))));
     expect(failed.searchParams.get("error")).toBe("failed");
+  });
+
+  it("on a computer the tab ends at the app's own port there, and at no other address", async () => {
+    for (const port of [80, 70000, 4000.5, "4000", "4000@evil.example"]) expect((await link(post("/api/connect/app", { provider: "hf", nonce: NONCE, port }))).status).toBe(400);
+    const { cookie, saved } = await begin("hf", 49152);
+    net.mockImplementation(async (u) => (String(u).endsWith("/oauth/token") ? json({ access_token: "hf_oauth_a", refresh_token: "hf_oauth_r", expires_in: 28800 }) : json({ preferred_username: "ada" })));
+    const back = new URL(await appLink(await hfCallback(new Request(`${SITE}/api/hf/callback?code=abc&state=${saved.state}`, { headers: { cookie } }))));
+    expect(`${back.origin}${back.pathname}`).toBe("http://127.0.0.1:49152/connected");
+    expect(back.searchParams.get("n")).toBe(NONCE);
+    expect((await finish(post("/api/connect/finish", { r: back.searchParams.get("r")! }))).status).toBe(200);
   });
 });

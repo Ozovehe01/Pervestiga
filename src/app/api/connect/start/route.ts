@@ -12,7 +12,7 @@ export function GET(request: Request) {
   const url = new URL(request.url);
   const ticket = openTicket(url.searchParams.get("t"));
   if (!ticket) return lastPage("This link has expired", "Start again from Connect in Pervestiga.", 400);
-  const app = { uid: ticket.u, nonce: ticket.n };
+  const app = { uid: ticket.u, nonce: ticket.n, ...(ticket.b ? { port: ticket.b } : {}) };
   const cookie = { httpOnly: true, secure: url.protocol === "https:", sameSite: "lax" as const, maxAge: 1800 };
   if (ticket.p === "github") {
     const { verifier, challenge, state } = newConnect();

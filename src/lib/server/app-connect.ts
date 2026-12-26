@@ -7,7 +7,8 @@
 //   2. Its browser tab opens /api/connect/start?t=<ticket>, which starts the provider's sign-in
 //      exactly as the web does (PKCE, the same callback), noting in the cookie that the app asked.
 //   3. The callback exchanges the code, then sends the browser back to the app
-//      (pervestiga://connected?…) with the result sealed to the same user and nonce.
+//      (pervestiga://connected?…, or on a computer the port of its own the app waits at) with the result
+//      sealed to the same user and nonce.
 //   4. The app checks the nonce is the one it started with and posts the result to
 //      POST /api/connect/finish with its own session; the server saves it only for that same user.
 //
@@ -20,6 +21,8 @@ type Provider = "hf" | "hf-jobs" | "github";
 export const PROVIDERS: readonly Provider[] = ["hf", "hf-jobs", "github"];
 /** Where the browser tab returns to the app. */
 const APP_RETURN = "pervestiga://connected";
+/** A port a program of the user's may wait at. */
+export const isPort = (p: unknown): p is number => Number.isInteger(p) && (p as number) >= 1024 && (p as number) <= 65535;
 const TICKET_MS = 10 * 60_000;
 const RESULT_MS = 10 * 60_000;
 
@@ -28,11 +31,13 @@ interface Ticket {
   p: Provider;
   n: string;
   x: number;
+  /** On a computer: the port there the app waits at. */
+  b?: number;
 }
 
 /** A ticket for the user's app to start a connect with (step 1). */
-export function appTicket(userId: string, provider: Provider, nonce: string, now = Date.now()): string {
-  return seal(JSON.stringify({ u: userId, p: provider, n: nonce, x: now + TICKET_MS } satisfies Ticket));
+export function appTicket(userId: string, provider: Provider, nonce: string, port?: number, now = Date.now()): string {
+  return seal(JSON.stringify({ u: userId, p: provider, n: nonce, x: now + TICKET_MS, ...(port ? { b: port } : {}) } satisfies Ticket));
 }
 
 function read<T extends { x: number }>(sealed: string | null | undefined, now: number): T | null {
@@ -53,10 +58,11 @@ export function openTicket(t: string | null, now = Date.now()): Ticket | null {
   return v && typeof v.u === "string" && PROVIDERS.includes(v.p) && typeof v.n === "string" ? v : null;
 }
 
-/** What the cookie remembers when the app started the connect: whose it is and the app's nonce. */
+/** What the cookie remembers when the app started the connect: whose it is, the app's nonce, and its port on a computer. */
 export interface AppConnect {
   uid: string;
   nonce: string;
+  port?: number;
 }
 
 interface Result {
@@ -73,7 +79,8 @@ export function appReturn(provider: Provider, app: AppConnect, outcome: { value:
   const q = new URLSearchParams({ p: provider, n: app.nonce });
   if ("value" in outcome) q.set("r", seal(JSON.stringify({ u: app.uid, p: provider, n: app.nonce, x: now + RESULT_MS, v: outcome.value } satisfies Result)));
   else q.set("error", outcome.error);
-  return `${APP_RETURN}?${q}`;
+  // Only ever the computer the browser is on (RFC 8252, 7.3).
+  return isPort(app.port) ? `http://127.0.0.1:${app.port}/connected?${q}` : `${APP_RETURN}?${q}`;
 }
 
 const DONE: Record<Provider, string> = { hf: "Hugging Face is connected", "hf-jobs": "Runs on your account are allowed", github: "GitHub is connected" };
