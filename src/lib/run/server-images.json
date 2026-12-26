@@ -17,9 +17,9 @@
   "julia": {
     "base": "julia:1.11",
     "commands": [
-      "ENV DEBIAN_FRONTEND=noninteractive GKSwstype=100 'JULIA_CPU_TARGET=generic;sandybridge,-xsaveopt,clone_all;haswell,-rdrnd,base(1);x86-64-v4,-rdrnd,base(1)'",
+      "ENV DEBIAN_FRONTEND=noninteractive GKSwstype=100",
       "RUN apt-get update && apt-get install -y --no-install-recommends python3 && rm -rf /var/lib/apt/lists/*",
-      "RUN julia -e 'using Pkg; Pkg.add([\"Plots\", \"DataFrames\", \"CSV\", \"Distributions\", \"StatsBase\"]); Pkg.precompile()'"
+      "RUN export 'JULIA_CPU_TARGET=generic;sandybridge,-xsaveopt,clone_all;haswell,-rdrnd,base(1);x86-64-v4,-rdrnd,base(1)' && julia -e 'using Pkg; Pkg.add([\"Plots\", \"DataFrames\", \"CSV\", \"Distributions\", \"StatsBase\"]); Pkg.precompile()'"
     ]
   }
 }
