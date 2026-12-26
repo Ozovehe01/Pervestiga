@@ -28,7 +28,7 @@ export function layers(image, packages = []) {
   const env = Object.entries(image.env).map(([k, v]) => `ENV ${k}=${v}`);
   const base = [...env, `RUN pip install --no-cache-dir ${image.packages.map((p) => `'${p}'`).join(" ")}`];
   const extra = [...new Set(packages)].sort();
-  const system = [image.system, image.datasets, image.tools, image.stan, image.mlops, image.jupyter].filter((l) => l?.length);
+  const system = [image.system, image.datasets, image.tools, image.stan, image.mlops, image.gpu, image.jupyter].filter((l) => l?.length);
   return [base, ...system, ...(extra.length ? [[`RUN pip install --no-cache-dir ${extra.map((p) => `'${p}'`).join(" ")}`]] : [])];
 }
 
@@ -65,9 +65,11 @@ async function main(args) {
   // and what is finished stays finished if the deploy is stopped.
   let image = m.images.fromRegistry(spec.base);
   let built;
+  let machine; // before Jupyter, the last layer, which the terminal's machine has not
   const steps = layers(spec, extra);
   for (const [i, layer] of steps.entries()) {
     const t = Date.now();
+    if (layer === spec.jupyter) machine = image;
     image = image.dockerfileCommands(layer);
     built = await image.build(app);
     console.log(`step ${i + 1} of ${steps.length} in ${Math.round((Date.now() - t) / 1000)} s: ${layer.at(-1).slice(0, 70)}`);
@@ -75,7 +77,7 @@ async function main(args) {
   // The workspace's machine: the same image with a terminal's tools (machineLayers), a layer on top.
   if (!extra.length) {
     try {
-      const mb = await image.dockerfileCommands(spec.machine).build(app);
+      const mb = await machine.dockerfileCommands(spec.machine).build(app);
       console.log(`built the machine's image ${mb.imageId}`);
     } catch (e) {
       console.warn("modal-image: WARNING, the machine's image didn't build; its first start will build it.", e);

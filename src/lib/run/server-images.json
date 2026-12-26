@@ -1,5 +1,5 @@
 {
-  "$comment": "The server images for R, MATLAB cells (GNU Octave) and Julia, shared by src/lib/server/modal.ts and scripts/modal-image.mjs (prebuilds them). R and Octave are Ubuntu 24.04's own packages: the exact set the run commands were tested with (2026-11-18), including what Octave needs to write PNGs (gnuplot, Ghostscript, the FreeSans font). python3 is for pv_capture.py --collect, which gathers the figures a run wrote.",
+  "$comment": "The server images for R, MATLAB cells (GNU Octave) and Julia, shared by src/lib/server/modal.ts and scripts/modal-image.mjs (prebuilds them). R and Octave are Ubuntu 24.04's own packages: the exact set the run commands were tested with (2026-11-18), including what Octave needs to write PNGs (gnuplot, Ghostscript, the FreeSans font). python3 is for pv_capture.py --collect, which gathers the figures a run wrote, and for pv_job.py, which sends the result back: without ca-certificates it can't, and the run never ends.",
   "r": {
     "base": "ubuntu:24.04",
     "commands": [
@@ -11,7 +11,7 @@
     "base": "ubuntu:24.04",
     "commands": [
       "ENV DEBIAN_FRONTEND=noninteractive",
-      "RUN apt-get update && apt-get install -y --no-install-recommends python3 octave octave-statistics octave-signal octave-optim octave-control gnuplot-nox ghostscript fontconfig fonts-dejavu-core fonts-freefont-otf && fc-cache -f && rm -rf /var/lib/apt/lists/*"
+      "RUN apt-get update && apt-get install -y --no-install-recommends ca-certificates python3 octave octave-statistics octave-signal octave-optim octave-control gnuplot-nox ghostscript fontconfig fonts-dejavu-core fonts-freefont-otf && fc-cache -f && rm -rf /var/lib/apt/lists/*"
     ]
   },
   "julia": {

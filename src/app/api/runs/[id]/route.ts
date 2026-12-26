@@ -6,7 +6,7 @@ import { NextResponse } from "next/server";
 import { overdue, toLiveStatus, toRunState, type RunStatus } from "@/lib/server/background-runs";
 import { hfJobsAccess } from "@/lib/server/hf-grant";
 import { appOrigin } from "@/lib/server/huggingface";
-import { endedOnOwnAccount, isRunning, liveStatus, stopRun } from "@/lib/server/sandbox";
+import { endedOnOwnAccount, isRunning, liveStatus, machineEnded, stopRun } from "@/lib/server/sandbox";
 import { apiError, jsonError, requireSession } from "@/lib/server/session";
 
 export const runtime = "nodejs";
@@ -55,6 +55,12 @@ export async function GET(request: Request, { params }: { params: Promise<{ id: 
   if (row.status === "running" && row.sandbox_id) {
     const live = toLiveStatus(await liveStatus(row.sandbox_id, own));
     if (live) return NextResponse.json({ ...toRunState(row), live });
+    // Its machine is gone without a result (one that couldn't be sent, or out of memory): said now, not at the time limit.
+    if (Date.now() - Date.parse(row.started_at) > 30_000 && (await machineEnded(row.sandbox_id))) {
+      await from("server_runs").update({ status: "failed", error: "The server run ended without a result. Run it again.", finished_at: new Date().toISOString() }).eq("id", row.id).eq("status", "running");
+      const { data } = await from("server_runs").select(COLUMNS).eq("id", row.id).maybeSingle();
+      if (data) return NextResponse.json(toRunState(data as Row));
+    }
   }
   return NextResponse.json(toRunState(row));
 }

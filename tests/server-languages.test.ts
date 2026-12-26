@@ -146,11 +146,15 @@ describe("the Python image", () => {
     for (const p of PYTHON_PREINSTALLED) expect(p).toMatch(/==/);
   });
   it("is the base layer, plus one sorted layer for the cell's # pip: packages", () => {
-    const [base, system, datasets, tools, stan, mlops, jupyter, ...rest] = pythonImageLayers();
+    const [base, system, datasets, tools, stan, mlops, gpu, jupyter, ...rest] = pythonImageLayers();
     expect(rest).toEqual([]);
     // Last, so it rebuilds nothing before it, and not on the terminal's machine.
     expect(jupyter).toEqual([expect.stringMatching(/^RUN pip install --no-cache-dir 'ipython==/)]);
     expect(machineLayers()).not.toContainEqual(jupyter);
+    // Beside PyTorch's CUDA 13: JAX's own GPU part at JAX's version, and what TensorFlow needs loaded first. On the terminal's machine too.
+    expect(gpu![0]).toContain(PYTHON_PREINSTALLED.find((p) => p.startsWith("jax=="))!.replace("jax", "jax-cuda13-plugin"));
+    expect(gpu![1]).toContain("pv_tensorflow.pth");
+    expect(machineLayers()).toContainEqual(gpu);
     // Compilers after everything else, so code that compiles as it runs (PyMC, Numba) isn't left in slow Python.
     expect(tools!.join(" ")).toMatch(/apt-get install.*build-essential.*gfortran/);
     expect(stan!.join(" ")).toContain("cmdstanpy.install_cmdstan");
@@ -165,7 +169,7 @@ describe("the Python image", () => {
     expect(system!.join(" ")).toMatch(/PV_ANIMATION_FRAMES=600.*apt-get install.*ffmpeg/);
     expect(base!.at(-1)).toMatch(/^RUN pip install --no-cache-dir 'numpy==/);
     expect(base).toContain("ENV TF_CPP_MIN_LOG_LEVEL=2");
-    expect(pythonImageLayers(["gymnasium", "einops", "gymnasium"])[7]).toEqual(["RUN pip install --no-cache-dir 'einops' 'gymnasium'"]);
+    expect(pythonImageLayers(["gymnasium", "einops", "gymnasium"])[8]).toEqual(["RUN pip install --no-cache-dir 'einops' 'gymnasium'"]);
     expect(pythonImageLayers(["b", "a"])).toEqual(pythonImageLayers(["a", "b"]));
   });
   it("scripts/modal-image.mjs prebuilds exactly the same layers", async () => {

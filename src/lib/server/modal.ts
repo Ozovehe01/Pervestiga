@@ -188,6 +188,16 @@ export async function liveStatus(sandboxId: string, withinMs = 4000): Promise<un
   return Promise.race([read, new Promise<null>((resolve) => setTimeout(() => resolve(null), withinMs))]);
 }
 
+/** Whether a background run's sandbox has certainly ended (false when it can't be asked). */
+export async function sandboxEnded(sandboxId: string): Promise<boolean> {
+  try {
+    const sb = await modal().sandboxes.fromId(sandboxId);
+    return (await sb.poll()) !== null;
+  } catch {
+    return false;
+  }
+}
+
 /** Whether a background run's sandbox is still running (false when it ended or can't be found). */
 export async function sandboxRunning(sandboxId: string): Promise<boolean> {
   try {

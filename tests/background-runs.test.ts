@@ -66,6 +66,7 @@ describe("requireSession's db", () => {
 const startInBackground = vi.fn();
 const stopRun = vi.fn();
 const isRunning = vi.fn();
+const machineEnded = vi.fn();
 const liveStatus = vi.fn();
 const endedOnOwnAccount = vi.fn();
 const startOnOwnAccount = vi.fn();
@@ -76,6 +77,7 @@ vi.mock("@/lib/server/sandbox", () => ({
   startInBackground: (...a: unknown[]) => startInBackground(...a),
   stopRun: (...a: unknown[]) => stopRun(...a),
   isRunning: (...a: unknown[]) => isRunning(...a),
+  machineEnded: (...a: unknown[]) => machineEnded(...a),
 }));
 const anonRpc = vi.fn();
 vi.mock("@/lib/data/supabase/server", () => ({ anonSupabase: () => ({ rpc: anonRpc }) }));
@@ -99,6 +101,7 @@ beforeEach(() => {
   endedOnOwnAccount.mockReset().mockResolvedValue(null);
   startOnOwnAccount.mockReset().mockResolvedValue("hf:ada/job1");
   isRunning.mockReset().mockResolvedValue(true);
+  machineEnded.mockReset().mockResolvedValue(false);
   liveStatus.mockReset().mockResolvedValue(null);
   anonRpc.mockReset();
   answer = (op) => (kind(op) === "insert" ? { data: row(), error: null } : kind(op) === "select" ? { data: [], error: null } : { data: null, error: null });
@@ -251,6 +254,18 @@ describe("GET / DELETE /api/runs/[id]", () => {
     isRunning.mockResolvedValue(true);
     expect((await json(await status(new Request("http://x"), params()))).body!.status).toBe("running");
     isRunning.mockResolvedValue(false);
+    expect((await json(await status(new Request("http://x"), params()))).body).toMatchObject({ status: "failed", error: "The server run ended without a result. Run it again." });
+  });
+
+  it("one whose machine is gone without a result is failed at once, unless the result just came", async () => {
+    let now = row({ started_at: new Date(Date.now() - 60_000).toISOString() });
+    answer = (op) => {
+      if (kind(op) === "select") return { data: now, error: null };
+      now = row({ status: "failed", error: "The server run ended without a result. Run it again." });
+      return { data: null, error: null };
+    };
+    expect((await json(await status(new Request("http://x"), params()))).body!.status).toBe("running");
+    machineEnded.mockResolvedValue(true);
     expect((await json(await status(new Request("http://x"), params()))).body).toMatchObject({ status: "failed", error: "The server run ended without a result. Run it again." });
   });
 

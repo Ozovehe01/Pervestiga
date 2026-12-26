@@ -4,7 +4,7 @@
 // id. Another provider replaces modal.ts and keeps these names; the routes, the run rules
 // (run-prep.ts) and the client don't change.
 import { isOwnRun, jobEnded, jobLive, startJob, stopJob, type OwnAccess } from "./hf-jobs";
-import { liveStatus as modalStatus, sandboxRunning, stopOnModal } from "./modal";
+import { liveStatus as modalStatus, sandboxEnded, sandboxRunning, stopOnModal } from "./modal";
 
 export {
   runOnModal as runAndWait, // run, and answer with the result (up to SYNC_MAX_TIMEOUT_SEC)
@@ -34,6 +34,9 @@ export const isRunning = async (id: string, own = nobody): Promise<boolean> => (
 
 /** Why a run on the user's own account is over, while it is still down as running; null when it isn't over, or isn't there. */
 export const endedOnOwnAccount = async (id: string, own = nobody): Promise<string | null> => (isOwnRun(id) ? jobEnded(id, await own()) : null);
+
+/** Whether its machine has certainly ended. One on the user's own account answers through endedOnOwnAccount. */
+export const machineEnded = async (id: string): Promise<boolean> => !isOwnRun(id) && sandboxEnded(id);
 
 /** Stops a background run. False when it couldn't be told to: it then goes on to its time limit. */
 export const stopRun = async (id: string, own = nobody): Promise<boolean> => {
