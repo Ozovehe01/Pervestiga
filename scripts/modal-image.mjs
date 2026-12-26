@@ -47,7 +47,6 @@ async function main(args) {
   const { ModalClient } = await import("modal");
   const m = new ModalClient({ tokenId, tokenSecret });
   const app = await m.apps.fromName(APP_NAME, { createIfMissing: true });
-  const image = layers(spec, extra).reduce((img, layer) => img.dockerfileCommands(layer), m.images.fromRegistry(spec.base));
   const started = Date.now();
   console.log(`building ${spec.base} + ${spec.packages.length} packages${extra.length ? ` + ${extra.join(" ")}` : ""} …`);
   // The other languages' images alongside (each its own cached build; one failing doesn't stop the rest).
@@ -62,7 +61,17 @@ async function main(args) {
           console.warn(`modal-image: WARNING, the ${id} image didn't build; its first run will build it.`, e);
         }
       });
-  const built = await image.build(app);
+  // A layer at a time, each named in the log as it finishes: a slow one can be told from a stuck one,
+  // and what is finished stays finished if the deploy is stopped.
+  let image = m.images.fromRegistry(spec.base);
+  let built;
+  const steps = layers(spec, extra);
+  for (const [i, layer] of steps.entries()) {
+    const t = Date.now();
+    image = image.dockerfileCommands(layer);
+    built = await image.build(app);
+    console.log(`step ${i + 1} of ${steps.length} in ${Math.round((Date.now() - t) / 1000)} s: ${layer.at(-1).slice(0, 70)}`);
+  }
   // The workspace's machine: the same image with a terminal's tools (machineLayers), a layer on top.
   if (!extra.length) {
     try {
