@@ -277,6 +277,26 @@ class Animations(unittest.TestCase):
             m = pv_capture.run_sync("import matplotlib.pyplot as plt\nplt.figure(); plt.plot([1, 2])\n" + OSCILLATOR, d)
             self.assertEqual(sorted(i["files"].get("gif", "") != "" for i in m["items"]), [False, True])
 
+    def test_no_figure_goes_missing_near_the_limit(self):
+        old = pv_capture.MAX_TOTAL_BYTES
+        pv_capture.MAX_TOTAL_BYTES = 400_000
+        code = """
+import numpy as np, matplotlib.pyplot as plt
+r = np.random.default_rng(0)
+for i in range(4):
+    plt.figure(figsize=(6, 6)); plt.imshow(r.random((400, 400, 3))); plt.title(str(i)); plt.show()
+plt.plot([1, 2]); plt.title("line"); plt.show()
+"""
+        try:
+            with tempfile.TemporaryDirectory() as d:
+                m = pv_capture.run_sync(code, d, vectors=True)
+                self.assertEqual([i["title"] for i in m["items"]], ["0", "1", "2", "3", "line"])
+                self.assertTrue(all("png" in i["files"] for i in m["items"]))
+                self.assertLessEqual(sum(os.path.getsize(os.path.join(d, n)) for i in m["items"] for n in i["files"].values()), 400_000)
+                self.assertTrue(any("made lighter" in n for n in m["notes"]))
+        finally:
+            pv_capture.MAX_TOTAL_BYTES = old
+
     def test_a_gif_too_large_for_the_limits_is_made_lighter_so_both_come_back(self):
         import shutil
 
