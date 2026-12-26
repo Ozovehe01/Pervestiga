@@ -20,8 +20,8 @@ import { RUN_MAX_MINUTES } from "@/lib/ai/contract";
 const runBody = z.object({
   language: z.string().refine(runsOnServer, "This language doesn't run on the server"),
   code: z.string().min(1, "Nothing to run").max(LIMITS.maxCodeChars, "Code is too long"),
-  /** Background runs: the cell, so a page opened later finds its run. */
-  cellId: z.string().uuid().optional(),
+  /** Background runs: the cell, so a page opened later finds its run. The apps send null for a cell that is only on the device. */
+  cellId: z.string().uuid().nullish().transform((v) => v ?? undefined),
   /** Set when the Assistant started the run: gpuOk says whether the user agreed to GPU use for its request. */
   agent: z.object({ gpuOk: z.boolean() }).nullish(),
   /** The most, in US dollars, the user agreed to pay for a run on their own account (own-account.ts). */

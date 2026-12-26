@@ -13,7 +13,7 @@ export const maxDuration = 120;
 
 const FILE_MAX = 50 * 1024 * 1024;
 
-const body = z.object({ url: z.string().min(1).max(2048), name: z.string().max(120).optional() });
+const body = z.object({ url: z.string().min(1).max(2048), name: z.string().max(120).nullish() });
 
 export async function POST(request: Request) {
   const session = await requireSession(request);

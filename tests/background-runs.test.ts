@@ -107,6 +107,14 @@ beforeEach(() => {
 afterEach(() => vi.restoreAllMocks());
 
 describe("POST /api/runs", () => {
+  it("a cell that is only on the device: the apps send null for what it doesn't have, and it runs", async () => {
+    const body = { language: "python", code: "print(1)", cellId: null, agent: null, spendOk: null };
+    const r = await json(await start(new Request("https://pervestiga.vercel.app/api/runs", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) })));
+    expect(r.status).toBe(200);
+    const inserted = arg(ops.find((o) => kind(o) === "insert")!, "insert")![0] as Record<string, unknown>;
+    expect(inserted.cell_id).toBeNull();
+  });
+
   it("starts a Python run up to an hour, for anyone: a row, then the sandbox with its callback and token", async () => {
     const r = await json(await start(startReq("# timeout: 3600\nimport torch\nprint(1)")));
     expect(r.status).toBe(200);

@@ -21,8 +21,8 @@ const KINDS = ["lora", "transformers", "sentence-transformers", "gguf", "onnx", 
 const body = z.object({
   path: z.string().refine(validLabPath, "Not a path in your lab"),
   kind: z.enum(KINDS),
-  base: z.string().max(200).regex(/^[A-Za-z0-9._\/-]*$/).optional(),
-  generates: z.boolean().optional(),
+  base: z.string().max(200).regex(/^[A-Za-z0-9._\/-]*$/).nullish().transform((v) => v ?? undefined),
+  generates: z.boolean().nullish().transform((v) => v ?? undefined),
   repo: z.string().refine(validRepoName, "Use letters, digits, - _ and . for the name (up to 96)."),
   private: z.boolean().default(true),
 });

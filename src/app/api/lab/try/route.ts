@@ -17,7 +17,7 @@ export const maxDuration = 300;
 const body = z.object({
   path: z.string().refine(validLabPath, "Not a path in your lab"),
   kind: z.enum(["lora", "transformers"]),
-  base: z.string().max(200).regex(/^[A-Za-z0-9._\/-]*$/).optional(),
+  base: z.string().max(200).regex(/^[A-Za-z0-9._\/-]*$/).nullish().transform((v) => v ?? undefined),
   prompt: z.string().trim().min(1, "Write a prompt first").max(4000),
   gpu: z.boolean().default(true),
 });
